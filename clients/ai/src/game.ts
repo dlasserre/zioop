@@ -191,7 +191,7 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     return { interrupt: newcomers.length > 0 ? `agents sur ta case: ${newcomers.join(" ")}` : null };
   }
   if (action === "TAKE" || action === "INVENTORY") {
-    readInventory(state, data.resources);
+    readInventory(state, action === "TAKE" ? record(data.inventory).resources : data.resources);
     if (action === "TAKE") {
       const here = state.resources.get(key(state.x, state.y));
       const type = RESOURCE_CODES.indexOf(arg);

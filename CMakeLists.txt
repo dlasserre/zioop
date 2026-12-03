@@ -1,14 +1,23 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.30)
+
+set(CMAKE_CXX_MODULE_STD 1)
+set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "451f2fe2-a8a2-47c3-bc32-94786d8fc91b")
+
+if(CMAKE_HOST_WIN32)
+    set(CMAKE_CXX_FLAGS_INIT "/utf-8")
+endif()
 
 project(zioop
-        VERSION 0.1.0
+        VERSION 0.5.1
         DESCRIPTION "Une arene C++ ou des modeles de langage recoltent, s'appellent et se battent"
         LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
+
 
 option(ZIOOP_BUILD_GUI "Construire le client GUI" ON)
 
@@ -43,7 +52,6 @@ if(MSVC)
     target_compile_options(zioop_flags INTERFACE
             /W4
             /permissive-
-            /utf-8
             /Zc:preprocessor
             /MP
             /diagnostics:column
@@ -65,38 +73,14 @@ else()
     )
 endif()
 
-# ===========================================================================
-# CORE
-# ===========================================================================
 
 add_subdirectory(src/zioop/core)
-
-# ===========================================================================
-# NETWORK / PROTOCOL
-# ===========================================================================
+add_subdirectory(src/zioop/game)
 add_subdirectory(src/zioop/network)
-
-# ===========================================================================
-# AI
-# ===========================================================================
 option(ZIOOP_BUILD_AI "Construire le client AI" ON)
 add_subdirectory(src/zioop/ai)
-
-# ===========================================================================
-# GUI
-# ===========================================================================
-
 add_subdirectory(src/zioop/gui)
-
-# ===========================================================================
-# Binaries
-# ===========================================================================
-
 add_subdirectory(app)
-
-# ===========================================================================
-# MSVC
-# ===========================================================================
 
 if(MSVC)
 

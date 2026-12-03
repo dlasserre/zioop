@@ -151,7 +151,7 @@ test("state follows server replies, rituals and events", () => {
   applyReply(state, "MOVE", "W", { ok: true, data: { agentId: 12, position: { x: 1, y: 3 } } });
   assert.equal(state.x, 1);
   assert.equal(state.visited.has("1,3"), true);
-  applyReply(state, "TAKE", "a", { ok: true, data: { resources: [["agentId", 12], { type: 0, quantity: 10 }, { type: 1, quantity: 5 }, { type: 2, quantity: 2 }, { type: 3, quantity: 1 }] } });
+  applyReply(state, "TAKE", "a", { ok: true, data: { agentId: 12, taken: true, inventory: { resources: [{ type: 0, quantity: 10 }, { type: 1, quantity: 5 }, { type: 2, quantity: 2 }, { type: 3, quantity: 1 }] } } });
   assert.deepEqual(state.inventory, [10, 5, 2, 1]);
   assert.equal(ritualReady(state), true);
   applyReply(state, "RITUAL", "", { ok: true, data: { agentId: 12, status: 0 } });
@@ -249,7 +249,7 @@ test("plans run several actions per AI call, auto-take and auto-ritual", async (
     if (type === Message.LOOK) socket.write(encode(0, { agentId: 12, cells: [{ position: [x, 2], resources: x === 4 ? [{ type: 0 }] : [] }] }));
     if (type === Message.TAKE) {
       assert.equal(data.type, 0);
-      socket.write(encode(0, { resources: [{ type: 0, quantity: 10 }, { type: 1, quantity: 5 }, { type: 2, quantity: 2 }, { type: 3, quantity: 1 }] }));
+      socket.write(encode(0, { agentId: 12, taken: true, inventory: { resources: [{ type: 0, quantity: 10 }, { type: 1, quantity: 5 }, { type: 2, quantity: 2 }, { type: 3, quantity: 1 }] } }));
     }
     if (type === Message.RITUAL) {
       ritual = true;

@@ -1,23 +1,14 @@
-#include <iostream>
+#include <nlohmann/json.hpp>
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <Windows.h>
-#include <array>
-#include <atomic>
-#include <chrono>
-#include <cstddef>
-#include <cstdint>
 #include <cstdlib>
-#include <random>
-#include <stdexcept>
-#include <string>
-#include <thread>
-#include <utility>
 
-#include "zioop/ai/Bot.hpp"
-#include "zioop/ai/Claude.hpp"
-#include "zioop/ai/Test.hpp"
-#include "zioop/network/Protocol.hpp"
+#include "zioop/ai/bot.hpp"
+#include "zioop/ai/claude.hpp"
+#include "zioop/network/protocol.hpp"
+
+import std;
 
 namespace {
     std::atomic_bool stopRequested{false};
@@ -38,11 +29,11 @@ int main() {
     int exitCode = EXIT_FAILURE;
 
     try {
-        ai::Bot* bot = new ai::Claude("127.0.0.1", 9090);
+        const auto bot = std::make_unique<ai::Claude>("127.0.0.1", std::uint16_t{9090});
         bot->run(stopRequested);
         exitCode = EXIT_SUCCESS;
     } catch (const std::exception &error) {
-        std::cerr << error.what() << '\n';
+        std::println(std::cerr, "{}", error.what());
         exitCode = EXIT_FAILURE;
     }
 

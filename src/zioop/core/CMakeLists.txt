@@ -1,10 +1,5 @@
 set(ZIOOP_CORE_SOURCES
-        Cell.cpp
-        Matrix.cpp
-        Agent.cpp
-        Resource.cpp
-        Game.cpp
-        Inventory.cpp
+        error.cpp
 )
 
 file(GLOB_RECURSE ZIOOP_CORE_HEADERS CONFIGURE_DEPENDS
@@ -18,14 +13,26 @@ add_library(
         ${ZIOOP_CORE_HEADERS}
 )
 
+file(GLOB_RECURSE ZIOOP_CORE_MODULES CONFIGURE_DEPENDS
+        ${PROJECT_SOURCE_DIR}/includes/zioop/core/*.cppm
+)
+
+target_sources(zioop_core
+    PUBLIC
+        FILE_SET CXX_MODULES
+        BASE_DIRS
+            ${PROJECT_SOURCE_DIR}/includes/zioop/core
+        FILES
+            ${ZIOOP_CORE_MODULES}
+)
+
 target_include_directories(
         zioop_core
         PUBLIC
         ${PROJECT_SOURCE_DIR}/includes
 )
 
-target_link_libraries(
-        zioop_core
+target_link_libraries(zioop_core
         PRIVATE
         zioop_flags
 )

@@ -1,5 +1,5 @@
-#include <iostream>
-#include <thread>
+#include <nlohmann/json.hpp>
+#include <cstdlib>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -8,7 +8,10 @@
 #include <csignal>
 #endif
 
-#include "zioop/network/Server.hpp"
+#include "zioop/network/server.hpp"
+
+import std;
+import zioop.core.debug;
 
 namespace {
     std::atomic_bool stopRequested{false};
@@ -17,7 +20,7 @@ namespace {
     BOOL WINAPI consoleHandler(DWORD signal) {
         if (signal == CTRL_C_EVENT ||
             signal == CTRL_CLOSE_EVENT) {
-            std::cout << "Received CTRL_CLOSE_EVENT" << std::endl;
+            std::println("Received Ctrl-C signal");
             stopRequested = true;
             return TRUE;
         }
@@ -56,16 +59,13 @@ int main(const int argc, char *argv[]) {
         const int width         = argc > 3 ? std::stoi(argv[3]) : 10;
         const int height        = argc > 4 ? std::stoi(argv[4]) : 10;
 
-        std::cout << std::format("Started on {}:{} size({}, {}) \n", host, port, width, height);
+        std::println("Started on {}:{} size({}, {}", host, port, width, height);
 
-        network::Server server(
-            host,
-            port,
-            core::Matrix(width,height)
-        );
+        auto matrix = game::Matrix(width,height);
+        network::Server server(host, port, matrix);
 
         std::thread serverThread([&server] {
-            std::cout << "Running server\n";
+            std::println("Running server");
             server.Start();
         });
 
@@ -76,14 +76,13 @@ int main(const int argc, char *argv[]) {
 
             std::this_thread::sleep_until(nextTick);
         }
-        std::cout << "Server stopped" << std::endl;
+        std::println("Stopped server");
         server.stop();
-
         serverThread.join();
 
         return EXIT_SUCCESS;
     } catch (const std::invalid_argument &) {
-        std::cerr << "Invalid arguments, must be integer\n";
+        core::err("Invalid arguments, must be integer");
         return EXIT_FAILURE;
     }
 }

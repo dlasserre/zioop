@@ -1,9 +1,9 @@
 if(ZIOOP_BUILD_AI)
 
     set(ZIOOP_AI_SOURCES
-            Bot.cpp
-            Claude.cpp
-            Test.cpp
+            bot.cpp
+            claude.cpp
+            test.cpp
     )
 
     file(GLOB_RECURSE ZIOOP_AI_HEADERS CONFIGURE_DEPENDS
@@ -26,6 +26,7 @@ if(ZIOOP_BUILD_AI)
     target_link_libraries(
             zioop_ai_lib
             PUBLIC
+            zioop_core
             zioop_protocol
             nlohmann_json::nlohmann_json
             PRIVATE

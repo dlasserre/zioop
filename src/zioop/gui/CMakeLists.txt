@@ -1,14 +1,14 @@
 if(ZIOOP_BUILD_GUI)
 
     set(ZIOOP_GUI_SOURCES
-            MatrixConnection.cpp
-            Agent.cpp
-            Renderer.cpp
-            Terrain.cpp
-            Assets.cpp
-            DayCycle.cpp
-            Lighting.cpp
-            Typography.cpp
+            matrix_connection.cpp
+            agent.cpp
+            renderer.cpp
+            terrain.cpp
+            assets.cpp
+            day_cycle.cpp
+            lighting.cpp
+            typography.cpp
     )
 
     file(GLOB_RECURSE ZIOOP_GUI_HEADERS CONFIGURE_DEPENDS
@@ -28,9 +28,9 @@ if(ZIOOP_BUILD_GUI)
             ${PROJECT_SOURCE_DIR}/includes
     )
 
-    target_link_libraries(
-            zioop_gui_lib
+    target_link_libraries(zioop_gui_lib
             PUBLIC
+            zioop_core
             raylib
             nlohmann_json::nlohmann_json
             PRIVATE

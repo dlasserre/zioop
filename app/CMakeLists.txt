@@ -44,11 +44,8 @@ add_executable(
         server_main.cpp
 )
 
-target_link_libraries(
-        zioop_server
+target_link_libraries(zioop_server
         PRIVATE
-        nlohmann_json::nlohmann_json
-        zioop_core
         zioop_network
         zioop_flags
 )
