@@ -43,7 +43,6 @@ namespace game {
         return 0ms;
     }
 
-    // Concept
     template<typename T>
     concept RemovalEvent =
         std::same_as<T, core::Event::Died> ||

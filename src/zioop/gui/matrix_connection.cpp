@@ -5,7 +5,6 @@
 #include "zioop/network/protocol.hpp"
 
 
-#include "zioop/gui/renderer.hpp"
 
 import std;
 import zioop.network.utils;
@@ -50,7 +49,6 @@ namespace gui {
                 0.05f,
                 (static_cast<float>(agent.y) + offset.y) * zioop::CELL_SIZE
             };
-            // Absents tant que le serveur n'envoie pas les actions : pas d'animation d'action.
             if (entry.contains("actionCount")) {
                 agent.action = entry.at("action").get<std::string>();
                 agent.actionCount = readUnsigned(entry.at("actionCount"));
@@ -65,7 +63,6 @@ namespace gui {
             if (entry.contains("teamId")) {
                 agent.teamId = readUnsigned(entry.at("teamId"));
             }
-            // Le niveau peut être fourni sans état de rituel.
             if (entry.contains("ritual")) {
                 agent.ritual = entry.at("ritual").get<bool>();
             }
@@ -81,7 +78,6 @@ namespace gui {
                 message != entry.end() && message->is_string()) {
                 agent.message = message->get<std::string>();
             }
-            // Les anciens snapshots représentent un inventaire vide par null.
             if (const auto inventory = entry.find("inventory");
                 inventory != entry.end() && !inventory->is_null()) {
                 if (!inventory->is_array()) {
@@ -177,7 +173,6 @@ namespace gui {
             if (type != Protocol::ResponseType::OK && type != Protocol::ResponseType::MATRIX_STATE) {
                 throw std::runtime_error("Unexpected response to GET_MATRIX");
             }
-            // std::cout << "GET_MATRIX: " << payload << std::endl;
             return parseMatrix(nlohmann::json::parse(payload));
         } catch (...) {
             close();

@@ -359,7 +359,6 @@ namespace ai {
             command,
             payload.dump()
         );
-        // @todo remove later
         std::this_thread::sleep_for(std::chrono::seconds(1));
     }
 

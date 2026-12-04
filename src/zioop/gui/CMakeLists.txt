@@ -9,6 +9,26 @@ if(ZIOOP_BUILD_GUI)
             day_cycle.cpp
             lighting.cpp
             typography.cpp
+            palette.cpp
+            ui/widgets.cpp
+            ui/hud.cpp
+            ui/agent_card.cpp
+            ui/chat.cpp
+            assets/asset_library.cpp
+            scene/agent_animation.cpp
+            scene/scene_state.cpp
+            net/snapshot_feed.cpp
+            render/placement.cpp
+            render/agent_renderer.cpp
+            render/resource_renderer.cpp
+            render/effects/look.cpp
+            render/effects/level_aura.cpp
+            render/effects/look_beam.cpp
+            render/effects/ritual_effect.cpp
+            render/effects/agent_lights.cpp
+            app/window.cpp
+            app/camera_controller.cpp
+            app/input_controller.cpp
     )
 
     file(GLOB_RECURSE ZIOOP_GUI_HEADERS CONFIGURE_DEPENDS
