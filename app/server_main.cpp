@@ -53,7 +53,6 @@ int main(const int argc, char *argv[]) {
 
     try {
 
-        //@todo clean with real arguments manager.
         const std::string host  = argc > 1 ? argv[1] : "127.0.0.1";
         const std::uint16_t port= argc > 2 ? static_cast<std::uint16_t>(std::stoi(argv[2])) : 9090;
         const int width         = argc > 3 ? std::stoi(argv[3]) : 10;

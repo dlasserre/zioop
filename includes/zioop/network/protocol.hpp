@@ -18,7 +18,6 @@ namespace network {
         };
 
         enum class MessageType : std::uint16_t {
-            // CLIENT
             HELLO = 0,
             MOVE = 1,
             LOOK = 2,
@@ -29,7 +28,6 @@ namespace network {
             INVENTORY = 7,
             RITUAL = 8,
             DISCONNECT = 9,
-            // GUI
             GET_MATRIX = 10,
             GET_CLIENTS = 11,
             INVOCATION = 12,
@@ -38,11 +36,9 @@ namespace network {
         };
 
         enum class ResponseType : std::uint16_t {
-            // CLIENT
             OK,
             KO,
             STATE,
-            // GUI
             MATRIX_STATE,
             CLIENTS_STATE,
             EVENT

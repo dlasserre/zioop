@@ -120,7 +120,6 @@ namespace game {
 
         m_matrix.repop(now);
 
-        // @todo need to be refactor for future async events.
         for (const auto &[clientId, agents]: m_agents) {
             for (const auto &agent: agents) {
                 if (agent->completeRitual(now)) {
