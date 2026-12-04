@@ -85,7 +85,7 @@ namespace game {
 
     void Agent::setFullLife() {
         const auto level = std::max(1, static_cast<int>(getLevel()));
-        const std::size_t hp = BASE_HP + (level - 1) * HP_PER_LEVEL; // @todo refactor this part.
+        const std::size_t hp = BASE_HP + (level - 1) * HP_PER_LEVEL;
         m_health = hp;
     }
 

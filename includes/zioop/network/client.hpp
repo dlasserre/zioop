@@ -50,6 +50,6 @@ namespace network {
 
         std::unique_ptr<Connection> m_connection;
 
-        std::optional<std::size_t> m_agentId; // Need to generate id server side.
+        std::optional<std::size_t> m_agentId;
     };
 }
