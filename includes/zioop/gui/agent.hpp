@@ -13,7 +13,6 @@ namespace gui {
 
         ~Agent();
 
-        // Pas de copie
         Agent(const Agent&) = delete;
         Agent& operator=(const Agent&) = delete;
 

@@ -1,0 +1,20 @@
+#pragma once
+
+#include <raylib.h>
+
+#include "zioop/gui/typography.hpp"
+#include "zioop/gui/ui/theme.hpp"
+
+import std;
+
+namespace gui::ui {
+
+    void DrawPanel(Rectangle rectangle, float radius, Color fill, Color outline = Outline);
+
+    [[nodiscard]] float MeasureKeyHint(const Typography &typography, const std::string &key, const std::string &label);
+
+    float DrawKeyHint(const Typography &typography, const std::string &key, const std::string &label, Vector2 position);
+
+    void DrawSpeechBubble(const Typography &typography, const std::string &message, Vector2 tip, Color border);
+
+}

@@ -42,11 +42,24 @@ namespace network {
 
         void tick();
 
-    private:
+        std::expected<void, core::Error> validateAgent(
+            core::AgentId agent_id,
+            core::ClientId client_id
+        );
+
         using Handler = void (Server::*)(
             Connection &,
             const Request &
         );
+
+        struct Route {
+            Handler handler{};
+            std::optional<game::GameCommand> command;
+        };
+        static const std::unordered_map<Protocol::MessageType, Route> m_routes;
+
+    private:
+
 
         void processDisconnections();
 
@@ -55,9 +68,20 @@ namespace network {
             const Protocol::Frame &frame
         );
 
+        static Request parseRequest(
+            const Connection &connection,
+            const Protocol::Message &message
+        );
+
         void handleMessage(
             Connection &connection,
             const Protocol::Message &message
+        );
+
+        void throwError(
+            const Connection &connection,
+            const core::AgentId &agentId,
+            const core::Error &error
         );
 
         void broadcast(
@@ -124,6 +148,27 @@ namespace network {
             Connection &connection,
             const Request &request
         );
+
+        void drop(
+            Connection &connection,
+            const Request &request
+        );
+
+        template <typename T>
+        void sendExpected(
+            Connection &connection,
+            const core::AgentId agentId,
+            std::expected<T, core::Error>&& result
+        ) {
+            if (!result) {
+                throwError(connection, agentId, result.error());
+            }
+            if (std::is_void_v<T>) {
+                connection.send(Protocol::encode(Protocol::ResponseType::OK, {}));
+            } else {
+                connection.send(Protocol::encode(Protocol::ResponseType::OK,serialize(*result)));
+            }
+        }
 
         std::mutex m_stateMutex;
 

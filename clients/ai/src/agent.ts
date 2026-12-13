@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Brain } from "./brain.js";
 import { direction, gameCommand, gift, message, parseDecision, resource, type Decision, type Step } from "./commands.js";
-import { applyEvent, applyReply, initialState, MAX_LEVEL, note, renderState, ritualReady, snapshot, wantedHere, RESOURCE_CODES, type State } from "./game.js";
+import { applyEvent, applyReply, initialState, note, renderState, snapshot, wantedHere, RESOURCE_CODES, type State } from "./game.js";
 import { Journal } from "./history.js";
 import { Meter } from "./metrics.js";
 import { GameConnection, Message, type GameEvent, type GameReply } from "./protocol.js";
@@ -93,13 +93,14 @@ export async function runAgent(options: AgentOptions): Promise<State> {
     return { reply, interrupt: outcome.interrupt };
   }
 
-  async function autoTake(): Promise<void> {
+  async function autoTake(): Promise<string | null> {
     for (let i = 0; i < MAX_AUTO_TAKES; ++i) {
       const wanted = wantedHere(state);
-      if (wanted.length === 0) return;
-      const { reply } = await act({ action: "TAKE", arg: RESOURCE_CODES[wanted[0]!]! }, "auto: ressource utile");
-      if (!reply.ok) return;
+      if (wanted.length === 0) break;
+      const { interrupt } = await act({ action: "TAKE", arg: RESOURCE_CODES[wanted[0]!]! }, "auto: ressource utile");
+      if (interrupt) return interrupt;
     }
+    return null;
   }
 
   async function ritual(reason: string): Promise<string> {
@@ -117,12 +118,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
     return "rituel sans confirmation";
   }
 
-  async function maintain(): Promise<string | null> {
-    await autoTake();
-    if (state.level < MAX_LEVEL && ritualReady(state)) return ritual("auto: inventaire suffisant");
-    return null;
-  }
-
   async function execute(decision: Decision): Promise<{ interrupt: string | null; stop: boolean }> {
     for (const raw of decision.plan) {
       const step = normalize(raw);
@@ -133,8 +128,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       if (reply.ok && step.action === "MOVE") {
         const look = await act({ action: "LOOK", arg: step.arg }, "auto: observation après déplacement");
         reason ??= look.interrupt;
-        const maintained = await maintain();
-        reason ??= maintained;
+        if (!reason) reason = await autoTake();
       }
       const effect = drain();
       if (effect.died) return { interrupt: "mort", stop: true };
@@ -150,7 +144,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   try {
     const initial = await act({ action: "LOOK", arg: "N" }, "auto: observation initiale");
     interruption = initial.interrupt ?? interruption;
-    interruption = (await maintain()) ?? interruption;
+    if (!initial.interrupt) interruption = (await autoTake()) ?? interruption;
     for (let call = 0; call < maxDecisions; ++call) {
       signal.throwIfAborted();
       const effect = drain();

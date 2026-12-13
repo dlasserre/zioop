@@ -124,7 +124,12 @@ namespace network {
             };
         }
 
-        // Snapshots.
+        nlohmann::json toJson(const core::Result::Dropped &dropped) {
+            return {
+                {"success", dropped.success}
+            };
+        }
+
         nlohmann::json toJson(const core::MatrixSnapshot &snapshot) {
             nlohmann::json resources = nlohmann::json::array();
             nlohmann::json agents = nlohmann::json::array();
@@ -194,7 +199,6 @@ namespace network {
             };
         }
 
-        // Events
         nlohmann::json toJson(const core::Event::Message &message) {
             return {
                 {"type", "Message"},
@@ -214,7 +218,7 @@ namespace network {
 
         nlohmann::json toJson(const core::Event::RitualCompleted &ritual) {
             return {
-                {"type", "Died"},
+                {"type", "Ritual"},
                 {"level", ritual.level}
             };
         }

@@ -5,43 +5,38 @@ import std;
 import zioop.core.types;
 
 namespace game {
+    using std::chrono_literals::operator""s;
 
-    inline constexpr std::size_t RESOURCE_KIND = 4;
+    inline constexpr auto RESOURCE_KIND =
+        std::to_underlying(core::Type::COUNT);
 
-    class Meat;
-    class Apple;
-    class Cake;
-    class Water;
+    using ResourceCount = std::array<std::size_t, RESOURCE_KIND>;
 
-    class Resource {
-    public:
-        using Clock = std::chrono::steady_clock;
-        using ResourceCount = std::array<std::size_t, RESOURCE_KIND>;
+    inline constexpr std::array lifetimes{
+        20s,
+        20s,
+        20s,
+        20s
+    };
 
-        virtual ~Resource() = default;
+    inline constexpr std::array<std::string_view, RESOURCE_KIND> names{
+        "Pomme",
+        "Gateau",
+        "Viande",
+        "Eau magique"
+    };
 
-        [[nodiscard]] virtual core::Type type() const noexcept = 0;
-        [[nodiscard]] virtual std::string_view name() const noexcept = 0;
-        [[nodiscard]] virtual std::chrono::seconds lifetime() const noexcept = 0;
+    static_assert(lifetimes.size() == RESOURCE_KIND);
+    static_assert(names.size() == RESOURCE_KIND);
 
-        void startRotting(const Clock::time_point now) {
-            m_expiresAt = now + lifetime();
-        }
+    using Clock = std::chrono::steady_clock;
+
+    struct Resource {
+        core::Type type{};
+        Clock::time_point expiresAt = Clock::time_point::max();
 
         [[nodiscard]] bool isRotten(const Clock::time_point now) const {
-            return now >= m_expiresAt;
-        }
-
-        static std::unique_ptr<Resource> create(core::Type type);
-
-    protected:
-        Clock::time_point m_expiresAt = Clock::time_point::max();
-
-    private:
-
-        template <typename T>
-        static std::unique_ptr<Resource> make() {
-            return std::make_unique<T>();
+            return now >= expiresAt;
         }
     };
 }

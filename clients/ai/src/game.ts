@@ -173,7 +173,7 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     }
     if (action === "TAKE") state.resources.delete(key(state.x, state.y));
     note(state, `${action} ${arg} KO: ${reason}`.replace(/\s+/g, " ").trim());
-    return { interrupt: action === "TAKE" ? null : `${action} refusé` };
+    return { interrupt: `${action} refusé` };
   }
   const data = record(reply.data);
   if (action === "MOVE") {

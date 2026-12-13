@@ -141,11 +141,6 @@ namespace game {
 
         std::vector<core::Position> visible;
 
-        /**
-        * depth 2 :   (3,3) (4,3) (5,3) (6,3) (7,3)      left = -2 … +2
-        * depth 1 :         (4,4) (5,4) (6,4)            left = -1 … +1
-        * depth 0 :               (5,5)                  left = 0   ← l'alien
-        **/
         for (std::ptrdiff_t depth = 0; depth < static_cast<std::ptrdiff_t>(level); ++depth) {
             for (std::ptrdiff_t left = -depth; left <= depth; ++left) {
                 const Offset offset{
@@ -224,7 +219,7 @@ namespace game {
         return selected;
     }
 
-    void Matrix::repop(const Clock::time_point now) {
+    void Matrix::repop(const Clock::time_point now) const {
         for (const auto &row: m_cells) {
             for (const auto &cell: row) {
                 cell->repop(now);
@@ -232,7 +227,7 @@ namespace game {
         }
     }
 
-    void Matrix::removeAgent(Agent &agent) {
+    void Matrix::removeAgent(Agent &agent) const {
         if (const Cell *cell = agent.getCell()) {
             const auto &[x, y] = cell->getPosition();
             Cell &source = *m_cells[x][y];

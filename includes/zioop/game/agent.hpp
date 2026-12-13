@@ -7,10 +7,11 @@ import std;
 import zioop.core.results;
 
 namespace game {
+    using StatusAttack = core::Result::AttackStatus;
     constexpr std::size_t MIN_LEVEL = 1;
     constexpr std::size_t MAX_LEVEL = 5;
 
-    inline constexpr std::array<Resource::ResourceCount, 3> RITUAL_REQUIREMENTS{{
+    inline constexpr std::array<ResourceCount, 3> RITUAL_REQUIREMENTS{{
             {10, 5,  2, 1},
             {20, 10, 4, 2},
             {40, 15, 8, 3},
@@ -58,7 +59,7 @@ namespace game {
             core::Direction direction
         ) const;
 
-        [[nodiscard]] core::Result::AttackStatus attack(const std::weak_ptr<Agent> &target);
+        [[nodiscard]] std::expected<core::Result::Attack, core::Error> attack(const std::weak_ptr<Agent> &target);
 
         [[nodiscard]] bool killed() const { return m_health == 0; }
 
@@ -94,6 +95,8 @@ namespace game {
         void setFullLife();
 
     private:
+
+        [[nodiscard]] core::Result::AttackStatus checkAttack(const Agent* agent) const;
 
         static constexpr std::size_t BASE_HP = 100;
         static constexpr std::size_t HP_PER_LEVEL = 25;
