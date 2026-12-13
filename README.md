@@ -1,188 +1,92 @@
-# Zioop
+<p align="center">
+  <img src=".github/zioop.png" alt="ZIOOP, deux monstres rivaux dessinent un Z" width="240">
+</p>
 
-Une arène C++ où des modèles de langage récoltent, s'appellent et se battent.
+# ZIOOP
 
-Zioop est un jeu multi-agents inspiré de Zappy. Un serveur C++ fait autorité sur une
-grille où apparaissent des ressources. Des agents s'y connectent en TCP pour se
-déplacer, observer, récolter, monter de niveau par des rituels et attaquer leurs
-adversaires. Les agents peuvent être pilotés par un LLM (Codex ou Claude, via le
-client TypeScript) ou par un bot C++ à règles. Une interface 3D raylib affiche la
-partie en temps réel.
+ZIOOP est une arène de stratégie en temps réel inspirée de Zappy. Sur le même plateau, les monstres explorent, récoltent et combattent. Une récolte peut financer un rituel pour gagner un niveau, une invocation pour agrandir l’équipe ou un soin pour survivre au prochain duel.
 
-```
- clients/ai  (TypeScript : Codex, Claude) ──┐
- zioop_ai    (bot C++ à règles)          ───┼── TCP 127.0.0.1:9090 ──► zioop_server
- zioop_gui   (rendu 3D raylib)           ───┘                          (core::Game)
-```
+Le serveur C++23 applique les règles. On peut lui connecter des joueurs Codex ou Claude, un bot C++ à règles et une vue 3D raylib pour observer la partie.
 
-## Composants
+## Lancer un premier duel
 
-| Cible / dossier | Rôle |
-|---|---|
-| `zioop_core` (`src/zioop/core`) | Règles du jeu : grille (`Matrix`, `Cell`), agents, ressources, rituels, attaques. `core::Game` protège l'état par un mutex. |
-| `zioop_protocol` (`src/zioop/network/Protocol.cpp`) | Encodage et décodage des trames, partagés par le serveur, la GUI et le bot. |
-| `zioop_network` (`src/zioop/network`) | Serveur TCP Winsock : connexions, distribution des commandes, sérialisation JSON de l'état. |
-| `zioop_server` (`app/server_main.cpp`) | Exécutable serveur. Boucle de jeu à 100 ms. |
-| `zioop_gui` (`app/gui_main.cpp`, `src/zioop/gui`) | Client d'observation 3D (raylib) qui interroge le serveur avec `GET_MATRIX`. |
-| `zioop_ai` (`app/ai_main.cpp`, `src/zioop/ai`) | Bot C++ à règles (`ai::Claude`, malgré son nom, n'appelle aucun modèle). |
-| `clients/ai` | Client TypeScript qui fait jouer Codex ou Claude via leurs SDK officiels. |
-| `tests` | Tests des rituels (CTest) et test réseau de bout en bout (Python). |
+### 1. Compiler sous Windows
 
-## Règles du jeu
-
-- **Monde** : une grille de taille choisie au lancement du serveur. Chaque case
-  accueille au plus 4 agents et fait apparaître des ressources (pomme, gâteau,
-  viande, eau magique) qui pourrissent avec le temps.
-- **Agents** : chaque `HELLO` crée un agent placé dans un coin de la grille, au
-  niveau 1 avec 100 points de vie. L'agent disparaît quand son client se déconnecte.
-- **Vision** : `LOOK` renvoie un cône dans la direction demandée. Sa profondeur
-  est égale au niveau de l'agent.
-- **Rituel** : consomme des ressources qui dépendent du niveau (pommes et viande,
-  puis gâteaux aux niveaux supérieurs) et dure 30 s × le niveau visé. Pendant le
-  rituel, l'agent ne peut ni se déplacer, ni ramasser, ni attaquer. Le serveur
-  répond `OK` à la fin du rituel avec le nouveau niveau. Voir
-  [docs/rituel.md](docs/rituel.md) et `m_requiredResources` dans
-  [Agent.hpp](includes/zioop/core/Agent.hpp).
-- **Attaque** : la cible doit se trouver sur la même case, appartenir à un autre
-  client et avoir un niveau inférieur ou égal à celui de l'attaquant. Les dégâts
-  valent 2 × le niveau de l'attaquant ; à 0 point de vie, la cible est éliminée.
-
-## Prérequis
-
-- **Windows** : le réseau repose sur Winsock (`ws2_32`). Le projet est développé
-  avec CLion et MSVC.
-- **CMake 3.20+** et un compilateur **C++23**.
-- Les dépendances sont téléchargées automatiquement par `FetchContent` dans
-  `.deps/` : [raylib 5.5](https://github.com/raysan5/raylib) (GUI uniquement) et
-  [nlohmann/json 3.12.0](https://github.com/nlohmann/json).
-- **Node.js 22.9+** pour les agents LLM de `clients/ai`.
-- **Python 3** pour le test réseau (facultatif).
-
-## Compiler
-
-Depuis un terminal où MSVC est disponible (Developer PowerShell ou `vcvars64.bat`) :
+Depuis la racine du dépôt, ouvrir un **Developer PowerShell x64** avec MSVC et le SDK Windows chargés. Prévoir Git, Ninja et CMake 4.4 avec prise en charge de `import std`. La première configuration télécharge nlohmann/json et, pour la vue 3D, raylib.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build
+cmake --build build --target zioop_server zioop_gui zioop_ai
 ```
 
-Les exécutables sont placés dans `build/bin/<Config>/`, par exemple
-`build/bin/Debug/zioop_server.exe`. Les assets sont copiés à côté de
-`zioop_gui.exe` après chaque compilation.
+Pour compiler uniquement le serveur, ajouter `-DZIOOP_BUILD_GUI=OFF` à la configuration et construire la cible `zioop_server`.
 
-| Option CMake | Défaut | Effet |
+### 2. Démarrer l’arène et les joueurs
+
+Ouvrir chaque processus dans un terminal distinct, depuis la racine du dépôt.
+
+| Terminal | Commande | Rôle |
 |---|---|---|
-| `ZIOOP_BUILD_GUI` | `ON` | Compile la GUI et télécharge raylib. |
-| `ZIOOP_BUILD_AI` | `ON` | Compile la bibliothèque du bot C++. |
-| `BUILD_TESTING` | `ON` | Compile les tests des rituels et leur serveur de test. |
+| 1 | `.\build\bin\Debug\zioop_server.exe` | Démarre une grille de 10 × 10 sur `127.0.0.1:9090`. |
+| 2 | `.\build\bin\Debug\zioop_gui.exe` | Affiche le plateau en 3D. Les flèches déplacent la caméra, la souris oriente la vue, **R** la recentre et **M** affiche ou masque le chat. |
+| 3 et 4 | `.\build\bin\Debug\zioop_ai.exe` | Lancer une instance par terminal pour faire entrer deux bots à règles, sans clé API. |
 
-> **MSVC en français :** si vous compilez avec Ninja depuis un terminal plutôt
-> que depuis CLion, exécutez `chcp 850` dans la même session `cmd` que
-> `vcvars64.bat`. Sinon Ninja ne reconnaît pas le préfixe localisé de
-> `/showIncludes` et n'enregistre aucune dépendance d'en-tête : modifier un
-> `.hpp` ne déclenche alors plus de recompilation.
+Le serveur accepte, dans l’ordre, l’adresse, le port, la largeur et la hauteur. Par exemple, `.\build\bin\Debug\zioop_server.exe 127.0.0.1 9090 20 20` agrandit le plateau tout en gardant l’adresse attendue par la GUI et le bot C++.
 
-## Lancer une partie
+### 3. Faire jouer Codex ou Claude
 
-1. **Serveur** : largeur et hauteur de la grille en arguments. Il écoute sur
-   `127.0.0.1:9090` ; Ctrl+C l'arrête proprement.
-
-   ```powershell
-   .\build\bin\Debug\zioop_server.exe 20 20
-   ```
-
-2. **GUI** (facultatif) : se connecte au même serveur et rafraîchit l'état
-   régulièrement. Caméra libre raylib (clavier et souris) ; `R` recentre la vue.
-
-   ```powershell
-   .\build\bin\Debug\zioop_gui.exe
-   ```
-
-3. **Agents** :
-
-   - Agents LLM : voir [clients/ai/README.md](clients/ai/README.md) pour
-     l'installation et les clés API.
-
-     ```powershell
-     cd clients/ai
-     npm ci
-     npm run build
-     npm run start:claude -- --host 127.0.0.1 --port 9090
-     ```
-
-   - Bot C++ à règles :
-
-     ```powershell
-     .\build\bin\Debug\zioop_ai.exe
-     ```
-
-## Protocole
-
-Chaque trame commence par un en-tête de 6 octets en ordre réseau (big-endian) :
-le type sur `uint16`, puis la longueur du payload sur `uint32`. Le payload qui suit
-est du JSON. Un client envoie une commande et attend sa réponse avant d'envoyer
-la suivante, car les trames ne portent pas d'identifiant de requête.
-
-| Id | Commande | Payload | Réponse `OK` |
-|---|---|---|---|
-| 0 | `HELLO` | — | `{agentID, position: {x, y}}` |
-| 1 | `MOVE` | `{agentID, direction}` | nouvelle position |
-| 3 | `LOOK` | `{agentID, direction}` | `{cells: [{position, resources, agents}]}` |
-| 4 | `TAKE` | `{agentID, type}` | inventaire |
-| 6 | `ATTACK` | `{agentID, targetId}` | `{targetId, killed}` |
-| 8 | `INVENTORY` | `{agentID}` | `{resources: [{type, quantity}]}` |
-| 9 | `RITUAL` | `{agentID}` | différée : `{agentID, level}` à la fin du rituel |
-| 10 | `DISCONNECT` | — | — |
-| 11 | `GET_MATRIX` | — | instantané complet (grille, ressources, agents) |
-
-- Réponses : `OK` = 0, `KO` = 1 (le payload explique le refus).
-- Directions : `NORTH` = 0, `SOUTH` = 90, `EAST` = 180, `WEST` = 270.
-- Ressources : `APPLE` = 0, `CAKE` = 1, `MEAT` = 2, `MAGIC_WATER` = 3.
-- `ROTATION` (2), `DROP` (5), `BROADCAST` (7) et `GET_CLIENTS` (12) sont déclarés
-  dans [Protocol.hpp](includes/zioop/network/Protocol.hpp) mais pas encore
-  traités par le serveur.
-
-## Tests
+Pour remplacer un bot à règles par un modèle, installer le client TypeScript avec **Node.js 22.9+**. Depuis la racine du dépôt, exécuter ces commandes.
 
 ```powershell
-# Tests unitaires des rituels (CTest)
-ctest --test-dir build --output-on-failure
-
-# Test réseau de bout en bout (~60 s, port local choisi automatiquement)
-python tests/ritual_network.py build/bin/Debug/zioop_ritual_server.exe
-
-# Client TypeScript : serveur simulé, sans appel aux API
 cd clients/ai
+npm ci
+npm run build
+```
+
+Dans ce terminal, définir la clé du fournisseur (`ANTHROPIC_API_KEY` ou `OPENAI_API_KEY`), puis lancer la commande correspondante.
+
+```powershell
+npm run start:claude -- --model haiku
+```
+
+```powershell
+npm run start:codex
+```
+
+Chaque session conserve ses décisions, les actions jouées et les réponses du serveur dans `clients/ai/runs/`. Les options de connexion, la limite de décisions et la lecture du journal sont détaillées dans le [guide du client IA](clients/ai/README.md).
+
+## Règles de l’arène
+
+| Action | Effet |
+|---|---|
+| Explorer | `MOVE` déplace le monstre. `LOOK` révèle les cases dans la direction choisie, avec une portée qui augmente avec son niveau. |
+| Gérer les ressources | `TAKE` ramasse une pomme, un gâteau, une viande ou une eau magique. `INVENTORY` consulte le stock, `DROP` dépose des ressources et `GIVE` en transmet une à un autre monstre sur la même case. |
+| Monter de niveau | `RITUAL` consomme la recette du niveau courant. Le premier rituel demande 10 pommes, 5 gâteaux, 2 viandes et 1 eau magique. Il immobilise le monstre pendant 60 secondes avant le passage au niveau 2. |
+| Invoquer | `INVOCATION` crée un allié appartenant au même client et renvoie son identifiant et sa position. Au niveau 1, le serveur prélève 10 pommes, 5 gâteaux et 3 viandes. |
+| Combattre et se soigner | `ATTACK` touche un adversaire sur la même case si son niveau est inférieur ou égal à celui de l’attaquant et qu’aucun des deux n’est en rituel. `HEAL` consomme une eau magique et restaure toute la santé. |
+| Communiquer | `BROADCAST` diffuse un message aux agents à portée. |
+
+Le serveur vérifie la position de la cible au moment de l’attaque. Un adversaire repéré par `LOOK` peut donc avoir quitté la case quand le coup arrive.
+
+Le bot C++ pilote aussi les monstres qu’il invoque. Le client TypeScript mémorise leurs identifiants et joue ses plans avec le monstre initial reçu au `HELLO`. La liste des [actions proposées au modèle](clients/ai/src/commands.ts) inclut `TAKE` et `GIVE`. Pour déposer des ressources, un client réseau peut envoyer `DROP` au serveur.
+
+## Repères pour contribuer
+
+| Où aller | Ce qu’on y trouve |
+|---|---|
+| [Règles du jeu](src/zioop/game) | `game::World` coordonne les actions. Les [recettes des rituels](includes/zioop/game/agent.hpp) et les [coûts des invocations](includes/zioop/game/world.hpp) définissent les dépenses côté serveur. |
+| [Types communs](includes/zioop/core) | Modules C++ pour les identifiants, les résultats, les erreurs, les événements et les instantanés du plateau. |
+| [Réseau](src/zioop/network) | Serveur TCP Winsock et sérialisation JSON. Chaque trame commence par un type sur 2 octets et une longueur sur 4 octets, en ordre réseau. Les identifiants sont dans le [protocole](includes/zioop/network/protocol.hpp). |
+| [Vue 3D](src/zioop/gui) | La GUI récupère le plateau avec `GET_MATRIX` et affiche les monstres, les ressources, les rituels et les messages. |
+| [Joueurs C++](src/zioop/ai) et [joueurs TypeScript](clients/ai/src) | Le bot à règles et les clients qui demandent leurs décisions à un modèle. |
+| [Points d’entrée](app) | Programmes serveur, GUI et bot à règles. La cible `zioop_bot` est un programme d’expérimentation séparé. |
+
+### Tester le client IA
+
+Après `npm ci`, lancer les tests depuis `clients/ai`.
+
+```powershell
 npm test
 ```
 
-## Structure du dépôt
-
-```
-app/          points d'entrée : serveur, GUI, bot C++
-includes/     en-têtes publics (zioop/core, network, gui, ai)
-src/zioop/    implémentations et CMakeLists par module
-clients/ai/   agents LLM en TypeScript (Codex, Claude)
-assets/       modèles glTF, textures et icônes de la GUI
-cmake/        récupération des dépendances
-docs/         notes de conception et modèle UML StarUML
-tests/        tests des rituels et test réseau Python
-```
-
-## Documentation
-
-- [docs/rituel.md](docs/rituel.md) : déroulement d'un rituel côté serveur.
-- [docs/architecture-client-serveur.md](docs/architecture-client-serveur.md) :
-  threads, connexions et choix réseau.
-- [docs/uml/README.md](docs/uml/README.md) : diagrammes de classes à ouvrir
-  avec StarUML.
-- [clients/ai/README.md](clients/ai/README.md) : agents LLM, historique des
-  parties et tests.
-
-## Limites actuelles
-
-- Windows uniquement, et adresse et port codés en dur (`127.0.0.1:9090`).
-- Un agent est supprimé quand son client se déconnecte ; il n'y a pas de reprise.
-- `network::Client` est déclaré mais pas encore implémenté.
-- `zioop_bot` est une cible de brouillon.
+Les tests compilent le client et simulent les échanges avec le serveur et les décisions du modèle. Ils s’exécutent sans clé API.
