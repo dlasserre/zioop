@@ -37,7 +37,7 @@ namespace game {
 
         std::optional<core::Position> addAgent(Agent &agent);
 
-        void removeAgent(Agent &agent);
+        void removeAgent(Agent &agent) const;
 
         [[nodiscard]]
         std::optional<core::Position> getNeighborPosition(
@@ -83,7 +83,7 @@ namespace game {
             Offset offset
         ) const;
 
-        void repop(Clock::time_point now);
+        void repop(Clock::time_point now) const;
 
         [[nodiscard]] auto getCells() const {
             return m_cells

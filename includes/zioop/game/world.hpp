@@ -14,9 +14,9 @@ namespace game {
 
     constexpr int MAX_MONSTERS = 5;
 
-    inline constexpr std::array<Resource::ResourceCount, MAX_MONSTERS> requirements{
+    inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirements{
         {
-            {20, 5, 1, 0},
+            {10, 5, 3 , 0},
             {30, 6, 2, 0},
             {40, 7, 3, 0},
             {50, 8, 4, 0},
@@ -24,7 +24,7 @@ namespace game {
         }
     };
 
-    enum class GameCommand { MOVE, LOOK, TAKE, INVENTORY, RITUAL, ATTACK, INVOCATION, BROADCAST, GIVE, HEAL };
+    enum class GameCommand { MOVE, LOOK, TAKE, INVENTORY, RITUAL, ATTACK, INVOCATION, BROADCAST, GIVE, HEAL, DROP };
 
     constexpr std::chrono::milliseconds commandDuration(const GameCommand command) {
         using namespace std::chrono_literals;
@@ -39,6 +39,7 @@ namespace game {
             case GameCommand::INVOCATION: return 1000ms;
             case GameCommand::INVENTORY:
             case GameCommand::RITUAL: return 0ms;
+            case GameCommand::DROP: return 100ms;
         }
         return 0ms;
     }
@@ -65,7 +66,7 @@ namespace game {
         void tick(std::chrono::steady_clock::time_point now);
 
         [[nodiscard]]
-        std::expected<InitPlacement, core::Error> initClient(
+        std::expected<core::Result, core::Error> initClient(
             core::ClientId clientId
         );
 
@@ -121,6 +122,13 @@ namespace game {
         std::expected<core::Result, core::Error> inventory(
             core::ClientId clientId,
             core::AgentId agentId
+        );
+
+        [[nodiscard]]
+        std::expected<core::Result, core::Error> drop(
+            core::ClientId clientId,
+            core::AgentId agentId,
+            const std::vector<core::InventoryResource> &resources
         );
 
         [[nodiscard]]

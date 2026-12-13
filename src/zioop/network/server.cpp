@@ -2,10 +2,10 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
-#include "zioop/network/server.hpp"
 #include "zioop/network/connection.hpp"
 #include "zioop/network/protocol.hpp"
 #include "zioop/network/serialization.hpp"
+#include "zioop/network/server.hpp"
 
 import std;
 import zioop.core.errors;
@@ -44,23 +44,28 @@ namespace network {
                     return std::nullopt;
             }
         }
+    }
 
-        void throwError(
-            const Connection &connection,
-            const core::AgentId &agentId,
-            const core::Error &error
-        ) {
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::KO,
-                serialize(core::Result{
-                    .agentId = agentId,
-                    .data = core::Result::Error{
-                        .errorCode = error.code(),
-                        .message = std::string(error.message())
-                    }
-                })
-            ));
-        }
+    template<typename T>
+    static T getField(std::string_view name, const nlohmann::json &data) {
+        return data.value(name, T{});
+    }
+
+    void Server::throwError(
+        const Connection &connection,
+        const core::AgentId &agentId,
+        const core::Error &error
+    ) {
+        connection.send(Protocol::encode(
+            Protocol::ResponseType::KO,
+            serialize(core::Result{
+                .agentId = agentId,
+                .data = core::Result::Error{
+                    .errorCode = error.code(),
+                    .message = std::string(error.message())
+                }
+            })
+        ));
     }
 
     Server::Server(
@@ -88,8 +93,7 @@ namespace network {
         }) {
         WSADATA wsaData{};
 
-        if (const int result =
-                    WSAStartup(MAKEWORD(2, 2), &wsaData);
+        if (const int result = WSAStartup(MAKEWORD(2, 2), &wsaData);
             result != 0) {
             throw std::runtime_error("WSAStartup failed");
         }
@@ -143,48 +147,28 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
-        const core::ClientId &clientId = request.clientId;
-        const auto placement = m_game.initClient(clientId);
-
-        if (!placement) {
-            throwError(connection, core::AgentId{0}, placement.error());
-            return;
-        }
-
-        connection.send(Protocol::encode(
-            Protocol::ResponseType::OK,
-            serialize(core::Result{
-                .agentId = placement->agentId,
-                .data = core::Result::Hello{
-                    .position = placement->position
-                }
-            })
-        ));
+        sendExpected(
+            connection,
+            request.agentId,
+            m_game.initClient(request.clientId)
+        );
     }
 
     void Server::move(
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
-            const core::ClientId &clientId = request.clientId;
-            const auto direction = static_cast<core::Direction>(
-                request.body.at("direction").get<std::uint16_t>()
+            const auto direction = request.body.at("direction").get<core::Direction>();
+            sendExpected(
+                connection,
+                agentId,
+                m_game.move(request.clientId, agentId, direction)
             );
-
-            const auto result = m_game.move(clientId, agentId, direction);
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::OK,
-                serialize(*result)
-            ));
         } catch (const nlohmann::json::exception &) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::INVALID_PAYLOAD});
+            throwError(connection, agentId, core::Error{core::ErrorCode::INVALID_PAYLOAD});
         }
     }
 
@@ -192,30 +176,16 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
         try {
-            const core::AgentId &agentId = request.agentId;
-            const core::ClientId &clientId = request.clientId;
-
-            const auto direction = static_cast<core::Direction>(
-                request.body.at("direction").get<std::uint16_t>()
+            const auto direction = request.body.at("direction").get<core::Direction>();
+            sendExpected(
+                connection,
+                agentId,
+                m_game.look(request.clientId, agentId, direction)
             );
-
-            auto observation = m_game.look(clientId, agentId, direction);
-            if (!observation) {
-                throwError(
-                    connection,
-                    agentId,
-                    observation.error()
-                );
-                return;
-            }
-
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::OK,
-                serialize(*observation)
-            ));
         } catch (const nlohmann::json::exception &) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, "An error occurred"});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, "An error occurred"});
         }
     }
 
@@ -223,35 +193,26 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
-            const core::ClientId &clientId = request.clientId;
-            const auto type = parseResourceType(request.body.at("type").get<int>());
+            auto result = parseResourceType(request.body.at("type").get<int>())
+                .transform([&]<typename T0>(T0 type) -> std::expected<T0, core::Error> {
+                    return type;
+                })
+                .value_or(
+                    std::unexpected(core::Error{
+                        core::ErrorCode::GENERIC,
+                        "An error occurred."
+                    }
+                ))
+                .and_then([&](auto type) {
+                    return m_game.take(request.clientId, agentId, type);
+                });
 
-            if (!type) {
-                throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, "Type not found"});
-                return;
-            }
-
-            const auto result = m_game.take(
-                clientId,
-                agentId,
-                *type
-            );
-
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-
-            connection.send(
-                Protocol::encode(
-                    Protocol::ResponseType::OK,
-                    serialize(*result)
-                )
-            );
+            sendExpected(connection, agentId, std::move(result));
         } catch (const nlohmann::json::exception &) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, "An error occurred"});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, "An error occurred"});
         }
     }
 
@@ -259,36 +220,35 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
-            const auto targetID = request.body.at("targetID").get<core::AgentId>();
-            const auto resourceType = parseResourceType(request.body.at("type").get<int>());
+            const auto targetId = request.body.at("target").get<core::AgentId>();
 
-            if (!resourceType) {
-                throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, "Type not found"});
-                return;
-            }
+            auto result = parseResourceType(request.body.at("type").get<int>())
+                .transform([&]<typename T0>(T0 type) -> std::expected<T0, core::Error> {
+                    return type;
+                })
+                .value_or(
+                    std::unexpected(
+                        core::Error{
+                        core::ErrorCode::GENERIC,
+                        "An error occurred"
+                    }
+                ))
+                .and_then([&](auto type) {
+                    return m_game.give(
+                        request.clientId,
+                        agentId,
+                        type,
+                        targetId
+                    );
+                });
 
-            const auto result = m_game.give(
-                connection.getClientId(),
-                agentId,
-                *resourceType,
-                targetID
-            );
+            sendExpected(connection, agentId, std::move(result));
 
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-
-            connection.send(
-                Protocol::encode(
-                    Protocol::ResponseType::OK,
-                    serialize(*result)
-                )
-            );
         } catch (const nlohmann::json::exception &e) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, e.what()});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }
 
@@ -296,21 +256,16 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
-        try {
-            const core::AgentId &agentId = request.agentId;
-            const core::ClientId &clientId = request.clientId;
+        const auto agentId = request.agentId;
+        const auto clientId = request.clientId;
 
-            const auto inventory = m_game.inventory(
+        try {
+            sendExpected(connection, agentId,m_game.inventory(
                 clientId,
                 agentId
-            );
-
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::OK,
-                serialize(*inventory)
             ));
         } catch (const nlohmann::json::exception &e) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, e.what()});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }
 
@@ -318,23 +273,61 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
-        try {
-            const auto &agentId = request.agentId;
-            const auto &clientId = request.clientId;
+        const auto agentId = request.agentId;
 
-            const auto result = m_game.heal(clientId, agentId);
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::OK,
-                serialize(*result)
-            ));
+        try {
+            sendExpected(
+                connection,
+                agentId,
+                m_game.heal(request.clientId, agentId)
+            );
         } catch (nlohmann::json::exception &e) {
             throwError(
                 connection,
-                core::AgentId{0},
+                agentId,
+                core::Error{core::ErrorCode::GENERIC, e.what()}
+            );
+        }
+    }
+
+    void Server::drop(
+        Connection &connection,
+        const Request &request
+    ) {
+        const auto agentId = request.agentId;
+        const auto clientId = request.clientId;
+
+        try {
+            const auto& resources = request.body.at("resources");
+            if (resources.empty()) {
+                throwError(connection, agentId, core::Error{core::ErrorCode::INVALID_PAYLOAD});
+                return;
+            }
+            std::vector<core::InventoryResource> list{};
+            list.reserve(resources.size());
+            for (const auto& resource: resources) {
+                const auto type = parseResourceType(resource.at("type"));
+                const auto quantity = static_cast<std::size_t>(resource.at("quantity"));
+
+                if (quantity <= 0 || quantity > std::numeric_limits<std::size_t>::max() || !type) {
+                    continue;
+                }
+
+                list.emplace_back(core::InventoryResource{
+                    .type = *type,
+                    .quantity = quantity
+                });
+            }
+
+            sendExpected(
+                connection,
+                agentId,
+                m_game.drop(clientId, agentId, list)
+            );
+        } catch (nlohmann::json::exception &e) {
+            throwError(
+                connection,
+                agentId,
                 core::Error{core::ErrorCode::GENERIC, e.what()}
             );
         }
@@ -344,30 +337,19 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const core::AgentId agentId = request.agentId;
+        const core::ClientId clientId = request.clientId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
-            const core::ClientId &clientId = request.clientId;
-
-            const auto placement =
-                    m_game.instanciatAgent(clientId, agentId);
-
-            if (!placement) {
-                throwError(
-                    connection,
-                    agentId,
-                    placement.error()
-                );
-                return;
-            }
-
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::OK,
-                serialize(*placement)
-            ));
+            sendExpected(
+                connection,
+                agentId,
+                m_game.instanciatAgent(clientId, agentId)
+            );
         } catch (const nlohmann::json::exception &e) {
             throwError(
                 connection,
-                core::AgentId{0},
+                agentId,
                 core::Error{core::ErrorCode::GENERIC, e.what()}
             );
         }
@@ -377,28 +359,19 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
             const auto targetId = request.body.at("targetId").get<core::AgentId>();
-            const auto result = m_game.attack(
+
+            sendExpected(connection, agentId, m_game.attack(
                 connection.getClientId(),
                 agentId,
                 targetId
-            );
+            ));
 
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-
-            connection.send(
-                Protocol::encode(
-                    Protocol::ResponseType::OK,
-                    serialize(*result)
-                )
-            );
         } catch (const nlohmann::json::exception &e) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, e.what()});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }
 
@@ -406,8 +379,9 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
             const auto _message = request.body.at("message").get<std::string>();
 
             if (_message.empty()) {
@@ -420,25 +394,13 @@ namespace network {
                 return;
             }
 
-            const auto result = m_game.broadcast(
+            sendExpected(connection, agentId, m_game.broadcast(
                 connection.getClientId(),
                 agentId,
                 _message
-            );
-
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-
-            connection.send(
-                Protocol::encode(
-                    Protocol::ResponseType::OK,
-                    serialize(*result)
-                )
-            );
+            ));
         } catch (const nlohmann::json::exception &e) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, e.what()});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }
 
@@ -446,24 +408,17 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
+        const auto agentId = request.agentId;
+
         try {
-            const core::AgentId &agentId = request.agentId;
-            const core::ClientId &clientId = request.clientId;
-
-            const auto result = m_game.ritual(clientId, agentId);
-            if (!result) {
-                throwError(connection, agentId, result.error());
-                return;
-            }
-
-            connection.send(
-            Protocol::encode(
-                Protocol::ResponseType::OK,
-                serialize(*result)
-            ));
+            sendExpected(
+                connection,
+                agentId,
+                m_game.ritual(request.clientId, agentId)
+            );
 
         } catch (const nlohmann::json::exception &e) {
-            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, e.what()});
+            throwError(connection, agentId, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }
 
@@ -582,82 +537,90 @@ namespace network {
         handleMessage(connection, message);
     }
 
+    const std::unordered_map<Protocol::MessageType, Server::Route> Server::m_routes{
+        {Protocol::MessageType::HELLO, {.handler = &Server::hello, .command = std::nullopt}},
+        {Protocol::MessageType::MOVE, {.handler = &Server::move, .command = game::GameCommand::MOVE}},
+        {Protocol::MessageType::GET_MATRIX, {.handler = &Server::getMatrix, .command = std::nullopt}},
+        {Protocol::MessageType::DISCONNECT, {.handler = &Server::disconnect, .command = std::nullopt}},
+        {Protocol::MessageType::LOOK, {.handler = &Server::lookingAt, .command = game::GameCommand::LOOK}},
+        {Protocol::MessageType::TAKE, {.handler = &Server::take, .command = game::GameCommand::TAKE}},
+        {Protocol::MessageType::INVENTORY, {.handler = &Server::inventory, .command = game::GameCommand::INVENTORY}},
+        {Protocol::MessageType::RITUAL, {.handler = &Server::ritual, .command = game::GameCommand::RITUAL}},
+        {Protocol::MessageType::ATTACK, {.handler = &Server::attack, .command = game::GameCommand::ATTACK}},
+        {Protocol::MessageType::INVOCATION, {.handler = &Server::invocation, .command = game::GameCommand::INVOCATION}},
+        {Protocol::MessageType::BROADCAST, {.handler = &Server::broadcast, .command = game::GameCommand::BROADCAST}},
+        {Protocol::MessageType::GIVE, {.handler = &Server::give, .command = game::GameCommand::GIVE}},
+        {Protocol::MessageType::HEAL, {.handler = &Server::heal, .command = game::GameCommand::HEAL}},
+        {Protocol::MessageType::DROP, {.handler = &Server::drop, .command = game::GameCommand::DROP}}
+    };
+
+    std::expected<void, core::Error> Server::validateAgent(
+        const core::AgentId agentId,
+        const core::ClientId clientId
+    ) {
+        if (m_game.getAgentClientId(agentId) != clientId) {
+            return std::unexpected(core::Error{core::ErrorCode::GENERIC, ""});
+        }
+
+        return {};
+    }
+
+
+
+    Request Server::parseRequest(
+        const Connection &connection,
+        const Protocol::Message &message
+    ) {
+        auto data = message.getData();
+        return Request{
+            .agentId = getField<core::AgentId>("agentID", data),
+            .clientId = connection.getClientId(),
+            .body = std::move(data)
+        };
+    }
+
     void Server::handleMessage(
         Connection &connection,
         const Protocol::Message &message
     ) {
-        using Type = Protocol::MessageType;
+        try {
+            const auto it = m_routes.find(message.header.type);
 
-        struct Route {
-            Handler handler;
-            std::optional<game::GameCommand> command;
-        };
-
-        static const std::unordered_map<Type, Route> handlers{
-            {Type::HELLO, {.handler = &Server::hello, .command = std::nullopt}},
-            {Type::MOVE, {.handler = &Server::move, .command = game::GameCommand::MOVE}},
-            {Type::GET_MATRIX, {.handler = &Server::getMatrix, .command = std::nullopt}},
-            {Type::DISCONNECT, {.handler = &Server::disconnect, .command = std::nullopt}},
-            {Type::LOOK, {.handler = &Server::lookingAt, .command = game::GameCommand::LOOK}},
-            {Type::TAKE, {.handler = &Server::take, .command = game::GameCommand::TAKE}},
-            {Type::INVENTORY, {.handler = &Server::inventory, .command = game::GameCommand::INVENTORY}},
-            {Type::RITUAL, {.handler = &Server::ritual, .command = game::GameCommand::RITUAL}},
-            {Type::ATTACK, {.handler = &Server::attack, .command = game::GameCommand::ATTACK}},
-            {Type::INVOCATION, {.handler = &Server::invocation, .command = game::GameCommand::INVOCATION}},
-            {Type::BROADCAST, {.handler = &Server::broadcast, .command = game::GameCommand::BROADCAST}},
-            {Type::GIVE, {.handler = &Server::give, .command = game::GameCommand::GIVE}},
-            {Type::HEAL, {.handler = &Server::heal, .command = game::GameCommand::HEAL}}
-        };
-
-        const auto it = handlers.find(message.header.type);
-        if (it == handlers.end()) {
-            connection.send(Protocol::encode(
-                Protocol::ResponseType::KO,
-                "Unknown or unsupported message type"
-            ));
-            return;
-        }
-
-        const auto &[method, command] = it->second;
-
-        const auto data = message.getData();
-        std::optional<core::AgentId> agentId;
-        if (data.contains("agentID") && !data["agentID"].is_null()) {
-            agentId = data["agentID"].get<core::AgentId>();
-        }
-
-        if (agentId) {
-            const auto clientId = m_game.getAgentClientId(*agentId);
-            if (clientId != connection.getClientId()) {
-                throwError(
-                    connection,
-                    *agentId,
-                    core::Error{
-                        core::ErrorCode::GENERIC,
-                        "ClientId does not match with the agent team."
-                    }
-                );
+            if (it == m_routes.end()) {
+                connection.send(Protocol::encode(
+                    Protocol::ResponseType::KO,
+                    "Unknown or unsupported message type"
+                ));
                 return;
             }
+            const auto &[handler, command] = it->second;
+            const auto request = parseRequest(connection, message);
 
-            if (command && clientId) {
-                const auto start = m_game.reserve(
-                    *clientId,
-                    *agentId,
-                    *command
-                );
+            if (command) {
+                auto result = validateAgent(request.agentId, request.clientId)
+                    .and_then([&]() -> std::expected<void, core::Error> {
+                        const auto start = m_game.reserve(
+                            request.clientId,
+                            request.agentId,
+                            *command
+                        );
+                        if (!start) {
+                            return std::unexpected(core::Error{core::ErrorCode::GENERIC, "Can run command"});
+                        }
+                        std::this_thread::sleep_until(*start);
+                        return {};
+                    });
 
-                std::this_thread::sleep_until(*start);
+                if (!result) {
+                    throwError(connection, request.agentId, result.error());
+                    return;
+                }
             }
+            std::invoke(handler, this, connection, request);
+
+        } catch (const std::exception &e) {
+            throwError(connection, core::AgentId{0}, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
-
-        const Request request{
-            .agentId = agentId.value_or(core::AgentId{0}),
-            .clientId = connection.getClientId(),
-            .body = data
-        };
-
-        (this->*method)(connection, request);
     }
 
     void Server::disconnect(

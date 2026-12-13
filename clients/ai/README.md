@@ -68,8 +68,9 @@ autre modèle au lieu d'échouer.
    à la suite. Il n'est rappelé que si une action échoue, si un agent apparaît sur
    sa case, si un message arrive, après un rituel ou à la fin du plan.
 5. **Automatismes sans IA.** Après chaque déplacement, le client fait un `LOOK`,
-   prend les ressources utiles au prochain rituel et lance `RITUAL` dès que
-   l'inventaire suffit. Il attend la fin du rituel (événement `Ritual`) sans appeler
+   prend les ressources utiles au prochain rituel et interrompt le plan si un `TAKE`
+   est refusé. Seul le modèle décide de dépenser l’inventaire en lançant `RITUAL`.
+   Le client attend alors la fin du rituel (événement `Ritual`) sans appeler
    le modèle, et s'arrête à la réception de l'événement `Died`.
 6. **Réflexion limitée.** L'effort `low` par défaut réduit les tokens de réflexion,
    qui sont facturés comme des tokens de sortie.

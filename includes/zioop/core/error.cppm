@@ -24,6 +24,7 @@ namespace core {
         GENERIC,
         MESSAGE_TOO_LONG,
         CANT_INIT_CLIENT,
+        CELL_FULL,
         COUNT
     };
 
@@ -52,7 +53,8 @@ namespace core {
         "Agent [{}] not found.",
         "{}.",
         "Message too long.",
-        "Can't initialize client."
+        "Can't initialize client.",
+        "Cell full"
     });
 
     static_assert(

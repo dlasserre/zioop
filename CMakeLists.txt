@@ -1,31 +1,32 @@
-cmake_minimum_required(VERSION 3.30)
+cmake_minimum_required(VERSION 4.4)
 
-set(CMAKE_CXX_MODULE_STD 1)
-set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD "451f2fe2-a8a2-47c3-bc32-94786d8fc91b")
-
-if(CMAKE_HOST_WIN32)
-    set(CMAKE_CXX_FLAGS_INIT "/utf-8")
-endif()
+set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD
+        "f35a9ac6-8463-4d38-8eec-5d6008153e7d"
+)
 
 project(zioop
         VERSION 0.5.1
         DESCRIPTION "Une arene C++ ou des modeles de langage recoltent, s'appellent et se battent"
         LANGUAGES CXX)
 
+if (CMAKE_HOST_WIN32)
+    set(CMAKE_CXX_FLAGS_INIT "/utf-8")
+endif ()
+
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_MODULE_STD ON)
 set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
-
 
 option(ZIOOP_BUILD_GUI "Construire le client GUI" ON)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/$<CONFIG>)
 
-if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+if (NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE Debug CACHE STRING "" FORCE)
-endif()
+endif ()
 
 message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 message(STATUS "Configurations: ${CMAKE_CONFIGURATION_TYPES}")
@@ -48,7 +49,7 @@ include(cmake/deps.cmake)
 
 add_library(zioop_flags INTERFACE)
 
-if(MSVC)
+if (MSVC)
     target_compile_options(zioop_flags INTERFACE
             /W4
             /permissive-
@@ -63,15 +64,17 @@ if(MSVC)
             _CRT_SECURE_NO_WARNINGS
             NOMINMAX
     )
-else()
+else ()
     target_compile_options(
             zioop_flags
             INTERFACE
             -Wall
             -Wextra
             -Wpedantic
+            -Wthread-safety
+            -Wlifetime-safety
     )
-endif()
+endif ()
 
 
 add_subdirectory(src/zioop/core)
@@ -82,18 +85,18 @@ add_subdirectory(src/zioop/ai)
 add_subdirectory(src/zioop/gui)
 add_subdirectory(app)
 
-if(MSVC)
+if (MSVC)
 
-    if(ZIOOP_BUILD_GUI)
+    if (ZIOOP_BUILD_GUI)
         set_property(
                 DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 PROPERTY VS_STARTUP_PROJECT zioop_gui
         )
-    else()
+    else ()
         set_property(
                 DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
                 PROPERTY VS_STARTUP_PROJECT zioop_server
         )
-    endif()
+    endif ()
 
-endif()
+endif ()

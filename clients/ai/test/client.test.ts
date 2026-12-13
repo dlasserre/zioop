@@ -233,7 +233,7 @@ test("Ctrl+C cancels a pending command", async (t) => {
   await assert.rejects(pending, /cancelled/);
 });
 
-test("plans run several actions per AI call, auto-take and auto-ritual", async (t) => {
+test("auto-take leaves the inventory available until the agent orders a ritual", async (t) => {
   const sent: number[] = [];
   let x = 2;
   let ritual = false;
@@ -263,20 +263,49 @@ test("plans run several actions per AI call, auto-take and auto-ritual", async (
   const prompts: string[] = [];
   const runDirectory = await directory(t);
   const journal = new Journal(join(runDirectory, "history.jsonl"));
-  const state = await runAgent({ connection, brain: brain([plan([["MOVE", "E"], ["MOVE", "E"], ["MOVE", "E"]])], prompts), journal, runDirectory,
+  const state = await runAgent({ connection, brain: brain([plan([["MOVE", "E"], ["MOVE", "E"], ["MOVE", "E"], ["RITUAL"]])], prompts), journal, runDirectory,
     maxDecisions: 5, signal: new AbortController().signal, log: () => {} });
   assert.equal(state.level, 2);
-  assert.deepEqual(sent, [Message.HELLO, Message.LOOK, Message.MOVE, Message.LOOK, Message.MOVE, Message.LOOK, Message.TAKE, Message.RITUAL]);
+  assert.deepEqual(sent, [Message.HELLO, Message.LOOK, Message.MOVE, Message.LOOK, Message.MOVE, Message.LOOK, Message.TAKE, Message.MOVE, Message.LOOK, Message.RITUAL]);
   assert.equal(prompts.length, 2);
   assert.match(prompts[1]!, /rituel terminé, niveau 2/);
   assert.match(prompts[1]!, /Remember the fruit/);
   const session = JSON.parse(await readFile(join(runDirectory, "session.json"), "utf8"));
   assert.equal(session.status, "stopped");
   assert.equal(session.metrics.calls, 2);
-  assert.equal(session.metrics.actions, 7);
+  assert.equal(session.metrics.actions, 9);
   assert.equal(session.metrics.usage.cacheRead, 200);
   assert.ok((await readJournal(journal.path)).some((entry) => entry.command === "DECISION"));
 });
+
+for (const automatic of [false, true]) {
+  test(`a rejected ${automatic ? "automatic" : "planned"} TAKE interrupts before INVOCATION`, async (t) => {
+    const sent: number[] = [];
+    let x = 0;
+    const connection = await fixture(t, (type, _data, socket) => {
+      if (type === Message.DISCONNECT) return;
+      sent.push(type);
+      if (type === Message.HELLO || type === Message.MOVE) {
+        if (type === Message.MOVE) ++x;
+        socket.write(encode(0, { agentId: 1, position: { x, y: 0 } }));
+      } else if (type === Message.LOOK) {
+        const resources = x === 1 ? [{ type: 0 }] : [];
+        socket.write(encode(0, { cells: [{ position: [x, 0], resources }] }));
+      } else {
+        socket.write(encode(1, { message: "Resource unavailable" }));
+      }
+    });
+    const first: [Step["action"], string] = automatic ? ["MOVE", "E"] : ["TAKE", "a"];
+    const prompts: string[] = [];
+    const runDirectory = await directory(t);
+    await runAgent({ connection, brain: brain([plan([first, ["INVOCATION"]])], prompts),
+      journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory, maxDecisions: 2,
+      signal: new AbortController().signal, log: () => {} });
+    assert.ok(sent.includes(Message.TAKE));
+    assert.ok(!sent.includes(Message.INVOCATION));
+    assert.match(prompts[1]!, /rappel car: TAKE refusé/);
+  });
+}
 
 test("a KO interrupts the plan and the agent stops when it dies", async (t) => {
   const sent: number[] = [];

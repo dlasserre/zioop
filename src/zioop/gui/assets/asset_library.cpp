@@ -195,7 +195,8 @@ namespace gui::assets {
         const std::pair<core::Type, const char *> inventoryIcons[] = {
             {core::Type::MEAT, "meat.png"},
             {core::Type::CAKE, "cake.png"},
-            {core::Type::APPLE, "fruit.png"}
+            {core::Type::APPLE, "fruit.png"},
+            {core::Type::MAGIC_WATER, "magic_water.png"}
         };
         for (const auto &[type, filename]: inventoryIcons) {
             const auto iconPath = (

@@ -84,6 +84,7 @@ namespace network {
             sizeof(networkLength)
         );
 
+        //@todo need to be migrated to toNetwork
         const std::uint16_t type = ntohs(networkType);
         const std::uint32_t length = ntohl(networkLength);
 

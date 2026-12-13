@@ -6,6 +6,8 @@
 import std;
 
 namespace game {
+
+
     constexpr std::size_t DAMAGE = 2;
 
     namespace {
@@ -40,37 +42,34 @@ namespace game {
         return true;
     }
 
-    core::Result::AttackStatus Agent::attack(const std::weak_ptr<Agent> &target) {
+    core::Result::AttackStatus Agent::checkAttack(const Agent* agent) const {
+        if (agent->killed()) return StatusAttack::ALREADY_KILLED;
+        if (isRitualInProgress() || agent->isRitualInProgress()) return StatusAttack::RITUAL_IN_PROGRESS;
+        if (getClientId() == agent->getClientId()) return StatusAttack::SAME_OWNER;
+        if (!getCell() || getCell() != agent->getCell()) return StatusAttack::TOO_FAR;
+        if (getLevel() < agent->getLevel()) return StatusAttack::TARGET_NOT_FOUND;
+
+        return StatusAttack::DAMAGED;
+
+    }
+
+    std::expected<core::Result::Attack, core::Error> Agent::attack(const std::weak_ptr<Agent> &target) {
         const auto agent = target.lock();
         if (!agent) {
-            return core::Result::AttackStatus::TARGET_NOT_FOUND;
+            return std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND});
         }
-
-        if (isRitualInProgress() || agent->isRitualInProgress()) {
-            return core::Result::AttackStatus::RITUAL_IN_PROGRESS;
+        core::Result::Attack result;
+        result.targetId = agent->getId(); //@todo need to be refactor to raw pointer.
+        result.status = checkAttack(agent.get());
+        if (result.status != core::Result::AttackStatus::DAMAGED) {
+            return result;
         }
-
-        if (getClientId() == agent->getClientId()) {
-            return core::Result::AttackStatus::SAME_OWNER;
-        }
-
-        if (!getCell() || getCell() != agent->getCell()) {
-            return core::Result::AttackStatus::TOO_FAR;
-        }
-
-        if (getLevel() < agent->getLevel()) {
-            return core::Result::AttackStatus::TARGET_TOO_STRONG;
-        }
-
-        if (agent->killed()) {
-            return core::Result::AttackStatus::TARGET_NOT_FOUND;
-        }
-
         m_attackTarget = agent->getId();
         ++m_attackCount;
         agent->damage(getLevel() * DAMAGE);
+        result.status = agent->killed() ? core::Result::AttackStatus::KILLED : core::Result::AttackStatus::DAMAGED;
 
-        return agent->killed() ? core::Result::AttackStatus::KILLED : core::Result::AttackStatus::DAMAGED;
+        return result;
     }
 
     bool Agent::completeRitual(const std::chrono::steady_clock::time_point now) {
@@ -103,8 +102,8 @@ namespace game {
 
     [[nodiscard]] core::Result::Taken Agent::take(const core::Type type) {
         if (m_cell && !isRitualInProgress()) {
-            if (auto resource = m_cell->take(*this, type)) {
-                m_inventory.add(std::move(resource), Inventory::Clock::now());
+            if (const auto resourceType = m_cell->take(*this, type)) {
+                m_inventory.add(*resourceType, Inventory::Clock::now());
 
                 return {.taken = true, .inventory = getItems()};
             }
@@ -116,7 +115,7 @@ namespace game {
     std::vector<core::InventoryResource> Agent::getItems() const {
         return m_inventory.getItems()
             | std::views::enumerate
-            | std::views::filter([](const auto &entry) {return std::get<1>(entry) != 0;})
+            | std::views::filter([](const auto &entry) {return std::get<1>(entry);})
             | std::views::transform([](const auto &entry) {
                 const auto &[type, quantity] = entry;
                 return core::InventoryResource{

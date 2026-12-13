@@ -19,7 +19,8 @@ namespace core {
             SAME_OWNER,
             TOO_FAR,
             TARGET_TOO_STRONG,
-            DAMAGED
+            DAMAGED,
+            ALREADY_KILLED
         };
 
         enum class GiveStatus {
@@ -99,6 +100,10 @@ namespace core {
             RitualStartResult result;
         };
 
+        struct Dropped {
+            bool success{false};
+        };
+
         AgentId agentId{};
 
         std::variant<
@@ -115,7 +120,8 @@ namespace core {
             Taken,
             Ritual,
             Move,
-            Look
+            Look,
+            Dropped
         > data{};
 
         static constexpr std::string_view attackStatusErrorMessage(const AttackStatus status) {

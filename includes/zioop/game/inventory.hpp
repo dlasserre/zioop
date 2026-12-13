@@ -2,6 +2,7 @@
 
 #include "zioop/game/resource.hpp"
 
+import zioop.core.errors;
 import zioop.core.results;
 import std;
 
@@ -15,13 +16,13 @@ namespace game {
             std::size_t count{0};
         };
 
-        void add(std::unique_ptr<Resource> resource, Clock::time_point now);
+        void add(core::Type resourceType, Clock::time_point now);
 
         bool remove(core::Type type, std::size_t quantity);
 
-        bool remove(const Resource::ResourceCount &required);
+        bool remove(const ResourceCount &required);
 
-        void received(std::unique_ptr<Resource> resource);
+        void received(Resource resource);
 
         [[nodiscard]] core::Result::GiveStatus give(core::Type type, Inventory &target);
 
@@ -29,15 +30,15 @@ namespace game {
 
         [[nodiscard]] std::size_t count(core::Type type) const;
 
-        [[nodiscard]] bool hasAll(const Resource::ResourceCount &required) const;
+        [[nodiscard]] bool hasAll(const ResourceCount &required) const;
 
         [[nodiscard]] bool has(core::Type type, std::size_t quantity) const;
 
         [[nodiscard]] bool has(core::Type type) const;
 
-        [[nodiscard]] Resource::ResourceCount getItems() const;
+        [[nodiscard]] ResourceCount getItems() const;
 
     private:
-        std::vector<std::unique_ptr<Resource>> m_resources;
+        std::vector<Resource> m_resources;
     };
 }

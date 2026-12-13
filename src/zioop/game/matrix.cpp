@@ -219,7 +219,7 @@ namespace game {
         return selected;
     }
 
-    void Matrix::repop(const Clock::time_point now) {
+    void Matrix::repop(const Clock::time_point now) const {
         for (const auto &row: m_cells) {
             for (const auto &cell: row) {
                 cell->repop(now);
@@ -227,7 +227,7 @@ namespace game {
         }
     }
 
-    void Matrix::removeAgent(Agent &agent) {
+    void Matrix::removeAgent(Agent &agent) const {
         if (const Cell *cell = agent.getCell()) {
             const auto &[x, y] = cell->getPosition();
             Cell &source = *m_cells[x][y];

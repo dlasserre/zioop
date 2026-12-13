@@ -1,3 +1,5 @@
+#include <limits>
+
 #include "zioop/game/world.hpp"
 #include "zioop/game/matrix.hpp"
 
@@ -84,13 +86,13 @@ namespace game {
         const core::ClientId clientId,
         const core::AgentId agentId
     ) const {
-            const auto it = m_agentIndex.find(agentId);
+        const auto it = m_agentIndex.find(agentId);
 
-            if (it == m_agentIndex.end() || it->second.clientId != clientId) {
-                return {};
-            }
+        if (it == m_agentIndex.end() || it->second.clientId != clientId) {
+            return {};
+        }
 
-            return it->second.agent;
+        return it->second.agent;
         }
 
     template<typename F>
@@ -124,9 +126,13 @@ namespace game {
             for (const auto &agent: agents) {
                 if (agent->completeRitual(now)) {
                     agent->setFullLife();
-                    emitUnlocked({.agentId = agent->getId(), .clientId = clientId, .data = core::Event::RitualCompleted{
-                        .level = agent->getLevel()
-                    }});
+                    emitUnlocked({
+                        .agentId = agent->getId(),
+                        .clientId = clientId,
+                        .data = core::Event::RitualCompleted{
+                            .level = agent->getLevel()
+                        }
+                    });
                 }
 
                 const auto rottedResources = agent->getInventory().update(now);
@@ -232,29 +238,18 @@ namespace game {
         return withAgent(clientId, agentId, [this, &targetId](Agent &agent)
             -> std::expected<core::Result, core::Error> {
             const auto target = findAgentUnlocked(targetId);
-            auto targetAgent = target.lock();
-
+            const auto targetAgent = target.lock();
             if (!targetAgent) {
                 return std::unexpected(core::Error(core::ErrorCode::TARGET_NOT_FOUND));
             }
 
             const auto result = agent.attack(targetAgent);
+            if (!result) {
+                return std::unexpected(result.error());
+            }
 
-            switch (result) {
-                case core::Result::AttackStatus::RITUAL_IN_PROGRESS:
-                case core::Result::AttackStatus::SAME_OWNER:
-                case core::Result::AttackStatus::TARGET_NOT_FOUND:
-                case core::Result::AttackStatus::TARGET_TOO_STRONG:
-                case core::Result::AttackStatus::TOO_FAR:
-                    return std::unexpected(
-                        core::Error(
-                            core::ErrorCode::TARGET_TOO_FAR,
-                            core::Result::attackStatusErrorMessage(result)
-                            )
-                        );
-
-                case core::Result::AttackStatus::KILLED:
-                    m_matrix.removeAgent(*targetAgent);
+            if (result->status == core::Result::AttackStatus::KILLED) {
+                m_matrix.removeAgent(*targetAgent);
                     emitUnlocked({
                         .agentId = targetId,
                         .clientId = targetAgent->getClientId(),
@@ -264,15 +259,10 @@ namespace game {
                     std::erase_if(m_agents.at(targetAgent->getClientId()), [targetId](const auto &a) {
                         return a->getId() == targetId;
                     });
-                break;
-                default: ;
             }
             return core::Result{
                 .agentId = agent.getId(),
-                .data = core::Result::Attack{
-                    .targetId = targetId,
-                    .status = result
-                }
+                .data = *result
             };
         });
     }
@@ -355,7 +345,7 @@ namespace game {
         });
     }
 
-    std::expected<World::InitPlacement, core::Error> World::initClient(const core::ClientId clientId) {
+    std::expected<core::Result, core::Error> World::initClient(const core::ClientId clientId) {
         std::scoped_lock lock(m_stateMutex);
 
         if (m_agents.contains(clientId)) {
@@ -367,7 +357,13 @@ namespace game {
             m_agents.erase(clientId);
             return std::unexpected(core::Error{core::ErrorCode::CANT_INIT_CLIENT});
         }
-        return *placement;
+
+        return core::Result{
+            .agentId = placement->agentId,
+            .data = core::Result::Hello{
+                .position = {.x = placement->position.x, .y = placement->position.y},
+            }
+        };
     }
 
     std::expected<core::Result, core::Error> World::broadcast(
@@ -408,7 +404,7 @@ namespace game {
 
             return core::Result{
                 .agentId = speaker.getId(),
-                .data = {}
+                .data = {} //@todo make broadcast result.
             };
         });
     }
@@ -433,11 +429,53 @@ namespace game {
         });
     }
 
+    std::expected<core::Result, core::Error> World::drop(
+        const core::ClientId clientId,
+        const core::AgentId agentId,
+        const std::vector<core::InventoryResource> &resources
+    ) {
+        return withAgent(clientId, agentId, [&resources](Agent &agent) -> std::expected<core::Result, core::Error> {
+            auto& inventory = agent.getInventory();
+
+            ResourceCount required{};
+
+            for (const auto &[type, quantity]: resources) {
+                const auto index = std::to_underlying(type);
+                if (index < 0 ||index >= RESOURCE_KIND) {
+                    return std::unexpected(core::Error{core::ErrorCode::INVALID_PAYLOAD});
+                }
+                if (quantity > std::numeric_limits<std::size_t>::max() - required[index]) {
+                    return std::unexpected(core::Error{core::ErrorCode::INVALID_PAYLOAD});
+                }
+                required[index] += quantity;
+            }
+
+            if (!inventory.hasAll(required)) {
+                return std::unexpected(core::Error{core::ErrorCode::NOT_ENOUGH_RESOURCES});
+            }
+
+            const auto cell = agent.getCell();
+            if (!cell) return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+
+            for (const auto &[type, quantity]: resources) {
+                inventory.remove(type, quantity);
+                cell->addResource(type, quantity);
+            }
+
+            return core::Result{
+                .agentId = agent.getId(),
+                .data = core::Result::Dropped{
+                    .success = true
+                }
+            };
+        });
+    }
+
     std::expected<core::Result, core::Error> World::inventory(
         const core::ClientId clientId,
         const core::AgentId agentId
     ) {
-        return withAgent(clientId, agentId, [&](const Agent &agent) -> std::expected<core::Result, core::Error> {
+        return withAgent(clientId, agentId, [](const Agent &agent) -> std::expected<core::Result, core::Error> {
             const auto &items = agent.getItems();
 
             return core::Result{

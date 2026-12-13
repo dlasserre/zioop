@@ -3,7 +3,7 @@ export module zioop.core.types;
 import std;
 
 export namespace core {
-    enum class Type { APPLE, CAKE, MEAT, MAGIC_WATER, UNKNOWN };
+    enum class Type : std::uint8_t { APPLE, CAKE, MEAT, MAGIC_WATER, COUNT};
 
     enum class Direction : std::uint16_t {
         NORTH = 0,
@@ -17,7 +17,7 @@ export namespace core {
     enum class ClientId : std::uint64_t {};
 
     struct InventoryResource {
-        Type type{Type::UNKNOWN};
+        Type type{};
         std::size_t quantity{};
     };
 

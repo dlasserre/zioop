@@ -17,7 +17,7 @@ namespace gui::ui {
             case core::Type::CAKE: return "CAKE";
             case core::Type::APPLE: return "APPLE";
             case core::Type::MAGIC_WATER: return "MAGIC_WATER";
-            case core::Type::UNKNOWN: break;
+            case core::Type::COUNT: return "END";
         }
         return std::format("Resource {}", type);
     }
