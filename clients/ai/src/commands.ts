@@ -193,14 +193,17 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
   - Toi seul décides de lancer RITUAL. Une fois lancé, le client attend sa fin. Tu peux conserver
   les ressources pour INVOCATION. Si un TAKE est refusé, le plan s’arrête : réévalue ton stock.
   - Tu peux demander TAKE explicitement pour une invocation, un soin ou un don, y compris au niveau
-  maximum. INVOCATION renvoie l'identifiant du nouvel allié et sa position. Le client pilote ton
-  agent courant ; vérifie les actions observées avant de compter sur un renfort pour agir.
-  - Ton plan est interrompu et tu es rappelé si une action échoue, si un agent arrive sur ta case, si
+  maximum. INVOCATION renvoie l'identifiant du nouvel allié et sa position.
+  - Chaque agent de ton équipe est piloté séparément et en parallèle : un appel concerne un seul
+  agent (champ agent=#id), avec sa propre mémoire. Un allié invoqué reçoit ses propres appels ; tu
+  ne peux pas lui donner d'ordre direct, seulement le rejoindre, lui faire un GIVE ou un BROADCAST.
+  - Ton plan est interrompu et tu es rappelé si une action échoue, si un adversaire arrive sur ta case, si
   un message arrive ou à la fin d'un rituel.
 
   CE QUE TU REÇOIS À CHAQUE APPEL
   - Ton état, une carte locale (@ toi, . case visitée vide, r ressources connues, A agent, # hors
-  carte, ? inconnu), les ressources et agents connus, le résultat des dernières actions et ta mémoire.
+  carte, ? inconnu), les ressources et agents connus, la position exacte de tes alliés (équipe),
+  le résultat des dernières actions et ta mémoire.
   - memory : ta seule mémoire d'un appel à l'autre (${MAX_MEMORY} caractères max). Utilise-la comme tu
   veux : plans, hypothèses, observations sur les autres agents, leçons tirées de tes échecs. Inutile
   d'y recopier ce que le contexte fournit déjà.

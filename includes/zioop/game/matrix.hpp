@@ -37,7 +37,7 @@ namespace game {
 
         std::optional<core::Position> addAgent(Agent &agent);
 
-        void removeAgent(Agent &agent) const;
+        void removeAgent(Agent &agent);
 
         [[nodiscard]]
         std::optional<core::Position> getNeighborPosition(
@@ -55,7 +55,7 @@ namespace game {
         const Cell* getCell(const core::Position &position) const;
 
         [[nodiscard]]
-        Cell* getFreeCell() const;
+        Cell* getFreeCell();
 
         std::optional<core::Position> moveAgent(Agent &agent, core::Direction direction);
 
@@ -63,7 +63,7 @@ namespace game {
         bool caseIsFull(const core::Position &position) const;
 
         [[nodiscard]]
-        const std::vector<std::vector<std::unique_ptr<Cell>>> &getMatrix() const {
+        const std::vector<std::vector<Cell>> &getMatrix() const {
             return m_cells;
         }
 
@@ -83,19 +83,56 @@ namespace game {
             Offset offset
         ) const;
 
-        void repop(Clock::time_point now) const;
+        void repop(Clock::time_point now);
 
         [[nodiscard]] auto getCells() const {
             return m_cells
                 | std::views::join
-                | std::views::transform([](const std::unique_ptr<Cell> &cell) -> const Cell & {return *cell;}
+                | std::views::transform([](const Cell &cell) -> const Cell & {return cell;}
                 );
         }
 
     private:
         std::size_t m_sizeX;
         std::size_t m_sizeY;
-        std::vector<std::vector<std::unique_ptr<Cell>>> m_cells;
-        const std::array<core::Position, 4> angles;
+        std::vector<std::vector<Cell>> m_cells;
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

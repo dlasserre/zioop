@@ -14,7 +14,7 @@ namespace game {
 
     constexpr int MAX_MONSTERS = 5;
 
-    inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirements{
+    inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirementsAgentInvocation{
         {
             {10, 5, 3 , 0},
             {30, 6, 2, 0},
@@ -52,7 +52,7 @@ namespace game {
 
     class World {
     public:
-        static constexpr std::chrono::seconds RitualTimePerLevel{30};
+        static constexpr std::chrono::seconds RitualTimePerLevel{5};
 
         struct InitPlacement {
             core::AgentId agentId{};
@@ -171,10 +171,13 @@ namespace game {
         std::queue<core::Event> m_events{};
 
         [[nodiscard]]
-        std::weak_ptr<Agent> findAgentUnlocked(core::ClientId clientId, core::AgentId agentId) const;
+        Agent* findAgentUnlocked(
+            core::ClientId clientId,
+            core::AgentId agentId
+        );
 
         [[nodiscard]]
-        std::weak_ptr<Agent> findAgentUnlocked(core::AgentId agentId);
+        Agent* findAgentUnlocked(core::AgentId agentId);
 
         void removeAgentUnlocked(Agent& agent, RemovalEvent auto event);
 
@@ -185,8 +188,36 @@ namespace game {
 
         mutable std::mutex m_stateMutex{};
         Matrix m_matrix;
-
-        std::unordered_map<core::ClientId, std::vector<std::shared_ptr<Agent>>> m_agents{};
-        std::unordered_map<core::AgentId, AgentEntry> m_agentIndex{};
+        std::unordered_map<core::AgentId, Agent> m_agents{};
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

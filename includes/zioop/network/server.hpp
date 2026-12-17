@@ -13,8 +13,9 @@ namespace network {
     constexpr int MAX_MESSAGE_SIZE{255};
 
     struct Request {
-        core::AgentId agentId{0};
-        core::ClientId clientId{0};
+        core::AgentId agent_id{0};
+        core::ClientId client_id{0};
+        std::optional<core::RequestId> request_id{};
         nlohmann::json body;
     };
 
@@ -60,27 +61,21 @@ namespace network {
 
     private:
 
-
         void processDisconnections();
+
+        static Request parseRequest(
+            const Connection &connection,
+            const Protocol::Frame &frame
+        );
 
         void handleFrame(
             Connection &connection,
             const Protocol::Frame &frame
         );
 
-        static Request parseRequest(
+        static void throwError(
             const Connection &connection,
-            const Protocol::Message &message
-        );
-
-        void handleMessage(
-            Connection &connection,
-            const Protocol::Message &message
-        );
-
-        void throwError(
-            const Connection &connection,
-            const core::AgentId &agentId,
+            const Request &request,
             const core::Error &error
         );
 
@@ -154,19 +149,27 @@ namespace network {
             const Request &request
         );
 
+        static nlohmann::json withRequestId(nlohmann::json payload, const Request &request);
+
         template <typename T>
         void sendExpected(
             Connection &connection,
-            const core::AgentId agentId,
+            const Request &request,
             std::expected<T, core::Error>&& result
         ) {
             if (!result) {
-                throwError(connection, agentId, result.error());
+                throwError(connection, request, result.error());
+                return;
             }
             if (std::is_void_v<T>) {
                 connection.send(Protocol::encode(Protocol::ResponseType::OK, {}));
             } else {
-                connection.send(Protocol::encode(Protocol::ResponseType::OK,serialize(*result)));
+                connection.send(
+                    Protocol::encode(
+                        Protocol::ResponseType::OK,
+                        withRequestId(serialize(*result), request)
+                    )
+                );
             }
         }
 
@@ -186,6 +189,50 @@ namespace network {
         std::size_t m_nextClientId{0};
         std::vector<std::shared_ptr<Connection> > m_connections;
 
+        struct RequestScheduleElement {
+            Handler handler{};
+            Request payload;
+        };
+
+        using ScheduledRequest = std::pair<
+            std::chrono::steady_clock::time_point,
+            RequestScheduleElement
+        >;
+
+        struct Compare {
+            bool operator()(
+                const ScheduledRequest& a,
+                const ScheduledRequest& b
+            ) const noexcept {
+                return a.first > b.first;
+            }
+        };
+
+        std::mutex m_requestsMutex;
+
+        std::priority_queue<
+            ScheduledRequest,
+            std::vector<ScheduledRequest>,
+            Compare
+        > m_requests{};
+
         EventDispatcher m_dispatcher;
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

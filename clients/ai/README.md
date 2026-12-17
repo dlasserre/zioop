@@ -92,10 +92,24 @@ le coût estimé par appel et par action.
 | `ATTACK` | identifiant de l'agent ciblé |
 | `INVENTORY`, `RITUAL`, `STOP` | vide |
 
-Le client valide chaque action, ajoute l'identifiant de l'agent reçu au `HELLO` et
+Le client valide chaque action, ajoute l'identifiant de l'agent qui agit et
 traduit les directions vers le protocole (NORTH=0, SOUTH=90, EAST=180, WEST=270).
-Il n'a qu'une requête TCP en attente et ne relance jamais une commande après une
-coupure ou un timeout.
+Il ne relance jamais une commande après une coupure ou un timeout.
+
+## Plusieurs agents
+
+Chaque agent de l'équipe a sa propre boucle de décision : le premier est celui du
+`HELLO`, puis un nouveau démarre à chaque `INVOCATION` réussie. Les boucles
+tournent en parallèle sur la même connexion TCP et partagent le budget
+`--max-decisions`. Chaque agent a son état, sa mémoire et ses événements (triés par
+`agentId`) ; son prompt indique la position exacte de ses alliés. La partie s'arrête
+quand tous les agents sont morts, quand l'un d'eux choisit `STOP` ou quand le budget
+est épuisé.
+
+Chaque requête porte un champ `requestId` (entier croissant) que le serveur doit
+renvoyer dans la réponse `OK` ou `KO` : les réponses peuvent ainsi arriver dans le
+désordre. Une réponse sans `requestId` n'est acceptée que s'il n'y a qu'une seule
+commande en attente.
 
 ## Journal
 

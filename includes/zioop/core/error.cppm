@@ -43,17 +43,17 @@ namespace core {
         "Ritual already in progress.",
         "Not enough resources.",
         "Agent not yet ready.",
-        "You don't have required resources.",
+        "You dont have required resources.",
         "Failed to create new monster.",
         "You don't have magic_water item.",
         "Target {} not found.",
         "Target {} is too far.",
-        "Can't take resource {}.",
-        "Can't give yourself.",
+        "Cant take resource.",
+        "Cant give yourself.",
         "Agent [{}] not found.",
         "{}.",
         "Message too long.",
-        "Can't initialize client.",
+        "Cant initialize client.",
         "Cell full"
     });
 

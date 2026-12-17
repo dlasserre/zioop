@@ -50,20 +50,6 @@ namespace network {
             std::optional<Frame> frame;
         };
 
-        struct MessageHeader {
-            MessageType type;
-            std::uint32_t length;
-        };
-
-        struct Message {
-            MessageHeader header;
-            std::string payload;
-
-            [[nodiscard]] nlohmann::json getData() const {
-                return nlohmann::json::parse(payload);
-            }
-        };
-
         struct ResponseHeader {
             ResponseType type;
             std::uint32_t length;
@@ -73,8 +59,6 @@ namespace network {
             ResponseHeader header;
             std::string payload;
         };
-
-
 
         static std::vector<std::byte> encode(
             MessageType type,

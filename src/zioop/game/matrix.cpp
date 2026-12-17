@@ -4,8 +4,7 @@
 import std;
 
 namespace game {
-
-    inline std::mt19937 getEngine() {
+    static std::mt19937 &getEngine() {
         static std::random_device rd;
         static std::mt19937 gen(rd());
         return gen;
@@ -15,15 +14,7 @@ namespace game {
         const std::size_t sizeX,
         const std::size_t sizeY
     ):  m_sizeX(sizeX),
-        m_sizeY(sizeY),
-        angles{
-        {
-          {.x = 0, .y = 0},
-          {.x = sizeX - 1, .y = 0},
-          {.x = 0, .y = sizeY - 1},
-          {.x = sizeX - 1, .y = sizeY - 1}
-            }
-        }
+        m_sizeY(sizeY)
     {
         if (sizeX == 0 || sizeY == 0) {
             throw std::invalid_argument(
@@ -32,17 +23,17 @@ namespace game {
         }
         m_cells.reserve(m_sizeX);
         for (std::size_t x = 0; x < m_sizeX; ++x) {
-            std::vector<std::unique_ptr<Cell>> row;
+            std::vector<Cell> row;
             row.reserve(m_sizeY);
             for (std::size_t y = 0; y < m_sizeY; ++y) {
-                auto cell = std::make_unique<Cell>();
-                cell->setPosition({
+                auto cell = Cell();
+                cell.setPosition({
                     .x = x,
                     .y = y
                 });
-                row.push_back(std::move(cell));
+                row.push_back(cell);
             }
-            m_cells.push_back(std::move(row));
+            m_cells.push_back(row);
         }
     }
 
@@ -58,7 +49,7 @@ namespace game {
             );
         }
 
-        return !m_cells[position.x][position.y]->empty();
+        return !m_cells[position.x][position.y].empty();
     }
 
     const Cell *Matrix::getCell(const core::Position &position) const {
@@ -66,7 +57,7 @@ namespace game {
             return nullptr;
         }
 
-        return m_cells[position.x][position.y].get();
+        return &m_cells[position.x][position.y];
     }
 
     std::optional<core::Position> Matrix::offsetMatrix(
@@ -172,7 +163,7 @@ namespace game {
             return std::nullopt;
         }
 
-        Cell &destination = *m_cells[target->x][target->y];
+        Cell &destination = m_cells[target->x][target->y];
 
         if (&destination == cell) {
             return target;
@@ -182,15 +173,13 @@ namespace game {
             return std::nullopt;
         }
 
-        Cell &source = *m_cells[x][y];
-
         destination.emplace(agent);
-        source.remove(agent);
+        m_cells[x][y].remove(agent);
         agent.setCell(&destination);
 
         std::cout << std::format(
             "Agent={} from=(x:{}, y:{}) to=(x:{}, y:{}) direction={}",
-            static_cast<std::size_t>(agent.getId()),
+            std::to_underlying(agent.getId()),
             x, y,
             target->x, target->y,
             static_cast<std::size_t>(direction)
@@ -199,18 +188,18 @@ namespace game {
         return target;
     }
 
-    Cell *Matrix::getFreeCell() const {
+    Cell *Matrix::getFreeCell() {
         Cell *selected = nullptr;
         int freeCount = 0;
         auto gen = getEngine();
 
-        for (const auto &row: m_cells) {
-            for (const auto &cell: row) {
-                if (!cell->isFull()) {
+        for (auto &row: m_cells) {
+            for (auto &cell: row) {
+                if (!cell.isFull()) {
                     ++freeCount;
                     std::uniform_int_distribution distrib(1, freeCount);
                     if (distrib(gen) == 1) {
-                        selected = cell.get();
+                        selected = &cell;
                     }
                 }
             }
@@ -219,19 +208,18 @@ namespace game {
         return selected;
     }
 
-    void Matrix::repop(const Clock::time_point now) const {
-        for (const auto &row: m_cells) {
-            for (const auto &cell: row) {
-                cell->repop(now);
+    void Matrix::repop(const Clock::time_point now) {
+        for (auto &row: m_cells) {
+            for (auto &cell: row) {
+                cell.repop(now);
             }
         }
     }
 
-    void Matrix::removeAgent(Agent &agent) const {
+    void Matrix::removeAgent(Agent &agent) {
         if (const Cell *cell = agent.getCell()) {
             const auto &[x, y] = cell->getPosition();
-            Cell &source = *m_cells[x][y];
-            source.remove(agent);
+            m_cells[x][y].remove(agent);
         }
         agent.setCell(nullptr);
     }

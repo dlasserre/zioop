@@ -48,25 +48,28 @@ namespace game {
 
     std::size_t World::countMonsters(const core::ClientId clientId) {
         std::scoped_lock lock(m_stateMutex);
-        const auto it = m_agents.find(clientId);
-        return it == m_agents.end()
-            ? 0
-            : it->second.size();
+
+        return std::ranges::count_if(m_agents, [&](const auto& agent) {
+            return agent.second.getClientId() == clientId;
+        });
     }
 
-    std::weak_ptr<Agent> World::findAgentUnlocked(const core::AgentId agentId) {
-        const auto it = m_agentIndex.find(agentId);
+    Agent* World::findAgentUnlocked(const core::AgentId agentId) {
+        const auto it = m_agents.find(agentId);
+        return it == m_agents.end() ? nullptr : &it->second;
+    }
 
-        if (it == m_agentIndex.end()) {
-            return {};
-        }
-
-        return it->second.agent;
+    Agent* World::findAgentUnlocked(
+        const core::ClientId clientId,
+        const core::AgentId agentId
+    ) {
+        const auto agent = findAgentUnlocked(agentId);
+        return agent && agent->getClientId() == clientId ? agent : nullptr;
     }
 
     void World::removeAgentUnlocked(Agent& agent, RemovalEvent auto event) {
-        const auto agentId = agent.getId();
-        const auto clientId = agent.getClientId();
+        const auto &agentId = agent.getId();
+        const auto &clientId = agent.getClientId();
 
         m_matrix.removeAgent(agent);
 
@@ -76,24 +79,10 @@ namespace game {
             .data = event
         });
 
-        m_agentIndex.erase(agentId);
-        std::erase_if(m_agents.at(clientId), [agentId](const auto& a) {
+        std::erase_if(m_agents.at(agentId), [agentId](const auto& a) {
            return a->getId() ==  agentId;
         });
     }
-
-    std::weak_ptr<Agent> World::findAgentUnlocked(
-        const core::ClientId clientId,
-        const core::AgentId agentId
-    ) const {
-        const auto it = m_agentIndex.find(agentId);
-
-        if (it == m_agentIndex.end() || it->second.clientId != clientId) {
-            return {};
-        }
-
-        return it->second.agent;
-        }
 
     template<typename F>
     auto World::withAgent(const core::ClientId clientId, const core::AgentId agentId, F &&f) {
@@ -101,19 +90,18 @@ namespace game {
 
         std::scoped_lock lock(m_stateMutex);
 
-        const auto agent = findAgentUnlocked(clientId, agentId);
-        const auto ptr = agent.lock();
+        auto agent = findAgentUnlocked(clientId, agentId);
 
         if constexpr (std::is_void_v<R>) {
-            if (!ptr) return false;
-            std::invoke(std::forward<F>(f), *ptr);
+            if (!agent) return false;
+            std::invoke(std::forward<F>(f), *agent);
             return true;
         } else if constexpr(is_expected_v<R>) {
-            if (!ptr) return R{std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND})};
-            return std::invoke(std::forward<F>(f), *ptr);
+            if (!agent) return R{std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND})};
+            return std::invoke(std::forward<F>(f), *agent);
         } else {
-            if (!ptr) return std::optional<R>{};
-            return std::optional<R>{std::invoke(std::forward<F>(f), *ptr)};
+            if (!agent) return std::optional<R>{};
+            return std::optional<R>{std::invoke(std::forward<F>(f), *agent)};
         }
     }
 
@@ -122,29 +110,26 @@ namespace game {
 
         m_matrix.repop(now);
 
-        for (const auto &[clientId, agents]: m_agents) {
-            for (const auto &agent: agents) {
-                if (agent->completeRitual(now)) {
-                    agent->setFullLife();
-                    emitUnlocked({
-                        .agentId = agent->getId(),
-                        .clientId = clientId,
-                        .data = core::Event::RitualCompleted{
-                            .level = agent->getLevel()
-                        }
-                    });
-                }
+        for (auto &agent: m_agents | std::views::values) {
+            if (agent.completeRitual(now)) {
+                agent.setFullLife();
+                emitUnlocked({
+                    .agentId = agent.getId(),
+                    .clientId = agent.getClientId(),
+                    .data = core::Event::RitualCompleted{
+                        .level = agent.getLevel()
+                    }
+                });
+            }
 
-                const auto rottedResources = agent->getInventory().update(now);
-                if (!rottedResources.empty()) {
-                    emitUnlocked({
-                        .agentId = agent->getId(),
-                        .clientId = clientId,
-                        .data = core::Event::DeletedRottenResources{
-                            .resources = rottedResources
-                        }
-                    });
-                }
+            if (const auto rottedResources = agent.getInventory().update(now); !rottedResources.empty()) {
+                emitUnlocked({
+                    .agentId = agent.getId(),
+                    .clientId = agent.getClientId(),
+                    .data = core::Event::DeletedRottenResources{
+                        .resources = rottedResources
+                    }
+                });
             }
         }
     }
@@ -173,22 +158,22 @@ namespace game {
     ) {
         return withAgent(clientId, agentId, [this, &targetId, &type](Agent &agent)
             -> std::expected<core::Result, core::Error> {
-            const auto target = findAgentUnlocked(targetId);
-            auto targetAgent = target.lock();
-            if (!targetAgent) {
+            auto target = findAgentUnlocked(targetId);
+
+            if (!target) {
                 return std::unexpected(core::Error{core::ErrorCode::TARGET_NOT_FOUND});
             }
 
-            if (targetAgent.get() == &agent) {
+            if (*target == agent) {
                 return std::unexpected(core::Error{core::ErrorCode::CANT_GIVE_YOURSELF});
             }
 
-            if (agent.getCell() != targetAgent->getCell()) {
+            if (target->getCell() != agent.getCell()) {
                 return std::unexpected(core::Error{core::ErrorCode::TARGET_TOO_FAR});
             }
 
             const auto &result =
-                agent.getInventory().give(type, targetAgent->getInventory());
+                agent.getInventory().give(type, target->getInventory());
 
             return core::Result{
                 .agentId = agent.getId(),
@@ -211,7 +196,7 @@ namespace game {
             const auto taken = agent.take(type);
 
             if (!taken.taken) {
-                return std::unexpected(core::Error{core::ErrorCode::CANT_TAKE_RESOURCE, static_cast<int>(type)});
+                return std::unexpected(core::Error{core::ErrorCode::CANT_TAKE_RESOURCE});
             }
 
             return core::Result{
@@ -222,10 +207,8 @@ namespace game {
     }
 
     std::optional<core::ClientId> World::findOwnerUnlocked(const core::AgentId agentId) {
-        for (const auto &[clientId, agents]: m_agents) {
-            for (const auto &agent: agents) {
-                if (agent->getId() == agentId) return clientId;
-            }
+        if (const auto agent = findAgentUnlocked(agentId)) {
+            return agent->getClientId();
         }
         return std::nullopt;
     }
@@ -238,31 +221,23 @@ namespace game {
         return withAgent(clientId, agentId, [this, &targetId](Agent &agent)
             -> std::expected<core::Result, core::Error> {
             const auto target = findAgentUnlocked(targetId);
-            const auto targetAgent = target.lock();
-            if (!targetAgent) {
+            if (!target) {
                 return std::unexpected(core::Error(core::ErrorCode::TARGET_NOT_FOUND));
             }
 
-            const auto result = agent.attack(targetAgent);
-            if (!result) {
-                return std::unexpected(result.error());
-            }
-
-            if (result->status == core::Result::AttackStatus::KILLED) {
-                m_matrix.removeAgent(*targetAgent);
+            const auto result = agent.attack(*target);
+            if (result.status == core::Result::AttackStatus::KILLED) {
+                m_matrix.removeAgent(*target);
                     emitUnlocked({
                         .agentId = targetId,
-                        .clientId = targetAgent->getClientId(),
+                        .clientId = target->getClientId(),
                         .data = core::Event::Died{}
                     });
-                    m_agentIndex.erase(targetId);
-                    std::erase_if(m_agents.at(targetAgent->getClientId()), [targetId](const auto &a) {
-                        return a->getId() == targetId;
-                    });
+                    m_agents.erase(targetId);
             }
             return core::Result{
                 .agentId = agent.getId(),
-                .data = *result
+                .data = result
             };
         });
     }
@@ -270,25 +245,18 @@ namespace game {
     std::optional<World::InitPlacement> World::placeAgent(
         const core::ClientId clientId
     ) {
-        auto agent = std::make_shared<Agent>(clientId);
-        const auto position = m_matrix.addAgent(*agent);
+        Agent agent{clientId};
+        const auto &agentId = agent.getId();
+
+        auto &placed = m_agents.emplace(agentId, std::move(agent)).first->second;
+        const auto position = m_matrix.addAgent(placed);
 
         if (!position) {
+            m_agents.erase(agentId);
             return std::nullopt;
         }
 
-        const auto &agentId = agent->getId();
-
-        m_agentIndex.emplace(agent->getId(), AgentEntry{
-            .clientId = clientId,
-            .agent = agent
-        });
-        m_agents[clientId].push_back(std::move(agent));
-
-        return InitPlacement{
-            .agentId = agentId,
-            .position = *position,
-        };
+        return InitPlacement{.agentId = agentId, .position = *position,};
     }
 
     std::expected<core::Result, core::Error> World::heal(
@@ -322,7 +290,7 @@ namespace game {
             -> std::expected<core::Result, core::Error> {
             auto &inventory = agent.getInventory();
             const auto &index = agent.getLevel() - 1;
-            auto &cost = requirements[index];
+            auto &cost = requirementsAgentInvocation[index];
 
             if (!inventory.hasAll(cost)) {
                 return std::unexpected(core::Error{core::ErrorCode::NO_REQUIRED_RESOURCES});
@@ -348,13 +316,8 @@ namespace game {
     std::expected<core::Result, core::Error> World::initClient(const core::ClientId clientId) {
         std::scoped_lock lock(m_stateMutex);
 
-        if (m_agents.contains(clientId)) {
-            return std::unexpected(core::Error{core::ErrorCode::CLIENT_ID_ALREADY_REGISTERED});
-        }
-
         const auto &placement = placeAgent(clientId);
         if (!placement) {
-            m_agents.erase(clientId);
             return std::unexpected(core::Error{core::ErrorCode::CANT_INIT_CLIENT});
         }
 
@@ -379,27 +342,25 @@ namespace game {
             const auto [x, y] = cell->getPosition();
             speaker.say(message, std::chrono::steady_clock::now() + SpeechDuration);
 
-            for (const auto &[listenerClientId, agents]: m_agents) {
-                for (const auto &listener: agents) {
-                    if (listener->getId() == agentId || !listener->getCell()) {
+            for (auto &agent: m_agents | std::views::values) {
+                if (agent.getId() == agentId || !agent.getCell()) {
                         continue;
                     }
-                    const auto position = listener->getCell()->getPosition();
+                    const auto position = agent.getCell()->getPosition();
                     const auto dx = static_cast<long long>(x) - static_cast<long long>(position.x);
                     const auto dy = static_cast<long long>(y) - static_cast<long long>(position.y);
 
                     if (std::max<std::size_t>(std::abs(dx), std::abs(dy)) > getBroadCastRange(speaker.getLevel())) continue;
 
                     emitUnlocked({
-                        .agentId = listener->getId(),
-                        .clientId = listenerClientId,
+                        .agentId = agent.getId(),
+                        .clientId = agent.getClientId(),
                         .data = core::Event::Message{
                             .speakerId = agentId,
                             .direction = directionFrom(dx, dy),
                             .message = message
                         }
                     });
-                }
             }
 
             return core::Result{
@@ -415,7 +376,6 @@ namespace game {
         const core::Direction direction
     ) {
         return withAgent(clientId, agentId,[&](Agent &agent) -> std::expected<core::Result, core::Error> {
-
             const auto &position = agent.move(m_matrix, direction);
             if (!position) {
                 return std::unexpected(core::Error{core::ErrorCode::FAILED_TO_MOVE});
@@ -541,10 +501,8 @@ namespace game {
         };
 
         std::unordered_map<core::AgentId, core::ClientId> owners;
-        for (const auto &[clientId, agents]: m_agents) {
-            for (const auto &agent: agents) {
-                owners.emplace(agent->getId(), clientId);
-            }
+        for (auto &agent: m_agents | std::views::values) {
+            owners.emplace(agent.getId(), agent.getClientId());
         }
 
         for (const auto &cell: m_matrix.getCells()) {
@@ -593,7 +551,7 @@ namespace game {
 
     std::optional<core::ClientId> World::getAgentClientId(const core::AgentId agentId) {
         std::scoped_lock lock_guard(m_stateMutex);
-        const auto agent = findAgentUnlocked(agentId).lock();
+        const auto agent = findAgentUnlocked(agentId);
         if (!agent) {
             return std::nullopt;
         }
@@ -604,15 +562,41 @@ namespace game {
     void World::removeClientAgent(const core::ClientId clientId) {
         std::scoped_lock lock_guard(m_stateMutex);
 
-        const auto it = m_agents.find(clientId);
-        if (it == m_agents.end()) {
-            return;
-        }
-
-        for (const auto &agent: it->second) {
-            m_agentIndex.erase(agent->getId());
-            m_matrix.removeAgent(*agent);
-        }
-        m_agents.erase(it);
+        std::erase_if(m_agents, [&](auto &entry) {
+            auto &agent = entry.second;
+            if (agent.getClientId() != clientId) {
+                return false;
+            }
+            m_matrix.removeAgent(agent);
+            return true;
+        });
     }
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

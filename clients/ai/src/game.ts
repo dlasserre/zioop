@@ -90,6 +90,33 @@ export function initialState(reply: GameReply): State {
     ritualLevel: null,
   };
   state.visited.add(key(state.x, state.y));
+  state.allies.add(state.agentId);
+  return state;
+}
+
+export function allyState(parent: State, agentId: number, x: number, y: number): State {
+  const state: State = {
+    agentId,
+    level: 1,
+    health: maxHealth(1),
+    x,
+    y,
+    inventory: [0, 0, 0, 0],
+    alive: true,
+    visited: new Set([key(x, y)]),
+    resources: new Map([...parent.resources].map(([where, types]) => [where, [...types]])),
+    agents: new Map(),
+    allies: parent.allies,
+    maxX: parent.maxX,
+    maxY: parent.maxY,
+    kills: 0,
+    memory: "",
+    actions: 0,
+    recent: [],
+    messages: [],
+    ritualLevel: null,
+  };
+  state.allies.add(agentId);
   return state;
 }
 
@@ -154,14 +181,15 @@ function readLook(state: State, cells: unknown): string[] {
       const seen = record(agent);
       const id = integer(seen.id, 1);
       if (id === state.agentId) continue;
-      if (x === state.x && y === state.y) newcomers.push(`#${id}`);
+      if (x === state.x && y === state.y && !state.allies.has(id)) newcomers.push(`#${id}`);
       state.agents.set(id, { level: integer(seen.level, 1), health: Number.isSafeInteger(seen.health) ? Number(seen.health) : 100, x, y, seenAt: state.actions });
     }
   }
   return newcomers;
 }
 
-export type Outcome = { interrupt: string | null };
+export type Spawn = { agentId: number; x: number; y: number };
+export type Outcome = { interrupt: string | null; spawned?: Spawn };
 
 export function applyReply(state: State, action: string, arg: string, reply: GameReply): Outcome {
   ++state.actions;
@@ -235,9 +263,10 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     const cost = INVOCATION_COSTS[state.level - 1] ?? [0, 0, 0, 0];
     state.inventory = state.inventory.map((count, type) => Math.max(0, count - (cost[type] ?? 0)));
     state.allies.add(spawned);
-    const position = Array.isArray(data.position) ? data.position : [];
-    note(state, `INVOCATION allié #${spawned}${position.length === 2 ? ` en ${String(position[0])},${String(position[1])}` : ""}`);
-    return { interrupt: null };
+    const position = Array.isArray(data.position) && data.position.length === 2 ? data.position : null;
+    note(state, `INVOCATION allié #${spawned}${position ? ` en ${String(position[0])},${String(position[1])}` : ""}`);
+    if (!position) return { interrupt: null };
+    return { interrupt: null, spawned: { agentId: spawned, x: integer(position[0]), y: integer(position[1]) } };
   }
   if (action === "GIVE") {
     const type = integer(data.resource);
@@ -312,7 +341,14 @@ function distance(state: State, x: number, y: number): number {
   return Math.abs(state.x - x) + Math.abs(state.y - y);
 }
 
-export function renderState(state: State, remainingCalls: number, interruption: string | null): string {
+function teamText(state: State, team: State[]): string {
+  const members = team
+    .filter((member) => member.agentId !== state.agentId && member.alive)
+    .map((member) => `#${member.agentId} niv${member.level} pv${member.health} en ${member.x},${member.y}${member.ritualLevel ? " (rituel)" : ""}`);
+  return members.length > 0 ? members.join(" ; ") : "aucun allié vivant";
+}
+
+export function renderState(state: State, remainingCalls: number, interruption: string | null, team: State[] = []): string {
   const need = missing(state);
   const resources = [...state.resources.entries()]
     .map(([where, types]) => {
@@ -327,12 +363,13 @@ export function renderState(state: State, remainingCalls: number, interruption: 
     .slice(0, MAX_KNOWN_AGENTS)
     .map(([id, agent]) => `#${id}${state.allies.has(id) ? " allié" : ""} niv${agent.level} pv${agent.health} en ${agent.x},${agent.y} (vu il y a ${state.actions - agent.seenAt} act.)`);
   const lines = [
-    `pos=${state.x},${state.y} niv=${state.level} pv=${state.health} inv=${inventoryText(state.inventory)} manque=${need ? inventoryText(need) : "niveau max"} tués=${state.kills}`,
+    `agent=#${state.agentId} pos=${state.x},${state.y} niv=${state.level} pv=${state.health} inv=${inventoryText(state.inventory)} manque=${need ? inventoryText(need) : "niveau max"} tués=${state.kills}`,
     `bords: x max ${state.maxX ?? "?"}, y max ${state.maxY ?? "?"} ; cases visitées ${state.visited.size} ; appels restants ${remainingCalls}`,
     `carte (rayon ${MAP_RADIUS}, ligne 1 = y ${state.y - MAP_RADIUS}):`,
     localMap(state),
     `ressources connues: ${resources.length > 0 ? resources.join(" ") : "aucune"}`,
     `agents connus: ${agents.length > 0 ? agents.join(" ; ") : "aucun"}`,
+    `équipe: ${teamText(state, team)}`,
   ];
   if (state.messages.length > 0) lines.push(`messages: ${state.messages.join(" | ")}`);
   lines.push(`dernières actions: ${state.recent.length > 0 ? state.recent.join(" ; ") : "aucune"}`);

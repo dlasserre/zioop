@@ -8,6 +8,22 @@ const MAX_PAYLOAD = 1024 * 1024;
 
 export type GameEvent = Record<string, unknown> & { type?: unknown };
 
+type Pending = { resolve: (reply: GameReply) => void; reject: (error: Error) => void; cleanup: () => void };
+
+function parseJson(payload: string): unknown {
+  try {
+    return JSON.parse(payload);
+  } catch {
+    return undefined;
+  }
+}
+
+export function requestIdOf(payload: string): number | undefined {
+  const value = parseJson(payload);
+  if (!value || typeof value !== "object" || !("requestId" in value)) return undefined;
+  return Number.isSafeInteger(value.requestId) ? Number(value.requestId) : undefined;
+}
+
 export function failureReason(payload: string): string {
   try {
     const value: unknown = JSON.parse(payload);
@@ -49,7 +65,8 @@ export class FrameDecoder {
 export class GameConnection {
   private readonly socket = new Socket();
   private readonly decoder = new FrameDecoder();
-  private pending: { resolve: (reply: GameReply) => void; reject: (error: Error) => void; cleanup: () => void } | undefined;
+  private readonly pending = new Map<number, Pending>();
+  private nextRequestId = 1;
   private failure: Error | undefined;
   private connected = false;
   onDisconnect: (() => void) | undefined;
@@ -65,11 +82,9 @@ export class GameConnection {
             this.emit(frame.payload);
             continue;
           }
-          if (!this.pending) throw new Error("Unexpected server response; cannot correlate commands");
           if (frame.type !== Response.OK && frame.type !== Response.KO) throw new Error(`Unknown response type ${frame.type}`);
+          const pending = this.claim(requestIdOf(frame.payload));
           const reply: GameReply = { ok: frame.type === Response.OK, data: frame.type === Response.OK ? JSON.parse(frame.payload) : failureReason(frame.payload) };
-          const pending = this.pending;
-          this.pending = undefined;
           pending.cleanup();
           pending.resolve(reply);
         }
@@ -99,20 +114,20 @@ export class GameConnection {
     });
   }
 
-  async request(type: number, payload: unknown, timeoutMs: number, signal: AbortSignal): Promise<GameReply> {
+  async request(type: number, payload: Record<string, unknown>, timeoutMs: number, signal: AbortSignal): Promise<GameReply> {
     signal.throwIfAborted();
     if (this.failure) throw this.failure;
     if (!this.connected) throw new Error("Not connected to Zioop");
-    if (this.pending) throw new Error("Only one game command may be pending");
-    const frame = encode(type, payload);
+    const requestId = this.nextRequestId++;
+    const frame = encode(type, { ...payload, requestId });
     return new Promise<GameReply>((resolve, reject) => {
       // A timeout closes the connection: replaying a TAKE/RITUAL could apply it twice.
       const timeout = setTimeout(() => this.fail(new Error("Game response timed out; command outcome is unknown")), timeoutMs);
       const abort = () => this.fail(new Error("Game command cancelled"));
-      this.pending = { resolve, reject, cleanup: () => {
+      this.pending.set(requestId, { resolve, reject, cleanup: () => {
         clearTimeout(timeout);
         signal.removeEventListener("abort", abort);
-      } };
+      } });
       signal.addEventListener("abort", abort, { once: true });
       this.socket.write(frame);
     });
@@ -121,6 +136,19 @@ export class GameConnection {
   close(): void {
     if (this.connected && !this.failure) this.socket.write(encode(Message.DISCONNECT, {}));
     this.fail(new Error("Game connection stopped"));
+  }
+
+  private claim(requestId: number | undefined): Pending {
+    if (requestId === undefined) {
+      const only = this.pending.size === 1 ? [...this.pending][0] : undefined;
+      if (!only) throw new Error("Server response without requestId; cannot correlate commands");
+      this.pending.delete(only[0]);
+      return only[1];
+    }
+    const pending = this.pending.get(requestId);
+    if (!pending) throw new Error(`Server response for unknown request ${requestId}`);
+    this.pending.delete(requestId);
+    return pending;
   }
 
   private emit(payload: string): void {
@@ -137,10 +165,12 @@ export class GameConnection {
     if (this.failure) return;
     this.failure = error;
     this.connected = false;
-    const pending = this.pending;
-    this.pending = undefined;
-    pending?.cleanup();
-    pending?.reject(error);
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    for (const entry of pending) {
+      entry.cleanup();
+      entry.reject(error);
+    }
     this.socket.destroy();
     this.onDisconnect?.();
   }

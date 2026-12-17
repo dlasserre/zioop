@@ -61,14 +61,14 @@ Chaque session conserve ses décisions, les actions jouées et les réponses du 
 |---|---|
 | Explorer | `MOVE` déplace le monstre. `LOOK` révèle les cases dans la direction choisie, avec une portée qui augmente avec son niveau. |
 | Gérer les ressources | `TAKE` ramasse une pomme, un gâteau, une viande ou une eau magique. `INVENTORY` consulte le stock, `DROP` dépose des ressources et `GIVE` en transmet une à un autre monstre sur la même case. |
-| Monter de niveau | `RITUAL` consomme la recette du niveau courant. Le premier rituel demande 10 pommes, 5 gâteaux, 2 viandes et 1 eau magique. Il immobilise le monstre pendant 60 secondes avant le passage au niveau 2. |
+| Monter de niveau | `RITUAL` consomme la recette du niveau courant. Le premier rituel demande 5 pommes, 3 gâteaux, 1 viande et 1 eau magique. Il immobilise le monstre pendant 10 secondes avant le passage au niveau 2 ; chaque niveau suivant ajoute 5 secondes. |
 | Invoquer | `INVOCATION` crée un allié appartenant au même client et renvoie son identifiant et sa position. Au niveau 1, le serveur prélève 10 pommes, 5 gâteaux et 3 viandes. |
 | Combattre et se soigner | `ATTACK` touche un adversaire sur la même case si son niveau est inférieur ou égal à celui de l’attaquant et qu’aucun des deux n’est en rituel. `HEAL` consomme une eau magique et restaure toute la santé. |
 | Communiquer | `BROADCAST` diffuse un message aux agents à portée. |
 
 Le serveur vérifie la position de la cible au moment de l’attaque. Un adversaire repéré par `LOOK` peut donc avoir quitté la case quand le coup arrive.
 
-Le bot C++ pilote aussi les monstres qu’il invoque. Le client TypeScript mémorise leurs identifiants et joue ses plans avec le monstre initial reçu au `HELLO`. La liste des [actions proposées au modèle](clients/ai/src/commands.ts) inclut `TAKE` et `GIVE`. Pour déposer des ressources, un client réseau peut envoyer `DROP` au serveur.
+Le bot C++ pilote aussi les monstres qu’il invoque. Le client TypeScript démarre une boucle de décision par monstre : celle du monstre reçu au `HELLO`, puis une nouvelle à chaque `INVOCATION` réussie. Les boucles partagent la même connexion et le même budget de décisions. La liste des [actions proposées au modèle](clients/ai/src/commands.ts) inclut `TAKE` et `GIVE`. Pour déposer des ressources, un client réseau peut envoyer `DROP` au serveur.
 
 ## Repères pour contribuer
 
@@ -76,7 +76,7 @@ Le bot C++ pilote aussi les monstres qu’il invoque. Le client TypeScript mémo
 |---|---|
 | [Règles du jeu](src/zioop/game) | `game::World` coordonne les actions. Les [recettes des rituels](includes/zioop/game/agent.hpp) et les [coûts des invocations](includes/zioop/game/world.hpp) définissent les dépenses côté serveur. |
 | [Types communs](includes/zioop/core) | Modules C++ pour les identifiants, les résultats, les erreurs, les événements et les instantanés du plateau. |
-| [Réseau](src/zioop/network) | Serveur TCP Winsock et sérialisation JSON. Chaque trame commence par un type sur 2 octets et une longueur sur 4 octets, en ordre réseau. Les identifiants sont dans le [protocole](includes/zioop/network/protocol.hpp). |
+| [Réseau](src/zioop/network) | Serveur TCP Winsock et sérialisation JSON. Chaque trame commence par un type sur 2 octets et une longueur sur 4 octets, en ordre réseau. Les identifiants sont dans le [protocole](includes/zioop/network/protocol.hpp). Une commande peut porter un `requestId`, que le serveur recopie dans sa réponse `OK` ou `KO` ; les commandes sont planifiées après le temps de recharge de l’agent sans bloquer la boucle réseau, donc plusieurs agents d’un même client peuvent agir en parallèle et recevoir leurs réponses dans le désordre. |
 | [Vue 3D](src/zioop/gui) | La GUI récupère le plateau avec `GET_MATRIX` et affiche les monstres, les ressources, les rituels et les messages. |
 | [Joueurs C++](src/zioop/ai) et [joueurs TypeScript](clients/ai/src) | Le bot à règles et les clients qui demandent leurs décisions à un modèle. |
 | [Points d’entrée](app) | Programmes serveur, GUI et bot à règles. La cible `zioop_bot` est un programme d’expérimentation séparé. |

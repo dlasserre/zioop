@@ -12,12 +12,15 @@ export type HistoryEntry = {
 
 export class Journal {
   private readonly entries: HistoryEntry[] = [];
+  private writing: Promise<void> = Promise.resolve();
   constructor(readonly path: string) {}
 
   async append(entry: Omit<HistoryEntry, "sequence" | "at">): Promise<HistoryEntry> {
     const complete = { ...entry, sequence: this.entries.length + 1, at: new Date().toISOString() };
-    await appendFile(this.path, JSON.stringify(complete) + "\n", { encoding: "utf8", mode: 0o600 });
     this.entries.push(complete);
+    const write = this.writing.then(() => appendFile(this.path, JSON.stringify(complete) + "\n", { encoding: "utf8", mode: 0o600 }));
+    this.writing = write.catch(() => {});
+    await write;
     return complete;
   }
 

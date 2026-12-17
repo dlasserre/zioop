@@ -50,24 +50,19 @@ namespace game {
         if (getLevel() < agent->getLevel()) return StatusAttack::TARGET_NOT_FOUND;
 
         return StatusAttack::DAMAGED;
-
     }
 
-    std::expected<core::Result::Attack, core::Error> Agent::attack(const std::weak_ptr<Agent> &target) {
-        const auto agent = target.lock();
-        if (!agent) {
-            return std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND});
-        }
+    core::Result::Attack Agent::attack(Agent &target) {
         core::Result::Attack result;
-        result.targetId = agent->getId(); //@todo need to be refactor to raw pointer.
-        result.status = checkAttack(agent.get());
+        result.targetId = target.getId();
+        result.status = checkAttack(&target);
         if (result.status != core::Result::AttackStatus::DAMAGED) {
             return result;
         }
-        m_attackTarget = agent->getId();
+        m_attackTarget = target.getId();
         ++m_attackCount;
-        agent->damage(getLevel() * DAMAGE);
-        result.status = agent->killed() ? core::Result::AttackStatus::KILLED : core::Result::AttackStatus::DAMAGED;
+        target.damage(getLevel() * DAMAGE);
+        result.status = target.killed() ? core::Result::AttackStatus::KILLED : core::Result::AttackStatus::DAMAGED;
 
         return result;
     }

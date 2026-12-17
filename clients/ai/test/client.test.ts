@@ -9,7 +9,7 @@ import { FrameDecoder, GameConnection, Message, encode } from "../src/protocol.j
 import { gameCommand, parseDecision, type Step } from "../src/commands.js";
 import { Journal, readJournal } from "../src/history.js";
 import { ritualTimeout, runAgent } from "../src/agent.js";
-import { applyEvent, applyReply, initialState, missing, renderState, ritualReady, wantedHere } from "../src/game.js";
+import { allyState, applyEvent, applyReply, initialState, missing, renderState, ritualReady, wantedHere } from "../src/game.js";
 import { sdkOptions, threadOptions, type Brain } from "../src/brain.js";
 import { readConfig, redact } from "../src/config.js";
 
@@ -170,6 +170,23 @@ test("state follows server replies, rituals and events", () => {
   assert.equal(state.alive, false);
 });
 
+test("an invoked ally gets its own state and shows up in the team line", () => {
+  const leader = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
+  leader.inventory = [20, 5, 1, 0];
+  const outcome = applyReply(leader, "INVOCATION", "", { ok: true, data: { agentId: 12, spawnedAgentId: 13, position: [5, 6] } });
+  assert.deepEqual(outcome.spawned, { agentId: 13, x: 5, y: 6 });
+  assert.deepEqual(leader.inventory, [0, 0, 0, 0]);
+  const ally = allyState(leader, 13, 5, 6);
+  assert.equal(ally.allies, leader.allies);
+  assert.ok(leader.allies.has(13) && ally.allies.has(12));
+  ally.inventory[0] = 3;
+  assert.equal(leader.inventory[0], 0);
+  const look = applyReply(leader, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], agents: [{ id: 13, level: 1, health: 100 }] }] } });
+  assert.equal(look.interrupt, null);
+  assert.match(renderState(leader, 3, null, [leader, ally]), /agent=#12 .*\n[\s\S]*équipe: #13 niv1 pv100 en 5,6/);
+  assert.match(renderState(ally, 3, null, [leader, ally]), /équipe: #12 niv1/);
+});
+
 test("LOOK feeds known resources, agents and the compact prompt", () => {
   const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
   const outcome = applyReply(state, "LOOK", "N", { ok: true, data: { agentId: 12, cells: [
@@ -199,23 +216,42 @@ test("KO replies expose the server message as text", async (t) => {
   assert.deepEqual(await connection.request(Message.ATTACK, { agentID: 1, targetId: 2 }, 500, signal), { ok: false, data: "Invalid payload" });
 });
 
-test("connection serializes requests, receives a delayed response and forwards events", async (t) => {
-  const connection = await fixture(t, (type, _data, socket) => {
+test("concurrent requests are matched by requestId even when replies arrive out of order", async (t) => {
+  const connection = await fixture(t, (type, data, socket) => {
     if (type === Message.DISCONNECT) return;
+    const wait = type === Message.MOVE ? 40 : 10;
     setTimeout(() => {
-      socket.write(encode(5, { type: "Message", agentId: 1, message: "hello" }));
-      const frame = encode(0, { agentId: 1, status: 0 });
+      socket.write(encode(5, { type: "Message", agentId: data.agentID, message: "hello" }));
+      const frame = type === Message.LOOK
+        ? encode(1, { requestId: data.requestId, agentId: data.agentID, message: "Not ready" })
+        : encode(0, { requestId: data.requestId, agentId: data.agentID, type });
       socket.write(frame.subarray(0, 3));
       socket.write(frame.subarray(3));
-    }, 30);
+    }, wait);
   });
   const events: unknown[] = [];
   connection.onEvent = (event) => events.push(event);
   const signal = new AbortController().signal;
-  const pending = connection.request(Message.RITUAL, { agentID: 1 }, 500, signal);
-  await assert.rejects(connection.request(Message.MOVE, { agentID: 1 }, 500, signal), /Only one/);
-  assert.deepEqual(await pending, { ok: true, data: { agentId: 1, status: 0 } });
-  assert.deepEqual(events, [{ type: "Message", agentId: 1, message: "hello" }]);
+  const order: string[] = [];
+  const move = connection.request(Message.MOVE, { agentID: 1 }, 500, signal).then((reply) => { order.push("move"); return reply; });
+  const take = connection.request(Message.TAKE, { agentID: 2 }, 500, signal).then((reply) => { order.push("take"); return reply; });
+  const look = connection.request(Message.LOOK, { agentID: 3 }, 500, signal);
+  assert.deepEqual(await move, { ok: true, data: { requestId: 1, agentId: 1, type: Message.MOVE } });
+  assert.deepEqual(await take, { ok: true, data: { requestId: 2, agentId: 2, type: Message.TAKE } });
+  assert.deepEqual(await look, { ok: false, data: "Not ready" });
+  assert.deepEqual(order, ["take", "move"]);
+  assert.equal(events.length, 3);
+});
+
+test("a reply without requestId is refused when several commands are pending", async (t) => {
+  const connection = await fixture(t, (type, _data, socket) => {
+    if (type === Message.MOVE) socket.write(encode(0, { agentId: 1 }));
+  });
+  const signal = new AbortController().signal;
+  const first = connection.request(Message.MOVE, { agentID: 1 }, 500, signal);
+  const second = connection.request(Message.TAKE, { agentID: 2 }, 500, signal);
+  await assert.rejects(first, /cannot correlate/);
+  await assert.rejects(second, /cannot correlate/);
 });
 
 test("timeout closes the connection instead of replaying an uncertain command", async (t) => {
@@ -341,4 +377,44 @@ test("three invalid model decisions stop the client", async (t) => {
     runDirectory, maxDecisions: 10, signal: new AbortController().signal, log: () => {} }), /3 invalid/);
   assert.deepEqual(sent, [Message.HELLO, Message.LOOK]);
   await delay(1);
+});
+
+test("an INVOCATION starts a second decision loop that drives the ally in parallel", async (t) => {
+  const sent: { type: number; agent: unknown }[] = [];
+  const connection = await fixture(t, (type, data, socket) => {
+    if (type === Message.DISCONNECT) return;
+    sent.push({ type, agent: data.agentID });
+    const reply = (body: Record<string, unknown>) => socket.write(encode(0, { requestId: data.requestId, ...body }));
+    if (type === Message.HELLO) reply({ agentId: 12, position: { x: 1, y: 1 } });
+    if (type === Message.LOOK) reply({ agentId: data.agentID, cells: [] });
+    if (type === Message.INVOCATION) reply({ agentId: 12, spawnedAgentId: 13, position: [4, 4] });
+    if (type === Message.MOVE) setTimeout(() => reply({ agentId: data.agentID, position: { x: 5, y: 4 } }), 20);
+    if (type === Message.INVENTORY) reply({ agentId: data.agentID, resources: [] });
+  });
+  const prompts: string[] = [];
+  const parallel: Brain = {
+    name: "Test",
+    model: "test-model",
+    pricing: null,
+    async decide(prompt) {
+      prompts.push(prompt);
+      const ally = prompt.startsWith("agent=#13");
+      const leaderCalls = prompts.filter((earlier) => earlier.startsWith("agent=#12")).length;
+      const text = ally ? plan([["MOVE", "E"]]) : leaderCalls === 1 ? plan([["INVOCATION"]]) : plan([["INVENTORY"]]);
+      return { text, usage: null };
+    },
+  };
+  const runDirectory = await directory(t);
+  const leader = await runAgent({ connection, brain: parallel, journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory,
+    maxDecisions: 4, signal: new AbortController().signal, log: () => {} });
+  assert.equal(leader.agentId, 12);
+  assert.ok(sent.some((entry) => entry.type === Message.INVOCATION && entry.agent === 12));
+  assert.ok(sent.some((entry) => entry.type === Message.MOVE && entry.agent === 13));
+  const allyPrompt = prompts.find((prompt) => prompt.startsWith("agent=#13"));
+  assert.ok(allyPrompt);
+  assert.match(allyPrompt, /tu viens d'être invoqué/);
+  assert.match(allyPrompt, /équipe: #12/);
+  const session = JSON.parse(await readFile(join(runDirectory, "session.json"), "utf8"));
+  assert.equal(session.status, "decision_limit");
+  assert.deepEqual(session.team.map((member: { agentId: number }) => member.agentId), [12, 13]);
 });

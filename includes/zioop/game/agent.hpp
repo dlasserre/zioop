@@ -12,9 +12,9 @@ namespace game {
     constexpr std::size_t MAX_LEVEL = 5;
 
     inline constexpr std::array<ResourceCount, 3> RITUAL_REQUIREMENTS{{
-            {10, 5,  2, 1},
-            {20, 10, 4, 2},
-            {40, 15, 8, 3},
+            {5,  3,  1, 1},
+            {10, 4,  2, 2},
+            {20, 5,  3, 3},
         }
     };
 
@@ -26,9 +26,11 @@ namespace game {
 
         using Clock = std::chrono::steady_clock;
 
-        enum LEVEL { BRONZY = 1, SILVER = 2, GOLD = 3 };
-
         explicit Agent(core::ClientId clientId);
+
+        [[nodiscard]] bool operator==(const Agent &agent) const noexcept {
+            return agent.getId() == m_id;
+        }
 
         [[nodiscard]] core::AgentId getId() const { return m_id; }
 
@@ -59,7 +61,7 @@ namespace game {
             core::Direction direction
         ) const;
 
-        [[nodiscard]] std::expected<core::Result::Attack, core::Error> attack(const std::weak_ptr<Agent> &target);
+        [[nodiscard]] core::Result::Attack attack(Agent &target);
 
         [[nodiscard]] bool killed() const { return m_health == 0; }
 

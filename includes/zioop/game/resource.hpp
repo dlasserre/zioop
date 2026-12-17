@@ -13,10 +13,10 @@ namespace game {
     using ResourceCount = std::array<std::size_t, RESOURCE_KIND>;
 
     inline constexpr std::array lifetimes{
-        20s,
-        20s,
-        20s,
-        20s
+        300s,
+        300s,
+        300s,
+        300s
     };
 
     inline constexpr std::array<std::string_view, RESOURCE_KIND> names{
