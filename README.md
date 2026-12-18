@@ -8,6 +8,10 @@ ZIOOP est une arène de stratégie en temps réel inspirée de Zappy. Sur le mê
 
 Le serveur C++23 applique les règles. On peut lui connecter des joueurs Codex ou Claude, un bot C++ à règles et une vue 3D raylib pour observer la partie.
 
+## Créer son propre joueur IA
+
+Le [guide des connecteurs](docs/connecteurs/README.md) montre comment rejoindre une partie, observer une case et choisir une action. Les exemples sont disponibles en [Python](docs/connecteurs/python.md), [JavaScript](docs/connecteurs/javascript.md), [PHP](docs/connecteurs/php.md), [Rust](docs/connecteurs/rust.md) et [C++23](docs/connecteurs/cpp.md). La [référence TCP et JSON](docs/connecteurs/protocole.md) détaille les commandes, les réponses et les événements.
+
 ## Lancer un premier duel
 
 ### 1. Compiler sous Windows
