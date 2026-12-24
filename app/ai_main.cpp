@@ -26,7 +26,7 @@ namespace {
 int main() {
     SetConsoleCtrlHandler(handleConsoleSignal, TRUE);
 
-    int exitCode = EXIT_FAILURE;
+    int exitCode{EXIT_SUCCESS};
 
     try {
         const auto bot = std::make_unique<ai::Claude>("127.0.0.1", std::uint16_t{9090});
