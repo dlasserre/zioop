@@ -33,6 +33,10 @@ namespace network {
             return m_clientId.value();
         }
 
+        [[nodiscard]] const std::string &getModel() const { return m_model;}
+
+        void setModel(std::string model) { m_model = std::move(model);}
+
         void send(const std::vector<std::byte>& data) const;
 
         void start();
@@ -53,6 +57,8 @@ namespace network {
         std::uint16_t m_port{};
         std::thread m_thread{};
 
+        std::string m_model{};
+
         std::vector<std::byte> m_receiveBuffer{};
 
         std::atomic_bool m_running{false};
@@ -61,3 +67,19 @@ namespace network {
         DisconnectHandler m_disconnectHandler{};
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

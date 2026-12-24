@@ -153,6 +153,7 @@ namespace network {
                 agentJson["health"] = agent.health;
                 agentJson["level"] = agent.level;
                 agentJson["ritual"] = agent.ritual;
+                agentJson["model"] = agent.model;
 
                 if (agent.lookDirection) {
                     agentJson["look"] = {

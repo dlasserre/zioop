@@ -11,6 +11,7 @@ import std;
 
 namespace network {
     constexpr int MAX_MESSAGE_SIZE{255};
+    constexpr int MAX_MODEL_SIZE{64};
 
     struct Request {
         core::AgentId agent_id{0};

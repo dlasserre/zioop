@@ -28,6 +28,7 @@ namespace core {
         std::size_t lookCount{0};
         std::optional<AgentId> attackTarget{};
         std::size_t attackCount{0};
+        std::string model{};
     };
 
     export struct MatrixSnapshot {
@@ -35,6 +36,7 @@ namespace core {
         std::size_t sizeY{};
         std::vector<ResourceSnapshot> resources{};
         std::vector<AgentSnapshot> agents{};
+        std::unordered_map<ClientId, std::string> models{};
     };
 }
 

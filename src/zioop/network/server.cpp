@@ -155,11 +155,26 @@ namespace network {
         Connection &connection,
         const Request &request
     ) {
-        sendExpected(
-            connection,
-            request,
-            m_game.initClient(request.client_id)
-        );
+        try {
+            auto model = request.body.value("model", std::string{});
+            if (model.size() > MAX_MODEL_SIZE) {
+                throwError(connection, request, core::Error{core::ErrorCode::GENERIC, ""});
+                return;
+            }
+            {
+                std::lock_guard lock(m_stateMutex);
+                connection.setModel(model);
+            }
+
+            sendExpected(
+                connection,
+                request,
+                m_game.initClient(request.client_id)
+            );
+        } catch (const nlohmann::json::exception &e) {
+            throwError(connection, request, core::Error{core::ErrorCode::GENERIC, e.what()});
+        }
+
     }
 
     void Server::move(
@@ -434,10 +449,23 @@ namespace network {
         Connection &connection,
         const Request &
     ) {
+        std::unordered_map<core::ClientId, std::string> models{};
+        {
+            std::lock_guard lock(m_stateMutex);
+            for (const auto &client: m_connections) {
+                models.emplace(client->getClientId(), client->getModel());
+            }
+        }
+        auto snapshot = m_game.getMatrix();
+        for (auto &agent: snapshot.agents) {
+            if (const auto it = models.find(agent.teamId); it != models.end()) {
+                agent.model = it->second;
+            }
+        }
         connection.send(
             Protocol::encode(
                 Protocol::ResponseType::OK,
-                serialize(m_game.getMatrix())
+                serialize(snapshot)
             )
         );
     }
