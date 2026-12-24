@@ -49,19 +49,7 @@ namespace game {
 
         [[nodiscard]] std::vector<core::InventoryResource> getItems() const;
 
-        [[nodiscard]] Cell *getCell() const { return m_cell; }
-
-        [[nodiscard]] std::optional<core::Position> move(
-            Matrix &matrix,
-            core::Direction direction
-        );
-
-        [[nodiscard]] std::optional<core::Result::Look> look(
-            const Matrix &matrix,
-            core::Direction direction
-        ) const;
-
-        [[nodiscard]] core::Result::Attack attack(Agent &target);
+        void attack(Agent &target);
 
         [[nodiscard]] bool killed() const { return m_health == 0; }
 
@@ -84,10 +72,6 @@ namespace game {
             Clock::time_point now
         );
 
-        core::Result::Taken take(core::Type type);
-
-        void setCell(Cell *cell);
-
         bool damage(std::size_t damage);
 
         void say(std::string message, std::chrono::steady_clock::time_point until);
@@ -97,8 +81,6 @@ namespace game {
         void setFullLife();
 
     private:
-
-        [[nodiscard]] core::Result::AttackStatus checkAttack(const Agent* agent) const;
 
         static constexpr std::size_t BASE_HP = 100;
         static constexpr std::size_t HP_PER_LEVEL = 25;
@@ -125,11 +107,9 @@ namespace game {
         std::optional<Speech> m_speech;
         Clock::time_point m_readyAt{};
 
-
         core::ClientId m_clientId;
-        core::AgentId m_id;
+        core::AgentId m_id{};
 
-        Cell *m_cell{nullptr};
         std::size_t m_level{MIN_LEVEL};
         std::size_t m_health{BASE_HP};
         std::optional<Ritual> m_ritual;

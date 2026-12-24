@@ -4,14 +4,17 @@ import std;
 
 export import zioop.core.types;
 
+#include "zioop/game/resource.hpp"
+
 namespace core {
-    struct ResourceSnapshot {
+    export struct ResourceSnapshot {
         Position position{};
         std::size_t subCell{};
         Type type{};
+        game::Clock::time_point expiresAt{};
     };
 
-    struct AgentSnapshot {
+    export struct AgentSnapshot {
         AgentId agentId{};
         ClientId teamId{0};
         std::size_t health{0};
@@ -34,3 +37,19 @@ namespace core {
         std::vector<AgentSnapshot> agents{};
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

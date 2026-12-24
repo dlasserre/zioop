@@ -5,6 +5,8 @@ import std;
 import zioop.core.types;
 
 namespace game {
+    class Cell;
+
     using std::chrono_literals::operator""s;
 
     inline constexpr auto RESOURCE_KIND =
@@ -35,7 +37,10 @@ namespace game {
         core::Type type{};
         Clock::time_point expiresAt = Clock::time_point::max();
 
-        [[nodiscard]] bool isRotten(const Clock::time_point now) const {
+        Cell* cell = nullptr;
+        std::size_t m_subCellIndex{};
+
+        [[nodiscard]] bool isRotten(const Clock::time_point now) const noexcept {
             return now >= expiresAt;
         }
     };

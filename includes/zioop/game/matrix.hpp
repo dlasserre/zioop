@@ -52,10 +52,19 @@ namespace game {
         ) const;
 
         [[nodiscard]]
-        const Cell* getCell(const core::Position &position) const;
+        Cell* getCell(const core::Position &position);
+
+        [[nodiscard]]
+        Cell* getCell(const Agent &agent);
+
+        [[nodiscard]]
+        std::vector<Cell *> getCells(const std::vector<core::Position> &positions);
 
         [[nodiscard]]
         Cell* getFreeCell();
+
+        [[nodiscard]]
+        std::vector<Resource> getResources() const;
 
         std::optional<core::Position> moveAgent(Agent &agent, core::Direction direction);
 

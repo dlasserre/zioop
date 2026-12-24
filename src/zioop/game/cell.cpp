@@ -53,11 +53,23 @@ namespace game {
         });
     }
 
-    void Cell::pushResource(const core::Type type) {
-        const auto pile = std::ranges::min_element(m_resources, {}, [](const auto& resources) {
-            return resources.size();
+    void Cell::pushResource(const Resource &resource) {
+        const auto pile = std::ranges::min_element(m_resources, {}, [](const auto &resource) {
+            return resource.size();
         });
-        pile->push_back(type);
+        pile->emplace_back(resource);
+    }
+
+    void Cell::pushResource(const core::Type& type, const Clock::time_point& expiresAt) {
+        const auto pile = std::ranges::min_element(
+            m_resources, {}, std::ranges::size);
+        auto &it = pile;
+        pile->push_back({
+            .type = type,
+            .expiresAt = expiresAt,
+            .cell = this,
+            .m_subCellIndex = static_cast<std::size_t>(it - m_resources.begin())
+        });
     }
 
     std::optional<std::size_t> Cell::getSubCell(const Agent &agent) const {
@@ -74,7 +86,10 @@ namespace game {
         pushResource(type);
     }
 
-    void Cell::addResource(const core::Type type, const std::size_t quantity) {
+    void Cell::addResource(
+        const core::Type type,
+        const std::size_t quantity
+    ) {
         if (quantity == 0) {
             return;
         }
@@ -86,7 +101,6 @@ namespace game {
     bool Cell::emplace(Agent &agent) {
         for (Agent *&_agent: m_agents) {
             if (_agent == nullptr) {
-                agent.setCell(this);
                 _agent = &agent;
                 return true;
             }
@@ -107,10 +121,8 @@ namespace game {
         });
     }
 
-    bool Cell::contains(const Agent &agent) {
-        return std::ranges::any_of(m_agents, [&agent](Agent *&_agent) {
-            return &agent == _agent;
-        });
+    bool Cell::contains(const Agent &agent) const {
+        return std::ranges::contains(m_agents, &agent);
     }
 
     bool Cell::remove(const Agent &agent) {
@@ -131,47 +143,58 @@ namespace game {
         }
     }
 
-    std::optional<core::Type> Cell::take(Agent& agent, core::Type type) {
+    std::optional<Resource> Cell::take(Agent& agent, const core::Type type) {
         const auto current = getSubCell(agent);
         if (!current) {
             return std::nullopt;
         }
 
-        for (std::size_t step = 0; step < MAX_AGENTS_PER_CELL; ++step) {
+        const auto now = Clock::now();
+
+        std::optional<std::size_t> bestTarget;
+        std::vector<Resource>::iterator bestIt{};
+
+        for (std::size_t step = 0; step < SUBCELL_COUNT; ++step) {
             const auto target = *current ^ step;
+
             if (m_agents[target] != nullptr && m_agents[target] != &agent) {
                 continue;
             }
-            auto &pile = m_resources[target];
-            const auto it = std::ranges::find(pile, type);
-            if (it == pile.end()) {
+
+            auto& pile = m_resources[target];
+
+            auto resources = pile | std::views::filter([type, now](const auto& resource) {
+                    return resource.type == type && !resource.isRotten(now);
+                }
+            );
+
+            const auto it = std::ranges::min_element(
+                resources, {}, &Resource::expiresAt
+            );
+
+            if (it == resources.end()) {
                 continue;
             }
-            m_agents[*current] = nullptr;
-            m_agents[target] = &agent;
 
-            const auto taken = *it;
-            pile.erase(it);
-            m_nextRepop = Clock::now() + REPOP_TIME;
-
-            return taken;
-        }
-
-        return std::nullopt;
-    }
-
-    std::vector<CellResource> Cell::getResources() const {
-        std::vector<CellResource> result;
-
-        for (std::size_t subCell = 0; subCell < m_resources.size(); ++subCell) {
-            for (const auto &resourceType: m_resources[subCell]) {
-                result.push_back({
-                    .subCell = subCell,
-                    .type = resourceType
-                });
+            if (!bestTarget || it->expiresAt < bestIt->expiresAt) {
+                bestTarget = target;
+                bestIt = it.base();
             }
         }
-        return result;
+
+        if (!bestTarget) {
+            return std::nullopt;
+        }
+
+        auto taken = std::move(*bestIt);
+        m_resources[*bestTarget].erase(bestIt);
+
+        m_agents[*current] = nullptr;
+        m_agents[*bestTarget] = &agent;
+
+        m_nextRepop = now + REPOP_TIME;
+
+        return taken;
     }
 
 }

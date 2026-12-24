@@ -4,6 +4,7 @@
 #include "zioop/game/matrix.hpp"
 
 import std;
+import zioop.core.snapshots;
 import zioop.core.errors;
 import zioop.core.results;
 import zioop.core.events;
@@ -168,7 +169,10 @@ namespace game {
                 return std::unexpected(core::Error{core::ErrorCode::CANT_GIVE_YOURSELF});
             }
 
-            if (target->getCell() != agent.getCell()) {
+            const auto cell = m_matrix.getCell(*target);
+            const auto targetCell = m_matrix.getCell(agent);
+
+            if (targetCell != cell) {
                 return std::unexpected(core::Error{core::ErrorCode::TARGET_TOO_FAR});
             }
 
@@ -191,17 +195,24 @@ namespace game {
         const core::AgentId agentId,
         const core::Type type
     ) {
-        return withAgent(clientId, agentId, [type](Agent &agent)
+        return withAgent(clientId, agentId, [type, this](Agent &agent)
             -> std::expected<core::Result, core::Error> {
-            const auto taken = agent.take(type);
+            bool taken{false};
 
-            if (!taken.taken) {
-                return std::unexpected(core::Error{core::ErrorCode::CANT_TAKE_RESOURCE});
+            Cell *cell = m_matrix.getCell(agent);
+            if (cell && !agent.isRitualInProgress()) {
+                if (auto resource = cell->take(agent, type)) {
+                    agent.getInventory().add(std::move(*resource), Inventory::Clock::now());
+                    taken = true;
+                }
             }
 
             return core::Result{
                 .agentId = agent.getId(),
-                .data = taken
+                .data = core::Result::Taken{
+                    .taken = taken,
+                    .inventory = agent.getItems()
+                }
             };
         });
     }
@@ -213,6 +224,19 @@ namespace game {
         return std::nullopt;
     }
 
+    std::optional<StatusAttack> World::attackRefusal(const Agent& agent, const Agent& target) {
+        if (target.killed()) return StatusAttack::ALREADY_KILLED;
+        if (agent.isRitualInProgress() || target.isRitualInProgress()) return StatusAttack::RITUAL_IN_PROGRESS;
+        if (agent.getClientId() == target.getClientId()) return StatusAttack::SAME_OWNER;
+        if (agent.getLevel() < target.getLevel()) return StatusAttack::TARGET_TOO_STRONG;
+        if (
+            const auto* cell = m_matrix.getCell(agent);
+            !cell || cell != m_matrix.getCell(target)
+        ) return StatusAttack::TOO_FAR;
+
+        return std::nullopt;
+    }
+
     std::expected<core::Result, core::Error> World::attack(
         const core::ClientId clientId,
         const core::AgentId agentId,
@@ -220,25 +244,38 @@ namespace game {
     ) {
         return withAgent(clientId, agentId, [this, &targetId](Agent &agent)
             -> std::expected<core::Result, core::Error> {
+
+            const auto response = [&](const core::Result::AttackStatus status) {
+                return core::Result{
+                    .agentId = agent.getId(),
+                    .data = core::Result::Attack{
+                        .targetId = targetId,
+                        .status = status,
+                    }
+                };
+            };
+
             const auto target = findAgentUnlocked(targetId);
             if (!target) {
                 return std::unexpected(core::Error(core::ErrorCode::TARGET_NOT_FOUND));
             }
 
-            const auto result = agent.attack(*target);
-            if (result.status == core::Result::AttackStatus::KILLED) {
-                m_matrix.removeAgent(*target);
-                    emitUnlocked({
-                        .agentId = targetId,
-                        .clientId = target->getClientId(),
-                        .data = core::Event::Died{}
-                    });
-                    m_agents.erase(targetId);
+            if (const auto status = attackRefusal(agent, *target)) {
+                return response(*status);
             }
-            return core::Result{
-                .agentId = agent.getId(),
-                .data = result
-            };
+
+            agent.attack(*target);
+            if (target->killed()) {
+                m_matrix.removeAgent(*target);
+                emitUnlocked({
+                    .agentId = targetId,
+                    .clientId = target->getClientId(),
+                    .data = core::Event::Died{}
+                });
+                m_agents.erase(targetId);
+                return response(core::Result::AttackStatus::KILLED);
+            }
+            return response(core::Result::AttackStatus::DAMAGED);
         });
     }
 
@@ -313,7 +350,9 @@ namespace game {
         });
     }
 
-    std::expected<core::Result, core::Error> World::initClient(const core::ClientId clientId) {
+    std::expected<core::Result, core::Error> World::initClient(
+        const core::ClientId clientId
+    ) {
         std::scoped_lock lock(m_stateMutex);
 
         const auto &placement = placeAgent(clientId);
@@ -335,7 +374,7 @@ namespace game {
         const std::string &message
     ) {
         return withAgent(clientId, agentId, [&](Agent &speaker) -> std::expected<core::Result, core::Error> {
-            const auto cell = speaker.getCell();
+            const auto* cell = m_matrix.getCell(speaker);
             if (!cell) {
                 return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
             }
@@ -343,10 +382,11 @@ namespace game {
             speaker.say(message, std::chrono::steady_clock::now() + SpeechDuration);
 
             for (auto &agent: m_agents | std::views::values) {
-                if (agent.getId() == agentId || !agent.getCell()) {
+                const auto* agentCell = m_matrix.getCell(agent);
+                if (agent.getId() == agentId || !agentCell) {
                         continue;
                     }
-                    const auto position = agent.getCell()->getPosition();
+                    const auto position = agentCell->getPosition();
                     const auto dx = static_cast<long long>(x) - static_cast<long long>(position.x);
                     const auto dy = static_cast<long long>(y) - static_cast<long long>(position.y);
 
@@ -376,7 +416,11 @@ namespace game {
         const core::Direction direction
     ) {
         return withAgent(clientId, agentId,[&](Agent &agent) -> std::expected<core::Result, core::Error> {
-            const auto &position = agent.move(m_matrix, direction);
+            if (agent.isRitualInProgress()) {
+                return std::unexpected(core::Error{core::ErrorCode::RITUAL_ALREADY_IN_PROGRESS});
+            }
+            const auto position = m_matrix.moveAgent(agent, direction);
+
             if (!position) {
                 return std::unexpected(core::Error{core::ErrorCode::FAILED_TO_MOVE});
             }
@@ -394,7 +438,7 @@ namespace game {
         const core::AgentId agentId,
         const std::vector<core::InventoryResource> &resources
     ) {
-        return withAgent(clientId, agentId, [&resources](Agent &agent) -> std::expected<core::Result, core::Error> {
+        return withAgent(clientId, agentId, [&resources, this](Agent &agent) -> std::expected<core::Result, core::Error> {
             auto& inventory = agent.getInventory();
 
             ResourceCount required{};
@@ -414,7 +458,7 @@ namespace game {
                 return std::unexpected(core::Error{core::ErrorCode::NOT_ENOUGH_RESOURCES});
             }
 
-            const auto cell = agent.getCell();
+            auto* cell = m_matrix.getCell(agent);
             if (!cell) return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
 
             for (const auto &[type, quantity]: resources) {
@@ -476,22 +520,58 @@ namespace game {
         const core::Direction direction
     ) {
         return withAgent(clientId, agentId, [&](Agent &agent) -> std::expected<core::Result, core::Error> {
-            const auto result = agent.look(m_matrix, direction);
+            const auto &origin = m_matrix.getCell(agent);
+            if (!origin) {
+                return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+            }
+            const auto positions = m_matrix.getVisiblePositions(
+                origin->getPosition(),
+                direction,
+                agent.getLevel()
+            );
+            auto response = core::Result::Look();
+            for (const auto &position: positions) {
+                const auto *cell = m_matrix.getCell(position);
 
-            if (!result) {
-                return std::unexpected(core::Error{core::ErrorCode::NOT_YET_READY});
+                if (!cell) {
+                    continue;
+                }
+
+                core::Result::ObservedCell observed{
+                    .position = position,
+                    .resources = {},
+                    .agents = {}
+                };
+
+                for (const auto &resource: cell->getResources()) {
+                    observed.resources.push_back({
+                        .type = resource.type
+                    });
+                }
+
+                for (const auto &monster: cell->getAgents()) {
+                    if (agent.getId() == monster->getId()) {
+                        continue;
+                    }
+                    observed.agents.push_back(core::Result::ObservedAgent{
+                        .id = monster->getId(),
+                        .level = monster->getLevel(),
+                        .health = monster->getHealth()
+                    });
+                }
+                response.cells.push_back(observed);
             }
-            if (result) {
-                agent.recordLook(direction);
-            }
+
+            agent.recordLook(direction);
+
             return core::Result{
                 .agentId = agent.getId(),
-                .data = *result
+                .data = std::move(response)
             };
         });
     }
 
-    core::MatrixSnapshot World::getMatrix() const {
+    core::MatrixSnapshot World::getMatrix() {
         std::scoped_lock lock_guard(m_stateMutex);
 
         const auto now = std::chrono::steady_clock::now();
@@ -500,39 +580,40 @@ namespace game {
             .sizeY = m_matrix.getSizeY()
         };
 
-        std::unordered_map<core::AgentId, core::ClientId> owners;
-        for (auto &agent: m_agents | std::views::values) {
-            owners.emplace(agent.getId(), agent.getClientId());
-        }
+        const auto &resources = m_matrix.getResources();
+        const auto &agents = m_agents;
 
-        for (const auto &cell: m_matrix.getCells()) {
-            for (const auto &[subCell, type]: cell.getResources()) {
-                result.resources.push_back({
-                    .position = cell.getPosition(),
-                    .subCell = subCell,
-                    .type = type
-                });
-            }
+        result.resources.append_range(
+            resources | std::views::transform([](const auto &resource) -> core::ResourceSnapshot {
+                return {
+                    .position = resource.cell->getPosition(),
+                    .subCell = resource.m_subCellIndex,
+                    .type = resource.type,
+                    .expiresAt = resource.expiresAt
+                };
+            })
+        );
 
-            for (const auto &agent: cell.getAgents()) {
-                if (!agent) continue;
-                result.agents.push_back({
-                    .agentId = agent->getId(),
-                    .teamId = agent->getClientId(),
-                    .health = agent->getHealth(),
-                    .level = agent->getLevel(),
-                    .position = cell.getPosition(),
-                    .subCell = cell.getSubCell(*agent).value_or(0),
-                    .inventory = agent->getItems(),
-                    .message = agent->getSpeech(now),
-                    .ritual = agent->isRitualInProgress(),
-                    .lookDirection = agent->getLookDirection(),
-                    .lookCount = agent->getLookCount(),
-                    .attackTarget = agent->getAttackTarget(),
-                    .attackCount = agent->getAttackCount()
-                });
-            }
-        }
+        result.agents.append_range(
+            agents | std::views::values | std::views::transform([&](const auto &agent) -> core::AgentSnapshot {
+                const Cell* cell = m_matrix.getCell(agent);
+                return  {
+                    .agentId = agent.getId(),
+                    .teamId = agent.getClientId(),
+                    .health = agent.getHealth(),
+                    .level = agent.getLevel(),
+                    .position = cell ? cell->getPosition() : core::Position{},
+                    .subCell = cell ? cell->getSubCell(agent).value_or(0) : 0,
+                    .inventory = agent.getItems(),
+                    .message = agent.getSpeech(now),
+                    .ritual = agent.isRitualInProgress(),
+                    .lookDirection = agent.getLookDirection(),
+                    .lookCount = agent.getLookCount(),
+                    .attackTarget = agent.getAttackTarget(),
+                    .attackCount = agent.getAttackCount()
+                };
+            })
+        );
 
         return result;
     }

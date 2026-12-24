@@ -26,14 +26,13 @@ namespace game {
             std::vector<Cell> row;
             row.reserve(m_sizeY);
             for (std::size_t y = 0; y < m_sizeY; ++y) {
-                auto cell = Cell();
+                auto &cell = row.emplace_back();
                 cell.setPosition({
                     .x = x,
                     .y = y
                 });
-                row.push_back(cell);
             }
-            m_cells.push_back(row);
+            m_cells.emplace_back(std::move(row));
         }
     }
 
@@ -52,7 +51,39 @@ namespace game {
         return !m_cells[position.x][position.y].empty();
     }
 
-    const Cell *Matrix::getCell(const core::Position &position) const {
+    std::vector<Cell *> Matrix::getCells(const std::vector<core::Position> &positions) {
+        std::vector<Cell*> cells;
+        cells.reserve(positions.size());
+
+        for (auto &position: positions) {
+            cells.push_back(getCell(position));
+        }
+
+        return cells;
+    }
+
+    Cell* Matrix::getCell(const Agent& agent)  {
+        auto cells = m_cells | std::views::join;
+        const auto it = std::ranges::find_if(cells, [&](const Cell& cell) {
+            return std::ranges::any_of(cell.getAgents(), [&](const Agent* other) {
+                return other->getId() == agent.getId();
+            });
+        });
+
+        return it != cells.end() ? &*it : nullptr;
+    }
+
+    std::vector<Resource> Matrix::getResources() const {
+        return m_cells
+            | std::views::join
+            | std::views::transform([](const Cell& cell) {
+                return cell.getResources();
+            })
+            | std::views::join
+            | std::ranges::to<std::vector<Resource>>();
+    }
+
+    Cell *Matrix::getCell(const core::Position &position) {
         if (position.x >= m_sizeX || position.y >= m_sizeY) {
             return nullptr;
         }
@@ -130,7 +161,7 @@ namespace game {
         const Offset forward = getOffset(direction);
         const Offset lateral = getOffset(right);
 
-        std::vector<core::Position> visible;
+        std::vector<core::Position> positions;
 
         for (std::ptrdiff_t depth = 0; depth < static_cast<std::ptrdiff_t>(level); ++depth) {
             for (std::ptrdiff_t left = -depth; left <= depth; ++left) {
@@ -139,19 +170,19 @@ namespace game {
                     .y = forward.y * depth + lateral.y * left
                 };
                 if (const auto position = offsetMatrix(origin, offset)) {
-                    visible.push_back(*position);
+                    positions.push_back(*position);
                 }
             }
         }
 
-        return visible;
+        return positions;
     }
 
     std::optional<core::Position> Matrix::moveAgent(
         Agent &agent,
         core::Direction direction
     ) {
-        Cell *cell = agent.getCell();
+        Cell *cell = getCell(agent);
 
         if (!cell || !cell->contains(agent)) {
             return std::nullopt;
@@ -175,7 +206,6 @@ namespace game {
 
         destination.emplace(agent);
         m_cells[x][y].remove(agent);
-        agent.setCell(&destination);
 
         std::cout << std::format(
             "Agent={} from=(x:{}, y:{}) to=(x:{}, y:{}) direction={}",
@@ -217,11 +247,12 @@ namespace game {
     }
 
     void Matrix::removeAgent(Agent &agent) {
-        if (const Cell *cell = agent.getCell()) {
-            const auto &[x, y] = cell->getPosition();
-            m_cells[x][y].remove(agent);
+        const auto &cell = getCell(agent);
+        if (!cell) {
+            return;
         }
-        agent.setCell(nullptr);
+        const auto &[x, y] = cell->getPosition();
+        m_cells[x][y].remove(agent);
     }
 
     std::optional<core::Position> Matrix::addAgent(

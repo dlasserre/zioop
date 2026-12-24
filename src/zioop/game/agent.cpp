@@ -42,29 +42,10 @@ namespace game {
         return true;
     }
 
-    core::Result::AttackStatus Agent::checkAttack(const Agent* agent) const {
-        if (agent->killed()) return StatusAttack::ALREADY_KILLED;
-        if (isRitualInProgress() || agent->isRitualInProgress()) return StatusAttack::RITUAL_IN_PROGRESS;
-        if (getClientId() == agent->getClientId()) return StatusAttack::SAME_OWNER;
-        if (!getCell() || getCell() != agent->getCell()) return StatusAttack::TOO_FAR;
-        if (getLevel() < agent->getLevel()) return StatusAttack::TARGET_NOT_FOUND;
-
-        return StatusAttack::DAMAGED;
-    }
-
-    core::Result::Attack Agent::attack(Agent &target) {
-        core::Result::Attack result;
-        result.targetId = target.getId();
-        result.status = checkAttack(&target);
-        if (result.status != core::Result::AttackStatus::DAMAGED) {
-            return result;
-        }
+    void Agent::attack(Agent &target) {
         m_attackTarget = target.getId();
         ++m_attackCount;
         target.damage(getLevel() * DAMAGE);
-        result.status = target.killed() ? core::Result::AttackStatus::KILLED : core::Result::AttackStatus::DAMAGED;
-
-        return result;
     }
 
     bool Agent::completeRitual(const std::chrono::steady_clock::time_point now) {
@@ -91,22 +72,6 @@ namespace game {
         return true;
     }
 
-    void Agent::setCell(Cell *cell) {
-        m_cell = cell;
-    }
-
-    [[nodiscard]] core::Result::Taken Agent::take(const core::Type type) {
-        if (m_cell && !isRitualInProgress()) {
-            if (const auto resourceType = m_cell->take(*this, type)) {
-                m_inventory.add(*resourceType, Inventory::Clock::now());
-
-                return {.taken = true, .inventory = getItems()};
-            }
-        }
-
-        return {.taken = false, .inventory = getItems()};
-    }
-
     std::vector<core::InventoryResource> Agent::getItems() const {
         return m_inventory.getItems()
             | std::views::enumerate
@@ -123,68 +88,6 @@ namespace game {
 
     Inventory &Agent::getInventory() {
         return m_inventory;
-    }
-
-    std::optional<core::Position> Agent::move(
-        Matrix &matrix,
-        const core::Direction direction
-    ) {
-        if (isRitualInProgress()) {
-            return std::nullopt;
-        }
-        return matrix.moveAgent(*this, direction);
-    }
-
-    std::optional<core::Result::Look> Agent::look(
-        const Matrix &matrix,
-        const core::Direction direction
-    ) const {
-        if (!m_cell) {
-            return std::nullopt;
-        }
-
-        const auto positions = matrix.getVisiblePositions(
-            m_cell->getPosition(),
-            direction,
-            m_level
-        );
-
-        auto result = std::make_optional<core::Result::Look>();
-
-        for (const auto &position: positions) {
-            const auto *cell = matrix.getCell(position);
-
-            if (!cell) {
-                continue;
-            }
-
-            core::Result::ObservedCell observed{
-                .position = position,
-                .resources = {},
-                .agents = {}
-            };
-
-            for (const auto &resource: cell->getResources()) {
-                observed.resources.push_back({
-                    .type = resource.type
-                });
-            }
-
-            for (const auto &agent: cell->getAgents()) {
-                if (!agent || agent == this) {
-                    continue;
-                }
-                observed.agents.push_back(core::Result::ObservedAgent{
-                    .id = agent->getId(),
-                    .level = agent->getLevel(),
-                    .health = agent->getHealth()
-                });
-            }
-
-            result->cells.push_back(observed);
-        }
-
-        return result;
     }
 
     std::optional<core::Direction> Agent::getLookDirection() const {

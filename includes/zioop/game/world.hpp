@@ -152,7 +152,7 @@ namespace game {
 
         std::optional<core::ClientId>  getAgentClientId(core::AgentId agentId);
 
-        [[nodiscard]] core::MatrixSnapshot getMatrix() const;
+        [[nodiscard]] core::MatrixSnapshot getMatrix();
 
         void removeClientAgent(core::ClientId clientId);
 
@@ -163,6 +163,8 @@ namespace game {
             core::ClientId clientId{};
             std::weak_ptr<Agent> agent{};
         };
+
+        [[nodiscard]] std::optional<StatusAttack> attackRefusal(const Agent& agent, const Agent& target);
 
         void emitUnlocked(core::Event event);
 
