@@ -71,9 +71,9 @@ export async function runAgent(options: AgentOptions): Promise<State> {
     if (Number.isSafeInteger(event.agentId)) inbox(Number(event.agentId)).push(event);
   };
 
-  const hello = await connection.request(Message.HELLO, { name: brain.name }, ACTION_TIMEOUT, signal);
+  const hello = await connection.request(Message.HELLO, { name: brain.name, model: brain.model }, ACTION_TIMEOUT, signal);
   const leader = initialState(hello);
-  await journal.append({ command: "HELLO", parameters: { name: brain.name }, reason: "Join the game", response: hello, durationMs: 0 });
+  await journal.append({ command: "HELLO", parameters: { name: brain.name, model: brain.model }, reason: "Join the game", response: hello, durationMs: 0 });
   log(`Agent ${brain.name} #${leader.agentId} (${brain.model}) connecté en (${leader.x}, ${leader.y}).`);
 
   function save(status: string): Promise<void> {
