@@ -63,14 +63,15 @@ namespace {
 }
 
 int main() {
-    std::vector<Data> data{};
-    data.reserve(5);
+    int a{10};
 
-    for (int i = 0; i < 5; i++) {
-        data.emplace_back(i);
+    if (a > 10) {
+        std::cout << "Superieur a 10\n";
+    } else {
+        std::cout << "Inférieur a 0\n";
     }
 
-    debugVectorContent(data);
+    std::cout << std::endl;
 
     return EXIT_SUCCESS;
 }
