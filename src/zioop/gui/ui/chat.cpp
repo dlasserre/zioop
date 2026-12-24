@@ -39,7 +39,7 @@ namespace gui::ui {
 
     void DrawChatPanel(const Typography &typography, const ChatLog &chat) {
         const auto &entries = chat.entries();
-        constexpr float width = 340.0f;
+        constexpr float width = ChatPanelWidth;
         constexpr float margin = 12.0f;
         constexpr float padding = 14.0f;
         constexpr int titleSize = 18;

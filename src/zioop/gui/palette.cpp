@@ -11,6 +11,10 @@ namespace gui {
         return ColorFromHSV(std::fmod(static_cast<float>(team) * 137.508f, 360.0f), 0.75f, 0.85f);
     }
 
+    Color ModelColor(const std::size_t index) {
+        return ColorFromHSV(std::fmod(200.0f + static_cast<float>(index) * 137.508f, 360.0f), 0.55f, 0.95f);
+    }
+
     Color LevelColor(const std::size_t level) {
         switch (level) {
             case 0:

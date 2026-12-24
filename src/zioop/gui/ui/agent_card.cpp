@@ -22,7 +22,7 @@ namespace gui::ui {
         return std::format("Resource {}", type);
     }
 
-    void DrawAgentCards(const FrameView &view, const Typography &typography) {
+    void DrawAgentCards(const FrameView &view, const Typography &typography, const ModelRoster &roster) {
         constexpr int titleSize = 14;
         constexpr int textSize = 13;
         constexpr float iconSize = 18.0f;
@@ -31,7 +31,10 @@ namespace gui::ui {
         constexpr float headerHeight = 20.0f;
         constexpr float barHeight = 6.0f;
         constexpr float rowGap = 7.0f;
-        constexpr float panelHeight = padding + headerHeight + rowGap + barHeight + rowGap + iconSize + padding;
+        constexpr int modelSize = 12;
+        constexpr float modelHeight = 16.0f;
+        constexpr float modelMaxWidth = 200.0f;
+        constexpr float basePanelHeight = padding + headerHeight + rowGap + barHeight + rowGap + iconSize + padding;
         const auto cameraForward = Vector3Normalize(Vector3Subtract(view.camera.target, view.camera.position));
 
         for (const auto &[id, agent]: view.snapshot.agents) {
@@ -87,7 +90,10 @@ namespace gui::ui {
             const float levelChipWidth = levelSize.x + 14.0f;
             const float headerWidth = typography.measure(name, titleSize, Weight::SemiBold).x + 10.0f + levelChipWidth;
             const float healthWidth = 90.0f + typography.measure(health, 12, Weight::Medium).x;
-            const float panelWidth = std::max({headerWidth, inventoryWidth, healthWidth, 130.0f}) + padding * 2.0f;
+            const auto model = typography.fit(agent.model, modelSize, modelMaxWidth, Weight::Medium);
+            const float modelWidth = model.empty() ? 0.0f : typography.measure(model, modelSize, Weight::Medium).x;
+            const float panelHeight = basePanelHeight + (model.empty() ? 0.0f : modelHeight);
+            const float panelWidth = std::max({headerWidth, inventoryWidth, healthWidth, modelWidth, 130.0f}) + padding * 2.0f;
             const Rectangle panel{
                 std::round(screen.x - panelWidth / 2.0f),
                 std::round(screen.y - panelHeight - 6.0f), panelWidth, panelHeight
@@ -106,7 +112,12 @@ namespace gui::ui {
             typography.draw(level, {levelChip.x + 7.0f, levelChip.y + (headerHeight - levelSize.y) / 2.0f},
                               12, ui::Gold, Weight::SemiBold);
 
-            y += headerHeight + rowGap;
+            y += headerHeight;
+            if (!model.empty()) {
+                typography.draw(model, {panel.x + padding, y}, modelSize, roster.color(agent.model), Weight::Medium);
+                y += modelHeight;
+            }
+            y += rowGap;
             const float ratio = std::clamp(static_cast<float>(agent.health) / static_cast<float>(std::max(agent.maxHealth, 1)), 0.0f, 1.0f);
             const Vector2 healthSize = typography.measure(health, 12, Weight::Medium);
             const float barWidth = panel.width - padding * 2.0f - healthSize.x - 8.0f;

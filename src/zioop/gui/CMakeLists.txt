@@ -14,6 +14,7 @@ if(ZIOOP_BUILD_GUI)
             ui/hud.cpp
             ui/agent_card.cpp
             ui/chat.cpp
+            ui/model_bar.cpp
             assets/asset_library.cpp
             scene/agent_animation.cpp
             scene/scene_state.cpp

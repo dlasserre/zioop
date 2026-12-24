@@ -28,6 +28,7 @@ namespace gui {
         std::size_t actionCount{};
         std::size_t level{};
         std::size_t teamId{};
+        std::string model{};
         int health{};
         int maxHealth{100};
         std::vector<InventoryItem> inventory;
@@ -51,3 +52,26 @@ namespace gui {
         std::vector<ResourceView> resources;
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

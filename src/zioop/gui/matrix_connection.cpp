@@ -63,6 +63,10 @@ namespace gui {
             if (entry.contains("teamId")) {
                 agent.teamId = readUnsigned(entry.at("teamId"));
             }
+            if (const auto model = entry.find("model");
+                model != entry.end() && model->is_string()) {
+                agent.model = model->get<std::string>();
+            }
             if (entry.contains("ritual")) {
                 agent.ritual = entry.at("ritual").get<bool>();
             }

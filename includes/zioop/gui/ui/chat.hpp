@@ -27,5 +27,7 @@ namespace gui::ui {
         std::deque<ChatEntry> m_entries{};
     };
 
+    inline constexpr float ChatPanelWidth = 340.0f;
+
     void DrawChatPanel(const Typography &typography, const ChatLog &chat);
 }

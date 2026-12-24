@@ -15,6 +15,7 @@
 #include "zioop/gui/net/snapshot_feed.hpp"
 #include "zioop/gui/scene/scene_state.hpp"
 #include "zioop/gui/ui/chat.hpp"
+#include "zioop/gui/ui/model_bar.hpp"
 
 import std;
 
@@ -56,6 +57,7 @@ namespace gui {
         MatrixSnapshot m_matrix;
         scene::SceneState m_scene;
         ui::ChatLog m_chat;
+        ui::ModelRoster m_models;
 
         bool m_hasSnapshot{false};
         bool m_showChat{true};

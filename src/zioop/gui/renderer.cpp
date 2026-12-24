@@ -72,6 +72,7 @@ namespace gui {
 
         m_scene.apply(m_matrix, snapshot, m_assets.agent());
         m_chat.record(m_matrix, snapshot);
+        m_models.record(snapshot);
         m_matrix = std::move(snapshot);
 
         if (resized) {
@@ -168,8 +169,10 @@ namespace gui {
 
             renderScene(deltaTime);
 
-            ui::DrawAgentCards(frameView(), m_typography);
+            ui::DrawAgentCards(frameView(), m_typography, m_models);
             ui::DrawEnvironmentPanel(m_typography, m_dayCycle, m_input.moveKeys());
+            const float reserved = 24.0f + (m_showChat ? ui::ChatPanelWidth + 12.0f : 0.0f);
+            ui::DrawModelBar(m_typography, m_models, static_cast<float>(GetScreenWidth()) - reserved);
             if (m_showChat) {
                 ui::DrawChatPanel(m_typography, m_chat);
             }
