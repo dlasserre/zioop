@@ -32,13 +32,13 @@ namespace network {
 
         std::optional<core::Type> parseResourceType(const int value) {
             switch (value) {
-                case static_cast<int>(core::Type::APPLE):
+                case std::to_underlying(core::Type::APPLE):
                     return core::Type::APPLE;
-                case static_cast<int>(core::Type::CAKE):
+                case std::to_underlying(core::Type::CAKE):
                     return core::Type::CAKE;
-                case static_cast<int>(core::Type::MEAT):
+                case std::to_underlying(core::Type::MEAT):
                     return core::Type::MEAT;
-                case static_cast<int>(core::Type::MAGIC_WATER):
+                case std::to_underlying(core::Type::MAGIC_WATER):
                     return core::Type::MAGIC_WATER;
                 default:
                     return std::nullopt;
