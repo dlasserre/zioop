@@ -686,8 +686,11 @@ namespace network {
 
     void Server::disconnect(
         Connection &connection,
-        const Request &
+        const Request &message
     ) {
+        const auto reason = message.body.at("reason").get<std::string>();
+        std::println("Disconnecting reason: {}", reason);
+
         connection.requestStop();
     }
 

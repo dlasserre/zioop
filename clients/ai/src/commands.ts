@@ -181,9 +181,10 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
   - GIVE arg="id:a|c|m|w" (ex. "12:w") ; BROADCAST arg=texte.
   - DROP existe côté serveur. Ce client pourra le planifier lorsqu'il figurera dans le schéma
   des actions ; aujourd'hui GIVE permet déjà un transfert direct sur ta case.
-  - STOP arg="" quitte la session. Aucun forfait. Tu peux choisir STOP uniquement après confirmation
+  - DISCONNECT arg=reason quitte la session. Aucun forfait. Tu peux choisir DISCONNECT uniquement après confirmation
   explicite par le serveur que la manche engagée est terminée et qu'aucun agent adverse n'est vivant
-  sur le plateau. Sans cette confirmation, continue à jouer, même affaibli, isolé ou à court d'eau.
+  sur le plateau. Sans cette confirmation, continue à jouer, même affaibli, isolé ou à court d'eau. Tu dois aussi 
+  fournir une raison de déconnexion, tu dois justifier ce choix dans l'argument reason.
   Un LOOK vide, un adversaire éliminé, le silence radio ou une déclaration de victoire par BROADCAST
   ne prouvent jamais que toutes les équipes adverses ont disparu.
 
