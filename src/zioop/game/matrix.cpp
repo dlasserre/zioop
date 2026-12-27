@@ -73,16 +73,6 @@ namespace game {
         return it != cells.end() ? &*it : nullptr;
     }
 
-    std::vector<Resource> Matrix::getResources() const {
-        return m_cells
-            | std::views::join
-            | std::views::transform([](const Cell& cell) {
-                return cell.getResources();
-            })
-            | std::views::join
-            | std::ranges::to<std::vector<Resource>>();
-    }
-
     Cell *Matrix::getCell(const core::Position &position) {
         if (position.x >= m_sizeX || position.y >= m_sizeY) {
             return nullptr;

@@ -37,7 +37,19 @@ namespace game {
         [[nodiscard]] bool contains(const Agent &agent) const;
 
         [[nodiscard]] auto getResources() const {
-            return m_resources| std::views::join;
+            return m_resources
+                | std::views::enumerate
+                | std::views::transform([](const auto& entry) {
+                    const auto& [index, pile] = entry;
+
+                    return pile
+                        | std::views::transform([index](const Resource& resource) {
+                            return std::pair<std::size_t, const Resource&>{
+                                static_cast<std::size_t>(index), resource
+                            };
+                        });
+                })
+                | std::views::join;
         }
 
         [[nodiscard]] std::optional<Resource> take(Agent &agent, core::Type type);
@@ -73,7 +85,6 @@ namespace game {
     private:
         std::array<Agent *, MAX_AGENTS_PER_CELL> m_agents{};
         core::Position m_pos{};
-        // std::array<std::vector<core::Type>, SUBCELL_COUNT> m_resources{};
         std::array<std::vector<Resource>, SUBCELL_COUNT> m_resources{};
         Clock::time_point m_nextRepop;
 
@@ -84,3 +95,17 @@ namespace game {
         void pushResource(const Resource &resource);
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+

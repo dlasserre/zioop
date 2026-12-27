@@ -37,9 +37,6 @@ namespace game {
         core::Type type{};
         Clock::time_point expiresAt = Clock::time_point::max();
 
-        Cell* cell = nullptr;
-        std::size_t m_subCellIndex{};
-
         [[nodiscard]] bool isRotten(const Clock::time_point now) const noexcept {
             return now >= expiresAt;
         }

@@ -463,6 +463,7 @@ namespace game {
 
             for (const auto &[type, quantity]: resources) {
                 inventory.remove(type, quantity);
+                // @todo il faut supprimer le pointer vers la cell depuis la resource, ca n'a pas de sens... Une resource ignore sa position.
                 cell->addResource(type, quantity);
             }
 
@@ -545,7 +546,7 @@ namespace game {
 
                 for (const auto &resource: cell->getResources()) {
                     observed.resources.push_back({
-                        .type = resource.type
+                        .type = resource.second.type
                     });
                 }
 
@@ -580,19 +581,18 @@ namespace game {
             .sizeY = m_matrix.getSizeY()
         };
 
-        const auto &resources = m_matrix.getResources();
         const auto &agents = m_agents;
 
-        result.resources.append_range(
-            resources | std::views::transform([](const auto &resource) -> core::ResourceSnapshot {
-                return {
-                    .position = resource.cell->getPosition(),
-                    .subCell = resource.m_subCellIndex,
+        for (auto &cell: m_matrix.getCells()) {
+            for (const auto &[index, resource]: cell.getResources()) {
+                result.resources.push_back({
+                    .position = cell.getPosition(),
+                    .subCell = index,
                     .type = resource.type,
                     .expiresAt = resource.expiresAt
-                };
-            })
-        );
+                });
+            }
+        }
 
         result.agents.append_range(
             agents | std::views::values | std::views::transform([&](const auto &agent) -> core::AgentSnapshot {

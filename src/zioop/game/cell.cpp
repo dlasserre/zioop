@@ -67,8 +67,6 @@ namespace game {
         pile->push_back({
             .type = type,
             .expiresAt = expiresAt,
-            .cell = this,
-            .m_subCellIndex = static_cast<std::size_t>(it - m_resources.begin())
         });
     }
 

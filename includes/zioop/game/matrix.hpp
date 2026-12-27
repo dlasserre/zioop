@@ -63,9 +63,6 @@ namespace game {
         [[nodiscard]]
         Cell* getFreeCell();
 
-        [[nodiscard]]
-        std::vector<Resource> getResources() const;
-
         std::optional<core::Position> moveAgent(Agent &agent, core::Direction direction);
 
         [[nodiscard]]
