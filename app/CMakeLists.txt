@@ -78,5 +78,26 @@ add_executable(
 target_link_libraries(
         zioop_bot
         PRIVATE
+        zioop_gui_lib
         zioop_flags
+)
+
+add_custom_command(TARGET zioop_bot POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${PROJECT_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:zioop_gui>/assets
+)
+
+if (WIN32)
+    set_target_properties(
+            zioop_bot
+            PROPERTIES
+            WIN32_EXECUTABLE $<CONFIG:Release>
+    )
+endif ()
+
+set_target_properties(
+        zioop_bot
+        PROPERTIES
+        VS_DEBUGGER_WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )

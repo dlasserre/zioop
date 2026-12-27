@@ -1,100 +1,39 @@
-#include <iostream>
+#include <raylib.h>
 
 import std;
 
-static int s_AllocationCount = 0;
-static int s_CopyCount       = 0;
-static int s_MoveCount       = 0;
+int main()
+{
+    constexpr int width = 800;
+    constexpr int height = 450;
+    constexpr int fps = 60;
 
-void* operator new (const std::size_t size) {
-    if (void* ptr = std::malloc(size == 0 ? 1 : size)) {
-        ++s_AllocationCount;
-        return ptr;
-    }
+    InitWindow(width, height, "Mon premier shader");
+    SetTargetFPS(fps);
 
-    throw std::bad_alloc{};
-}
+    const Shader shader = LoadShader(nullptr, "./assets/shaders/test.fs");
+    const int emplacementTemps = GetShaderLocation(shader, "time");
+    const int resolutionLocation = GetShaderLocation(shader, "resolution");
 
-void operator delete(void* Block) noexcept {
-    std::free(Block);
-}
-
-namespace {
-
-    struct Data {
-        int value{};
-
-        Data() = default;
-
-        explicit Data(const int value) :
-            value(value) {}
-
-        Data (const Data& other) :
-            value(other.value) {
-                s_CopyCount++;
-        }
-
-        Data (Data&& other)  noexcept :
-            value(other.value) {
-            s_MoveCount++;
-        }
+    const Vector2 resolution{
+        .x = static_cast<float>(GetRenderWidth()),
+        .y = static_cast<float>(GetRenderHeight())
     };
+    SetShaderValue(shader, resolutionLocation, &resolution, SHADER_ATTRIB_VEC2);
 
-    void debugVectorContent(const std::vector<Data>& data) {
-        if (data.empty()) {
-            return;
-        }
-        std::string elements{};
-        for (int i = 0; i < data.size(); i++) {
-            std::format_to(std::back_inserter(elements), "{}", data[i].value);
-            if (i < data.size() - 1) {
-                std::format_to(std::back_inserter(elements), ", ");
-            }
-        }
+    while (!WindowShouldClose()) {
+        const auto seconds = static_cast<float>(GetTime());
+        SetShaderValue(shader, emplacementTemps, &seconds, SHADER_UNIFORM_FLOAT);
+        BeginDrawing();
+        ClearBackground(BLACK);
 
-        std::println(
-            "Size: {} \nElements: {{ {} }} \nTotal allocations: {} \nTotal copies: {} \n",
-            data.size(),
-            elements,
-            s_AllocationCount,
-            s_CopyCount
-        );
-    }
-}
+        BeginShaderMode(shader);
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);
+        EndShaderMode();
 
-int main() {
-    int a{10};
-
-    if (a > 10) {
-        std::cout << "Superieur a 10\n";
-    } else {
-        std::cout << "Inférieur a 0\n";
+        EndDrawing();
     }
 
-    std::cout << std::endl;
-
-    return EXIT_SUCCESS;
+    UnloadShader(shader);
+    CloseWindow();
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
