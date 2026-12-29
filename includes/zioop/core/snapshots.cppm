@@ -1,12 +1,18 @@
 export module zioop.core.snapshots;
+#include "zioop/game/agent.hpp"
+#include "zioop/game/resource.hpp"
 
 import std;
 
 export import zioop.core.types;
 
-#include "zioop/game/resource.hpp"
-
 namespace core {
+    struct GiveSnapshot {
+        std::size_t counter{};
+        Type type{};
+        AgentId targetId{};
+    };
+
     export struct ResourceSnapshot {
         Position position{};
         std::size_t subCell{};
@@ -29,6 +35,9 @@ namespace core {
         std::optional<AgentId> attackTarget{};
         std::size_t attackCount{0};
         std::string model{};
+        game::Agent::GivenCounter give{};
+        std::optional<GameCommand> action{};
+        std::size_t actionCount{0};
     };
 
     export struct MatrixSnapshot {
@@ -37,6 +46,22 @@ namespace core {
         std::vector<ResourceSnapshot> resources{};
         std::vector<AgentSnapshot> agents{};
         std::unordered_map<ClientId, std::string> models{};
+    };
+
+    export struct HistoryEntrySnapshot {
+        std::size_t id{};
+        GameCommand type{};
+        std::chrono::steady_clock::time_point at{};
+        Position position{};
+        bool success{};
+        std::optional<AgentId> target{};
+        std::optional<Type> resource{};
+    };
+
+    export struct HistorySnapshot {
+        AgentId agentId{};
+        std::chrono::steady_clock::time_point now{};
+        std::vector<HistoryEntrySnapshot> entries{};
     };
 }
 

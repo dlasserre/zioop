@@ -445,6 +445,23 @@ namespace network {
         }
     }
 
+    void Server::getHistory(
+        Connection &connection,
+        const Request &request
+    ) {
+        const auto agentId = request.agent_id;
+        try {
+            const auto since = request.body.at("since").get<std::size_t>();
+            sendExpected(
+                connection,
+                request,
+                m_game.getHistory(agentId, since)
+            );
+        } catch (const nlohmann::json::exception &e) {
+            throwError(connection, request, core::Error{core::ErrorCode::GENERIC, e.what()});
+        }
+    }
+
     void Server::getMatrix(
         Connection &connection,
         const Request &
@@ -603,7 +620,8 @@ namespace network {
         {Protocol::MessageType::BROADCAST, {.handler = &Server::broadcast, .command = game::GameCommand::BROADCAST}},
         {Protocol::MessageType::GIVE, {.handler = &Server::give, .command = game::GameCommand::GIVE}},
         {Protocol::MessageType::HEAL, {.handler = &Server::heal, .command = game::GameCommand::HEAL}},
-        {Protocol::MessageType::DROP, {.handler = &Server::drop, .command = game::GameCommand::DROP}}
+        {Protocol::MessageType::DROP, {.handler = &Server::drop, .command = game::GameCommand::DROP}},
+        {Protocol::MessageType::GET_HISTORY, {.handler = &Server::getHistory, .command = std::nullopt}},
     };
 
     std::expected<void, core::Error> Server::validateAgent(

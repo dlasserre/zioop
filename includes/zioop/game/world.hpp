@@ -3,6 +3,7 @@
 
 #include "zioop/game/matrix.hpp"
 #include "zioop/game/agent.hpp"
+#include "zioop/game/game_command.hpp"
 
 import std;
 import zioop.core.errors;
@@ -24,7 +25,7 @@ namespace game {
         }
     };
 
-    enum class GameCommand { MOVE, LOOK, TAKE, INVENTORY, RITUAL, ATTACK, INVOCATION, BROADCAST, GIVE, HEAL, DROP };
+
 
     constexpr std::chrono::milliseconds commandDuration(const GameCommand command) {
         using namespace std::chrono_literals;
@@ -154,6 +155,11 @@ namespace game {
 
         [[nodiscard]] core::MatrixSnapshot getMatrix();
 
+        [[nodiscard]] std::expected<core::HistorySnapshot, core::Error> getHistory(
+            core::AgentId agentId,
+            std::size_t afterId
+        );
+
         void removeClientAgent(core::ClientId clientId);
 
         [[nodiscard]] std::size_t countMonsters(core::ClientId clientId);
@@ -172,25 +178,38 @@ namespace game {
 
         std::queue<core::Event> m_events{};
 
-        [[nodiscard]]
-        Agent* findAgentUnlocked(
+        [[nodiscard]] Agent* findAgentUnlocked(
             core::ClientId clientId,
             core::AgentId agentId
         );
 
-        [[nodiscard]]
-        Agent* findAgentUnlocked(core::AgentId agentId);
+        [[nodiscard]] Agent* findAgentUnlocked(core::AgentId agentId);
+
+        void checkVictoryUnlocked();
 
         void removeAgentUnlocked(Agent& agent, RemovalEvent auto event);
 
         template <typename F>
-        auto withAgent(core::ClientId clientId, core::AgentId agentId, F&& f);
+        auto withAgent(
+            core::ClientId clientId,
+            core::AgentId agentId,
+            F&& f
+        );
+
+        template <typename F>
+        std::expected<core::Result, core::Error> recordAction(
+            core::ClientId clientId,
+            core::AgentId agentId,
+            History::Entry entry,
+            F&& action
+        );
 
         std::optional<InitPlacement> placeAgent(core::ClientId clientId);
 
         mutable std::mutex m_stateMutex{};
         Matrix m_matrix;
         std::unordered_map<core::AgentId, Agent> m_agents{};
+        bool m_roundStarted{false};
     };
 }
 

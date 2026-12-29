@@ -26,6 +26,7 @@ namespace core {
         MESSAGE_TOO_LONG,
         CANT_INIT_CLIENT,
         CELL_FULL,
+        RESOURCE_NOT_FOUND,
         COUNT
     };
 
@@ -56,7 +57,8 @@ namespace core {
         "{}.",
         "Message too long.",
         "Cant initialize client.",
-        "Cell full"
+        "Cell full",
+        "Resource not found"
     });
 
     static_assert(

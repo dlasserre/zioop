@@ -32,7 +32,8 @@ namespace network {
             GET_CLIENTS = 11,
             INVOCATION = 12,
             GIVE = 13,
-            HEAL = 14
+            HEAL = 14,
+            GET_HISTORY = 15,
         };
 
         enum class ResponseType : std::uint16_t {

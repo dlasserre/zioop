@@ -6,8 +6,6 @@
 import std;
 
 namespace game {
-
-
     constexpr std::size_t DAMAGE = 2;
 
     namespace {
@@ -127,6 +125,18 @@ namespace game {
         m_lookDirection = direction;
         ++m_lookCount;
     }
+
+    Agent::GivenCounter Agent::getGivenCounter() const {
+        return m_counter;
+    }
+
+    void Agent::give(const core::Type resourceType, const core::AgentId targetId) {
+        ++m_counter.counter;
+        m_counter.targetId = targetId;
+        m_counter.resource = resourceType;
+    }
+
+
 
     std::optional<std::string> Agent::getSpeech(const std::chrono::steady_clock::time_point now) const {
         if (!m_speech || now >= m_speech->until) {

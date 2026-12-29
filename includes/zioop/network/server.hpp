@@ -100,6 +100,11 @@ namespace network {
             const Request &request
         );
 
+        void getHistory(
+            Connection &connection,
+            const Request &request
+        );
+
         void lookingAt(
             Connection &connection,
             const Request &request

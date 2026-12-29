@@ -1,4 +1,5 @@
 #include <nlohmann/json.hpp>
+#include <utility>
 
 #include "zioop/network/serialization.hpp"
 
@@ -7,6 +8,26 @@ import zioop.core.snapshots;
 
 namespace network {
     namespace {
+
+        std::string_view toString(const core::GameCommand &command) {
+            using enum core::GameCommand;
+            switch (command) {
+                case MOVE: return "MOVE";
+                case LOOK: return "LOOK";
+                case TAKE: return "TAKE";
+                case INVENTORY: return "INVENTORY";
+                case RITUAL: return "RITUAL";
+                case ATTACK: return "ATTACK";
+                case INVOCATION: return "INVOCATION";
+                case BROADCAST: return "BROADCAST";
+                case GIVE: return "GIVE";
+                case HEAL: return "HEAL";
+                case DROP: return "DROP";
+            }
+
+            return "UNKNOWN";
+        }
+
         nlohmann::json toJson(const core::Result::Move &move) {
             return {{"position", {{"x", move.position->x},{"y", move.position->y}}}};
         }
@@ -145,19 +166,32 @@ namespace network {
 
             for (const auto &agent: snapshot.agents) {
                 nlohmann::json agentJson{
-                    {"position", {{"x", agent.position.x}, {"y", agent.position.y}}}
+                    {"position", {{"x", agent.position.x}, {"y", agent.position.y}}},
+                    {"agentId", agent.agentId},
+                    {"teamId", agent.teamId},
+                    {"subCell", agent.subCell},
+                    {"health", agent.health},
+                    {"level", agent.level},
+                    {"ritual", agent.ritual},
+                    {"model", agent.model}
                 };
-                agentJson["agentId"] = agent.agentId;
-                agentJson["teamId"] = agent.teamId;
-                agentJson["subCell"] = agent.subCell;
-                agentJson["health"] = agent.health;
-                agentJson["level"] = agent.level;
-                agentJson["ritual"] = agent.ritual;
-                agentJson["model"] = agent.model;
+
+                if (agent.action) {
+                    agentJson["action"] =  toString(*agent.action);
+                    agentJson["actionCount"] = agent.actionCount;
+                }
+
+                if (agent.give.counter > 0) {
+                    agentJson["give"] = {
+                        {"count", agent.give.counter},
+                        {"targetId", agent.give.targetId},
+                        {"resource", std::to_underlying(agent.give.resource)}
+                    };
+                }
 
                 if (agent.lookDirection) {
                     agentJson["look"] = {
-                        {"direction", static_cast<std::uint16_t>(*agent.lookDirection)},
+                        {"direction", std::to_underlying(*agent.lookDirection)},
                         {"count", agent.lookCount}
                     };
                 }
@@ -234,6 +268,37 @@ namespace network {
             }
             return result;
         }
+
+        nlohmann::json toJson(const core::Event::Damage &damage) {
+            return {
+                {"type", "damage"},
+                {"attackerId", damage.attackerId},
+                {"health", damage.health},
+            };
+        }
+
+        nlohmann::json toJson(const core::Event::Victory &) {
+            return {
+                {"type", "victory"}
+            };
+        }
+
+        std::int64_t toMilliseconds(const std::chrono::steady_clock::time_point time) {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count();
+        }
+
+        nlohmann::json toJson(const core::HistoryEntrySnapshot &entry) {
+            nlohmann::json json{
+                {"id", entry.id},
+                {"type", toString(entry.type)},
+                {"at", toMilliseconds(entry.at)},
+                {"position", {{"x", entry.position.x}, {"y", entry.position.y}}},
+                {"success", entry.success}
+            };
+            if (entry.target) json["target"] = entry.target;
+            if (entry.resource) json["resource"] = entry.resource;
+            return json;
+        }
     }
 
     template<typename T>
@@ -256,5 +321,18 @@ namespace network {
 
     nlohmann::json serialize(const core::MatrixSnapshot &snapshot) {
         return toJson(snapshot);
+    }
+
+    nlohmann::json serialize(const core::HistorySnapshot &snapshot) {
+        nlohmann::json actions = nlohmann::json::array();
+        for (const auto &entry: snapshot.entries) {
+            actions.push_back(toJson(entry));
+        }
+        return {
+            {"agentId", snapshot.agentId},
+            {"now", toMilliseconds(snapshot.now)},
+            {"actions", std::move(actions)}
+        };
+
     }
 }
