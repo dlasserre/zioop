@@ -10,6 +10,8 @@
 
 
 #include "zioop/network/client.hpp"
+#include "zioop/network/protocol.hpp"
+#include "zioop/gui/history.hpp"
 #include "zioop/gui/snapshot.hpp"
 
 import std;
@@ -33,8 +35,19 @@ namespace gui {
 
         MatrixSnapshot request();
 
+        // Actions of an agent after the given number. A refusal by the server is an error in the result,
+        // not an exception: the connection stays usable for the matrix.
+        std::expected<HistoryBatch, std::string> requestHistory(std::size_t agentId, std::size_t since);
+
     private:
         SOCKET m_socket = INVALID_SOCKET;
+
+        struct Response {
+            network::Protocol::ResponseType type{};
+            std::string payload;
+        };
+
+        Response exchange(network::Protocol::MessageType type, const std::string &body);
 
         void close();
 

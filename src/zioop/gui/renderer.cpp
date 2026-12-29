@@ -4,17 +4,22 @@
 #include "zioop/gui/render/resource_renderer.hpp"
 #include "zioop/gui/render/effects/agent_lights.hpp"
 #include "zioop/gui/render/effects/level_aura.hpp"
+#include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/storm_bolt.hpp"
+#include "zioop/gui/render/effects/life_effects.hpp"
+#include "zioop/gui/render/effects/history_trail.hpp"
 #include "zioop/gui/render/effects/look_beam.hpp"
 #include "zioop/gui/render/effects/ritual_effect.hpp"
 #include "zioop/gui/ui/agent_card.hpp"
 #include "zioop/gui/ui/hud.hpp"
+#include <raymath.h>
 
 import std;
 
 
 namespace gui {
-    static assets::AssetLibrary LoadAssets() {
-        auto assets = assets::AssetLibrary::load();
+    static assets::AssetLibrary LoadAssets(const std::function<void()> &loaded) {
+        auto assets = assets::AssetLibrary::load(loaded);
         if (!assets) {
             throw std::runtime_error(assets.error().message);
         }
@@ -27,9 +32,11 @@ namespace gui {
         std::string title
     ) : m_window(width, height, title),
         m_lighting(std::make_unique<Lighting>()),
-        m_assets(LoadAssets()) {
-        m_terrain.loadProps();
-        DisableCursor();
+        m_water(std::make_unique<Water>()),
+        m_creatures(std::make_unique<CreatureShader>()),
+        m_assets(LoadAssets([this] { m_loading.next(); })) {
+        m_terrain.loadProps([this] { m_loading.next(); });
+        EnableCursor();
     }
 
     Renderer::~Renderer() {
@@ -45,23 +52,31 @@ namespace gui {
             .assets = m_assets,
             .terrain = m_terrain,
             .lighting = *m_lighting,
-            .elapsed = m_elapsed
+            .water = *m_water,
+            .creatures = *m_creatures,
+            .elapsed = m_elapsed,
+            .selected = m_selected
         };
     }
 
     void Renderer::updateMatrix() {
         const auto now = net::Clock::now();
 
-        if (auto snapshot = m_feed.receive()) {
+        m_history.follow(m_selected);
+        if (auto update = m_feed.receive()) {
             try {
-                applySnapshot(std::move(*snapshot));
+                applySnapshot(std::move(update->snapshot));
+                m_history.follow(m_selected);
+                if (update->history) {
+                    m_history.merge(std::move(*update->history));
+                }
             } catch (const std::exception &error) {
                 std::println(std::cerr, "{}", error.what());
                 m_feed.retryLater();
             }
         }
 
-        m_feed.requestIfDue(now);
+        m_feed.requestIfDue(now, m_history);
     }
 
     void Renderer::applySnapshot(MatrixSnapshot snapshot) {
@@ -70,13 +85,23 @@ namespace gui {
                 m_matrix.width != snapshot.width ||
                 m_matrix.height != snapshot.height;
 
-        m_scene.apply(m_matrix, snapshot, m_assets.agent());
+        m_scene.apply(m_matrix, snapshot, m_assets);
         m_chat.record(m_matrix, snapshot);
+        m_models.record(snapshot);
         m_matrix = std::move(snapshot);
 
+        if (resized || (m_selected && !m_matrix.agents.contains(*m_selected))) {
+            m_selected.reset();
+            m_following = false;
+            m_lastAgentClick = -1.0;
+        }
         if (resized) {
             m_scene.clearCorpses();
-            m_camera.centerOn(m_matrix);
+            if (m_hasSnapshot) {
+                m_camera.centerOn(m_matrix);
+            } else {
+                m_camera.arrive(m_matrix);
+            }
         }
         m_hasSnapshot = true;
     }
@@ -84,12 +109,13 @@ namespace gui {
     void Renderer::execute(const app::Command command) {
         switch (command) {
             case app::Command::Recenter:
+                m_following = false;
                 if (m_hasSnapshot) {
                     m_camera.centerOn(m_matrix);
                 }
                 break;
             case app::Command::ToggleChat:
-                m_showChat = !m_showChat;
+                m_chat.toggle();
                 break;
             case app::Command::TogglePause:
                 m_dayCycle.togglePause();
@@ -106,6 +132,45 @@ namespace gui {
         }
     }
 
+    void Renderer::updateSelection() {
+        if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT) || IsKeyDown(KEY_F1)) return;
+
+        if (IsKeyPressed(KEY_TAB) && !m_matrix.agents.empty()) {
+            auto next = m_selected ? m_matrix.agents.upper_bound(*m_selected) : m_matrix.agents.begin();
+            if (next == m_matrix.agents.end()) next = m_matrix.agents.begin();
+            m_selected = next->first;
+            m_lastAgentClick = -1.0;
+        }
+        if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
+
+        const Vector2 mouse = GetMousePosition();
+        const auto header = ui::ModelHeaderBounds(m_typography, ui::ModelSummary(m_dayCycle.clock(), m_models));
+        if (CheckCollisionPointRec(mouse, header)) {
+            m_showModels = !m_showModels;
+            m_lastAgentClick = -1.0;
+            return;
+        }
+        if ((m_showModels && CheckCollisionPointRec(mouse, ui::ModelListBounds(m_models))) ||
+            m_historyBar.contains(mouse) ||
+            m_chat.contains(mouse)) return;
+        m_showModels = false;
+
+        const auto picked = ui::PickAgent(frameView(), mouse);
+        const double now = GetTime();
+        const bool sameAgent = picked && picked == m_selected;
+        const bool doubleClick = sameAgent && now - m_lastAgentClick <= 0.4 &&
+                                 Vector2DistanceSqr(mouse, m_lastClickPosition) <= 64.0f;
+        if (doubleClick && !m_following) {
+            const AgentView &agent = m_matrix.agents.at(*picked);
+            const Vector3 feet = frameView().agentFeet(*picked, agent);
+            m_camera.beginFollow({feet.x, feet.y + frameView().agentBody(*picked, agent).height * 0.5f, feet.z});
+        }
+        m_following = doubleClick || (sameAgent && m_following);
+        m_selected = picked;
+        m_lastAgentClick = picked && !doubleClick ? now : -1.0;
+        m_lastClickPosition = mouse;
+    }
+
     void Renderer::renderScene(const float deltaTime) {
         m_elapsed += deltaTime;
         m_dayCycle.update(deltaTime);
@@ -115,8 +180,11 @@ namespace gui {
 
         std::vector<PointLight> lights;
         m_terrain.collectLights(lights, m_elapsed, environment.night);
+        render::CollectHarvestLights(view, environment.night, lights);
         std::ranges::copy(render::AgentLights(view, environment.night), std::back_inserter(lights));
+        std::ranges::copy(render::LifeLights(view, environment.night), std::back_inserter(lights));
         m_lighting->setEnvironment(environment, camera, std::move(lights));
+        m_lighting->setMarks(render::GroundMarks(view));
 
         BeginDrawing();
 
@@ -131,7 +199,7 @@ namespace gui {
             m_lighting->beginShadowPass(center, radius);
             m_terrain.drawShadowCasters(*m_lighting, m_elapsed);
             render::DrawAgents(view);
-            render::DrawResources(view);
+            render::DrawResources(view, environment.night);
             m_lighting->endShadowPass();
         }
 
@@ -140,39 +208,64 @@ namespace gui {
 
         BeginMode3D(camera);
         m_lighting->beginColorPass();
-        m_terrain.draw(*m_lighting, m_elapsed);
+        m_creatures->prepare(*m_lighting);
+        m_terrain.draw(*m_lighting, camera, m_elapsed);
         render::DrawAgents(view);
-        render::DrawResources(view);
+        render::DrawResources(view, environment.night);
         m_lighting->endColorPass();
         m_terrain.drawGlow(camera, m_elapsed, environment.night);
+        render::DrawHarvestGlow(view, environment.night);
         render::DrawLevelAuras(view);
+        render::DrawDragonFire(view, environment.night);
+        render::DrawStorm(view, environment.night);
+        render::DrawLifeEffects(view, environment.night);
         render::DrawRitualEffects(view);
         render::DrawLookBeams(view);
+        render::DrawGiftFlights(view);
+        if (const auto path = m_historyBar.hoveredPath(); !path.empty()) {
+            render::DrawHistoryTrail(view, path, ui::ActionColor(path.back().type));
+        }
         EndMode3D();
     }
 
     void Renderer::drawWorld() {
-        while (!WindowShouldClose()) {
+        while (!WindowShouldClose() && !m_loading.closed()) {
             const float deltaTime = GetFrameTime();
             updateMatrix();
 
             m_terrain.ensure(m_matrix.width, m_matrix.height, m_assets.ground());
 
-            m_scene.update(m_assets.agent(), deltaTime);
+            m_scene.update(deltaTime, m_terrain.obstacle());
 
             for (const auto command: m_input.poll()) {
                 execute(command);
             }
 
-            m_camera.update(deltaTime);
+            const float rightEdge = GetScreenWidth() - (m_chat.visible() ? ui::ChatPanelWidth + 8.0f : 8.0f);
+            const float wheel = GetMouseWheelMove();
+            const bool scrolled = m_chat.update(m_typography, GetMousePosition(), wheel);
+            m_historyBar.update(m_history, rightEdge, GetMousePosition());
+
+            updateSelection();
+            std::optional<Vector3> focus;
+            if (m_following && m_selected) {
+                const AgentView &agent = m_matrix.agents.at(*m_selected);
+                focus = frameView().agentFeet(*m_selected, agent);
+                focus->y += frameView().agentBody(*m_selected, agent).height * 0.5f;
+            }
+            m_camera.update(deltaTime, scrolled ? 0.0f : wheel, focus);
 
             renderScene(deltaTime);
 
-            ui::DrawAgentCards(frameView(), m_typography);
-            ui::DrawEnvironmentPanel(m_typography, m_dayCycle, m_input.moveKeys());
-            if (m_showChat) {
-                ui::DrawChatPanel(m_typography, m_chat);
+            m_historyBar.draw(frameView(), m_typography, m_models);
+            m_cards.draw(frameView(), m_typography, m_models, rightEdge);
+            if (IsKeyDown(KEY_F1)) {
+                ui::DrawEnvironmentPanel(m_typography, m_dayCycle, m_input.moveKeys());
+            } else {
+                ui::DrawModelBar(m_typography, m_models, ui::ModelSummary(m_dayCycle.clock(), m_models), m_showModels);
             }
+            m_chat.draw(m_typography, m_models);
+            m_loading.drawOver(deltaTime, m_hasSnapshot);
             EndDrawing();
         }
     }

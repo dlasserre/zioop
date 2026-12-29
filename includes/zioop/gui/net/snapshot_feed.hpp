@@ -1,5 +1,6 @@
 #pragma once
 
+#include "zioop/gui/history.hpp"
 #include "zioop/gui/snapshot.hpp"
 
 import std;
@@ -16,6 +17,11 @@ namespace gui {
 namespace gui::net {
     using Clock = std::chrono::steady_clock;
 
+    struct Update {
+        MatrixSnapshot snapshot;
+        std::optional<HistoryBatch> history{};
+    };
+
     class SnapshotFeed {
     public:
         SnapshotFeed();
@@ -26,15 +32,22 @@ namespace gui::net {
 
         SnapshotFeed &operator=(const SnapshotFeed &) = delete;
 
-        [[nodiscard]] std::optional<MatrixSnapshot> receive();
+        [[nodiscard]] std::optional<Update> receive();
 
-        void requestIfDue(Clock::time_point now);
+        // Also asks for the actions of the followed agent, if there is one.
+        void requestIfDue(Clock::time_point now, const AgentHistory &history);
 
         void retryLater();
 
     private:
+        [[nodiscard]] Update fetch(std::optional<std::size_t> agent, std::size_t since);
+
         std::unique_ptr<MatrixConnection> m_connection;
-        std::future<MatrixSnapshot> m_request;
+        std::future<Update> m_request;
         Clock::time_point m_nextRequest{Clock::now()};
+        bool m_restartHistory{false}; // After a cut, the server may have restarted: its numbers too.
+        // Only touched by the request in flight.
+        Clock::time_point m_nextHistory{};
+        std::string m_historyError{};
     };
 }

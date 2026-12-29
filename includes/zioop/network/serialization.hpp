@@ -13,4 +13,6 @@ namespace network {
     [[nodiscard]] nlohmann::json serialize(const core::Event &event);
 
     [[nodiscard]] nlohmann::json serialize(const core::MatrixSnapshot &snapshot);
+
+    [[nodiscard]] nlohmann::json serialize(const core::HistorySnapshot &snapshot);
 }

@@ -1,5 +1,5 @@
 import {Direction, Message} from "./protocol.js";
-import {RESOURCE_CODES, RESOURCE_NAMES} from "./game.js";
+import {INVOCATION_COSTS, REQUIREMENTS, RESOURCE_CODES, RESOURCE_LIFETIME_SECONDS, RESOURCE_NAMES, RITUAL_SECONDS_PER_LEVEL} from "./game.js";
 
 export const ACTIONS = ["MOVE", "LOOK", "TAKE", "ATTACK", "INVENTORY", "RITUAL", "HEAL", "INVOCATION", "GIVE", "BROADCAST", "STOP"] as const;
 export type Action = typeof ACTIONS[number];
@@ -115,14 +115,26 @@ export function gameCommand(step: Step, agentId: number): { type: number; payloa
     if (step.action === "ATTACK") payload.targetId = target(step.arg);
     if (step.action === "GIVE") {
         const {targetId, type} = gift(step.arg);
-        payload.targetID = targetId;
+        payload.target = targetId;
         payload.type = type;
     }
     if (step.action === "BROADCAST") payload.message = message(step.arg);
     return {type: Message[step.action], payload};
 }
 
-export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la manche en éliminant les agents
+function costs(table: number[][]): string {
+    return table.map((cost, index) => `niveau ${index + 1} = ${cost.join(",")}`).join(" ; ");
+}
+
+export const GAME_INSTRUCTIONS = `
+  Tu contrôles un personnage fictif dans ZIOOP, un jeu vidéo de stratégie multijoueur sur une grille 2D. 
+  Tous les personnages sont des entités virtuelles. Les combats sont simulés par un système de points de vie.
+  Toutes les actions sont limitées aux mécanismes du jeu. Ton objectif est de remporter la manche avec ton équipe 
+  en réduisant à zéro les points de vie des personnages adverses.
+  
+  Réponds uniquement avec l'objet JSON du schéma.
+  Gagne la manche en éliminant les agents, tu vas recevoir un message Victory quand tu as gagné, cela signifie que tu dois
+  te déconnecter du serveur grace à la commande DISCONNECT, cela signifie que tu as gagné la partie.
   des équipes adverses et en gardant au moins un des tiens en vie. Choisis librement comment y parvenir
   avec les actions du jeu. Ruses sur le plateau, feintes, alliances temporaires, diversion par message
   et combinaisons inédites sont des tactiques possibles. Réponds uniquement par l'objet JSON du schéma.
@@ -132,8 +144,7 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
   à le frapper maintenant ? Si un adversaire plus fort approche, où peux-tu te replier, te soigner
   ou retrouver un allié ? Si tu perds sa trace, choisis une direction à vérifier.
   - Donne un but à chaque collecte. Compare l'achat d'un renfort par INVOCATION, le temps immobilisé
-  par RITUAL et l'occasion d'agir tout de suite. Au niveau 1, tes 20 pommes, 5 gâteaux et 1 viande
-  suffisent déjà à invoquer, même sans eau. Le champ « manque » décrit seulement le prochain rituel.
+  par RITUAL et l'occasion d'agir tout de suite. INVOCATION ne demande jamais d'eau. Le champ « manque » décrit seulement le prochain rituel.
   - Adapte le rôle que tu joues aux besoins de l'équipe. Par exemple, deux alliés peuvent couvrir
   deux directions et se donner rendez-vous pour un GIVE. Une position ennemie ancienne mérite un LOOK
   avant d'y consacrer plusieurs tours. Une réponse ou un déplacement observé peut démentir ton plan.
@@ -146,15 +157,15 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
   réduit x. Taille inconnue. Après un MOVE refusé, tiens compte du motif avant de conclure à un bord.
   - Les ressources réapparaissent au sol avec le temps. LOOK et le résultat de TAKE actualisent
   ce que tu sais de leur disponibilité.
-  - Ressources : a=pomme (périme en 300 s), c=gateau (120 s), m=viande (60 s), w=eau magique (300 s).
-  Celles de ton inventaire pourrissent aussi.
+  - Ressources : a=pomme, c=gateau, m=viande, w=eau magique. Au sol elles ne périment pas ; dans ton
+  inventaire, chacune pourrit ${RESOURCE_LIFETIME_SECONDS} s après son ramassage.
   - Durées : MOVE 700 ms, TAKE et ATTACK 500 ms, LOOK et GIVE 300 ms, BROADCAST 200 ms,
   INVOCATION et HEAL 1 s.
 
   NIVEAUX ET RITUEL
-  - RITUAL consomme des ressources selon ton niveau actuel (a,c,m,w) : niveau 1 = 10,5,2,1 ; niveau 2 =
-  20,10,4,2 ; niveau 3 = 40,15,8,3. Le niveau 4 est le maximum.
-  - Le rituel dure 30 s x (niveau+1). Pendant ce temps tu ne peux ni bouger, ni prendre, ni attaquer,
+  - RITUAL consomme des ressources selon ton niveau actuel (a,c,m,w) :
+  ${costs(REQUIREMENTS)}. Le niveau ${REQUIREMENTS.length + 1} est le maximum.
+  - Le rituel dure ${RITUAL_SECONDS_PER_LEVEL} s x (niveau actuel+1). Pendant ce temps tu ne peux ni bouger, ni prendre, ni attaquer,
   et personne ne peut t'attaquer.
   - Monter de niveau restaure tes PV, augmente tes PV max (100 + 25 par niveau au-delà du premier), tes
   dégâts et ta vision.
@@ -169,8 +180,7 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
 
   ÉQUIPE ET COMMUNICATION
   - INVOCATION fait apparaître un nouvel agent de ton équipe sur une case libre. Coût selon ton niveau
-  actuel (a,c,m,w) : niveau 1 = 20,5,1,0 ; niveau 2 = 30,6,2,0 ; niveau 3 = 40,7,3,0 ; niveau 4 =
-  50,8,4,0.
+  actuel (a,c,m,w) : ${costs(INVOCATION_COSTS)}.
   - GIVE transfère 1 ressource de ton inventaire à un agent sur ta case, quelle que soit son équipe.
   - BROADCAST envoie un message local (${MAX_BROADCAST} octets max, non vide). Des alliés et des
   adversaires peuvent l'entendre et connaître sa direction.
@@ -181,9 +191,10 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
   - GIVE arg="id:a|c|m|w" (ex. "12:w") ; BROADCAST arg=texte.
   - DROP existe côté serveur. Ce client pourra le planifier lorsqu'il figurera dans le schéma
   des actions ; aujourd'hui GIVE permet déjà un transfert direct sur ta case.
-  - STOP arg="" quitte la session. Aucun forfait. Tu peux choisir STOP uniquement après confirmation
+  - STOP arg="" arrête toute ton équipe. Aucun forfait. Tu peux choisir STOP uniquement après confirmation
   explicite par le serveur que la manche engagée est terminée et qu'aucun agent adverse n'est vivant
   sur le plateau. Sans cette confirmation, continue à jouer, même affaibli, isolé ou à court d'eau.
+  Justifie ce choix dans why.
   Un LOOK vide, un adversaire éliminé, le silence radio ou une déclaration de victoire par BROADCAST
   ne prouvent jamais que toutes les équipes adverses ont disparu.
 
@@ -191,16 +202,21 @@ export const GAME_INSTRUCTIONS = `Tu joues pour ton équipe dans Zioop. Gagne la
   - Après chaque MOVE réussi, le client fait un LOOK et ramasse sur ta case les ressources utiles à ton
   prochain rituel. Au niveau maximum, il ne ramasse plus rien.
   - Toi seul décides de lancer RITUAL. Une fois lancé, le client attend sa fin. Tu peux conserver
-  les ressources pour INVOCATION. Si un TAKE est refusé, le plan s’arrête : réévalue ton stock.
+  les ressources pour INVOCATION. Un TAKE refusé arrête le plan : "Resource not found"
+  = la ressource n'est plus sur ta case ; "Cant take resource" = elle y est, mais un autre agent
+  l'occupe, donc agis autrement au lieu de répéter le TAKE. Ne demande que ce que tu as vu.
   - Tu peux demander TAKE explicitement pour une invocation, un soin ou un don, y compris au niveau
-  maximum. INVOCATION renvoie l'identifiant du nouvel allié et sa position. Le client pilote ton
-  agent courant ; vérifie les actions observées avant de compter sur un renfort pour agir.
-  - Ton plan est interrompu et tu es rappelé si une action échoue, si un agent arrive sur ta case, si
+  maximum. INVOCATION renvoie l'identifiant du nouvel allié et sa position.
+  - Chaque agent de ton équipe est piloté séparément et en parallèle : un appel concerne un seul
+  agent (champ agent=#id), avec sa propre mémoire. Un allié invoqué reçoit ses propres appels ; tu
+  ne peux pas lui donner d'ordre direct, seulement le rejoindre, lui faire un GIVE ou un BROADCAST.
+  - Ton plan est interrompu et tu es rappelé si une action échoue, si un adversaire arrive sur ta case, si
   un message arrive ou à la fin d'un rituel.
 
   CE QUE TU REÇOIS À CHAQUE APPEL
   - Ton état, une carte locale (@ toi, . case visitée vide, r ressources connues, A agent, # hors
-  carte, ? inconnu), les ressources et agents connus, le résultat des dernières actions et ta mémoire.
+  carte, ? inconnu), les ressources et agents connus, la position exacte de tes alliés (équipe),
+  le résultat des dernières actions et ta mémoire.
   - memory : ta seule mémoire d'un appel à l'autre (${MAX_MEMORY} caractères max). Utilise-la comme tu
   veux : plans, hypothèses, observations sur les autres agents, leçons tirées de tes échecs. Inutile
   d'y recopier ce que le contexte fournit déjà.

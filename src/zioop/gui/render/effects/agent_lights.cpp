@@ -3,6 +3,8 @@
 #include <raymath.h>
 
 #include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/storm_bolt.hpp"
 #include "zioop/gui/render/effects/look.hpp"
 
 import std;
@@ -12,6 +14,7 @@ namespace gui::render {
     std::generator<PointLight> AgentLights(const FrameView &view, const float night) {
         for (const auto &[id, motion]: view.scene.motions()) {
             const Color color = AgentColor(id);
+            const float presence = scene::Presence(motion);
             const Vector3 position{
                 motion.current.x,
                 view.terrain.heightAt(motion.current.x, motion.current.z) + 0.25f,
@@ -28,11 +31,49 @@ namespace gui::render {
                 };
             }
 
-            if (motion.level >= 3) {
+            if (const int fire = FireLevel(motion); fire > 0) {
+                const float strength = static_cast<float>(fire - 1);
+                const float clock = view.elapsed + static_cast<float>(id) * 1.7f;
+                const float flicker = 0.86f + 0.09f * std::sin(clock * 11.0f) + 0.05f * std::sin(clock * 27.0f);
+                if (fire >= 2) {
+                    co_yield PointLight{
+                        .position = Vector3Add(position, {0.0f, motion.body->height * 0.75f, 0.0f}),
+                        .color = Vector3Scale({1.0f, 0.46f, 0.15f}, strength * (0.25f + 0.65f * night) * flicker * presence),
+                        .radius = 1.2f + 0.35f * strength
+                    };
+                }
+                if (const float breath = FireBreath(motion); breath > 0.0f) {
+                    const float facing = motion.facing * DEG2RAD;
+                    const float ahead = 0.35f + 0.15f * strength;
+                    co_yield PointLight{
+                        .position = Vector3Add(position, {std::sin(facing) * ahead, 0.15f, std::cos(facing) * ahead}),
+                        .color = Vector3Scale({1.0f, 0.50f, 0.16f}, (0.7f + 0.45f * strength) * breath * flicker),
+                        .radius = 1.6f + 0.5f * strength,
+                        .priority = true
+                    };
+                }
+            } else if (const int storm = StormLevel(motion); storm > 0) {
+                const auto strength = static_cast<float>(storm);
+                const float clock = view.elapsed + static_cast<float>(id) * 1.7f;
+                const float flicker = 0.85f + 0.15f * std::sin(clock * 9.0f) * std::sin(clock * 31.0f);
+                co_yield PointLight{
+                    .position = Vector3Add(position, {0.0f, motion.body->height * 0.85f, 0.0f}),
+                    .color = Vector3Scale({0.12f, 0.46f, 1.0f}, strength * (0.08f + 0.34f * night) * flicker * presence),
+                    .radius = 1.0f + 0.35f * strength
+                };
+                if (const float strike = StormStrike(motion); strike > 0.0f) {
+                    co_yield PointLight{
+                        .position = StormTarget(view, motion),
+                        .color = Vector3Scale({0.45f, 0.85f, 1.0f}, (0.6f + 0.3f * strength) * strike * flicker),
+                        .radius = 1.4f + 0.5f * strength,
+                        .priority = true
+                    };
+                }
+            } else if (motion.level >= 3) {
                 co_yield PointLight{
                     .position = Vector3Add(position, {0.0f, 0.2f, 0.0f}),
                     .color = ColorVector(LevelColor(motion.level),
-                                         (0.5f + 0.4f * static_cast<float>(motion.level - 3)) * (0.6f + 0.6f * night)),
+                                         (0.5f + 0.4f * static_cast<float>(motion.level - 3)) * (0.6f + 0.6f * night) * presence),
                     .radius = 1.8f
                 };
             }
@@ -71,7 +112,7 @@ namespace gui::render {
                     static_cast<float>(color.r) / 255.0f,
                     static_cast<float>(color.g) / 255.0f,
                     static_cast<float>(color.b) / 255.0f
-                }, 0.9f * night),
+                }, (FireLevel(motion) > 0 || StormLevel(motion) > 0 ? 0.25f : 0.9f) * night * presence),
                 .radius = 1.4f
             };
         }

@@ -33,11 +33,15 @@ namespace game {
     public:
         using Clock = std::chrono::steady_clock;
 
-        explicit Matrix(std::size_t sizeX, std::size_t sizeY);
+        explicit Matrix(
+            std::size_t sizeX,
+            std::size_t sizeY,
+            std::uint32_t seed
+        );
 
         std::optional<core::Position> addAgent(Agent &agent);
 
-        void removeAgent(Agent &agent) const;
+        void removeAgent(const Agent &agent);
 
         [[nodiscard]]
         std::optional<core::Position> getNeighborPosition(
@@ -52,10 +56,16 @@ namespace game {
         ) const;
 
         [[nodiscard]]
-        const Cell* getCell(const core::Position &position) const;
+        Cell* getCell(const core::Position &position);
 
         [[nodiscard]]
-        Cell* getFreeCell() const;
+        Cell* getCell(const Agent &agent);
+
+        [[nodiscard]]
+        std::vector<Cell *> getCells(const std::vector<core::Position> &positions);
+
+        [[nodiscard]]
+        Cell* getFreeCell();
 
         std::optional<core::Position> moveAgent(Agent &agent, core::Direction direction);
 
@@ -63,7 +73,7 @@ namespace game {
         bool caseIsFull(const core::Position &position) const;
 
         [[nodiscard]]
-        const std::vector<std::vector<std::unique_ptr<Cell>>> &getMatrix() const {
+        const std::vector<std::vector<Cell>> &getMatrix() const {
             return m_cells;
         }
 
@@ -83,19 +93,57 @@ namespace game {
             Offset offset
         ) const;
 
-        void repop(Clock::time_point now) const;
+        void repop(Clock::time_point now);
 
         [[nodiscard]] auto getCells() const {
             return m_cells
                 | std::views::join
-                | std::views::transform([](const std::unique_ptr<Cell> &cell) -> const Cell & {return *cell;}
+                | std::views::transform([](const Cell &cell) -> const Cell & {return cell;}
                 );
         }
 
     private:
         std::size_t m_sizeX;
         std::size_t m_sizeY;
-        std::vector<std::vector<std::unique_ptr<Cell>>> m_cells;
-        const std::array<core::Position, 4> angles;
+        std::vector<std::vector<Cell>> m_cells;
+        std::mt19937 m_engine;
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -3,17 +3,40 @@ import type { GameEvent, GameReply } from "./protocol.js";
 export const RESOURCE_CODES = ["a", "c", "m", "w"];
 export const RESOURCE_NAMES = ["pomme", "gateau", "viande", "eau"];
 export const REQUIREMENTS: number[][] = [
-  [10, 5, 2, 1],
-  [20, 10, 4, 2],
-  [40, 15, 8, 3],
+  [5, 3, 1, 1],
+  [10, 4, 2, 2],
+  [20, 5, 3, 3],
 ];
 export const MAX_LEVEL = REQUIREMENTS.length + 1;
 export const INVOCATION_COSTS: number[][] = [
-  [20, 5, 1, 0],
+  [10, 5, 3, 0],
   [30, 6, 2, 0],
   [40, 7, 3, 0],
   [50, 8, 4, 0],
 ];
+export const RITUAL_SECONDS_PER_LEVEL = 5;
+export const RESOURCE_LIFETIME_SECONDS = 300;
+
+// The server sends core::Result::AttackStatus and GiveStatus as numbers, in declaration order.
+const ATTACK_KILLED = 0;
+const ATTACK_DAMAGED = 6;
+const ATTACK_REFUSALS: Record<number, string> = {
+  1: "rituel en cours",
+  2: "cible introuvable",
+  3: "agent de ton équipe",
+  4: "cible plus sur ta case",
+  5: "cible de niveau supérieur",
+  7: "cible déjà morte",
+};
+const TARGET_GONE = new Set([2, 4, 7]);
+const GIVE_GIVEN = 0;
+const GIVE_REFUSALS: Record<number, string> = {
+  1: "ressource absente de ton inventaire",
+  2: "cible introuvable",
+  3: "don à toi-même",
+  4: "cible plus sur ta case",
+  5: "échec du transfert",
+};
 const BASE_HP = 100;
 const HP_PER_LEVEL = 25;
 
@@ -90,6 +113,33 @@ export function initialState(reply: GameReply): State {
     ritualLevel: null,
   };
   state.visited.add(key(state.x, state.y));
+  state.allies.add(state.agentId);
+  return state;
+}
+
+export function allyState(parent: State, agentId: number, x: number, y: number): State {
+  const state: State = {
+    agentId,
+    level: 1,
+    health: maxHealth(1),
+    x,
+    y,
+    inventory: [0, 0, 0, 0],
+    alive: true,
+    visited: new Set([key(x, y)]),
+    resources: new Map([...parent.resources].map(([where, types]) => [where, [...types]])),
+    agents: new Map(),
+    allies: parent.allies,
+    maxX: parent.maxX,
+    maxY: parent.maxY,
+    kills: 0,
+    memory: "",
+    actions: 0,
+    recent: [],
+    messages: [],
+    ritualLevel: null,
+  };
+  state.allies.add(agentId);
   return state;
 }
 
@@ -153,15 +203,29 @@ function readLook(state: State, cells: unknown): string[] {
     for (const agent of Array.isArray(cell.agents) ? cell.agents : []) {
       const seen = record(agent);
       const id = integer(seen.id, 1);
-      if (id === state.agentId) continue;
-      if (x === state.x && y === state.y) newcomers.push(`#${id}`);
+      if (id === state.agentId) {
+        if (Number.isSafeInteger(seen.health)) state.health = Number(seen.health);
+        continue;
+      }
+      if (x === state.x && y === state.y && !state.allies.has(id)) newcomers.push(`#${id}`);
       state.agents.set(id, { level: integer(seen.level, 1), health: Number.isSafeInteger(seen.health) ? Number(seen.health) : 100, x, y, seenAt: state.actions });
     }
   }
   return newcomers;
 }
 
-export type Outcome = { interrupt: string | null };
+export type Spawn = { agentId: number; x: number; y: number };
+export type Outcome = { interrupt: string | null; spawned?: Spawn };
+
+// The server refuses a TAKE for several reasons; only these mean that the resource is really gone.
+const RESOURCE_GONE = /resource not found|cell not found/i;
+
+function forgetHere(state: State, type: number): void {
+  const where = key(state.x, state.y);
+  const left = (state.resources.get(where) ?? []).filter((other) => other !== type);
+  if (left.length > 0) state.resources.set(where, left);
+  else state.resources.delete(where);
+}
 
 export function applyReply(state: State, action: string, arg: string, reply: GameReply): Outcome {
   ++state.actions;
@@ -171,7 +235,7 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
       if (arg === "E" && state.maxX === null) state.maxX = state.x;
       if (arg === "S" && state.maxY === null) state.maxY = state.y;
     }
-    if (action === "TAKE") state.resources.delete(key(state.x, state.y));
+    if (action === "TAKE" && RESOURCE_GONE.test(reason)) forgetHere(state, RESOURCE_CODES.indexOf(arg));
     note(state, `${action} ${arg} KO: ${reason}`.replace(/\s+/g, " ").trim());
     return { interrupt: `${action} refusé` };
   }
@@ -193,12 +257,18 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
   if (action === "TAKE" || action === "INVENTORY") {
     readInventory(state, action === "TAKE" ? record(data.inventory).resources : data.resources);
     if (action === "TAKE") {
-      const here = state.resources.get(key(state.x, state.y));
+      const where = key(state.x, state.y);
+      const here = state.resources.get(where);
       const type = RESOURCE_CODES.indexOf(arg);
+      if (data.taken !== true) {
+        forgetHere(state, type);
+        note(state, `TAKE ${arg} KO: rien ramassé`);
+        return { interrupt: "TAKE refusé" };
+      }
       if (here) {
         const index = here.indexOf(type);
         if (index >= 0) here.splice(index, 1);
-        if (here.length === 0) state.resources.delete(key(state.x, state.y));
+        if (here.length === 0) state.resources.delete(where);
       }
     }
     note(state, `${action} ${arg} ok`.trim());
@@ -213,12 +283,20 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
   }
   if (action === "ATTACK") {
     const targetId = integer(data.targetId, 1);
-    if (data.killed === true) {
+    const status = Number(data.killed);
+    if (status === ATTACK_KILLED) {
       state.agents.delete(targetId);
       ++state.kills;
+      note(state, `ATTACK #${targetId} tué`);
+      return { interrupt: null };
     }
-    note(state, `ATTACK #${targetId} ${data.killed === true ? "tué" : "touché"}`);
-    return { interrupt: null };
+    if (status === ATTACK_DAMAGED) {
+      note(state, `ATTACK #${targetId} touché`);
+      return { interrupt: null };
+    }
+    if (TARGET_GONE.has(status)) state.agents.delete(targetId);
+    note(state, `ATTACK #${targetId} KO: ${ATTACK_REFUSALS[status] ?? `statut ${String(data.killed)}`}`);
+    return { interrupt: "ATTACK refusé" };
   }
   if (action === "HEAL") {
     if (data.success !== true) {
@@ -235,11 +313,17 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     const cost = INVOCATION_COSTS[state.level - 1] ?? [0, 0, 0, 0];
     state.inventory = state.inventory.map((count, type) => Math.max(0, count - (cost[type] ?? 0)));
     state.allies.add(spawned);
-    const position = Array.isArray(data.position) ? data.position : [];
-    note(state, `INVOCATION allié #${spawned}${position.length === 2 ? ` en ${String(position[0])},${String(position[1])}` : ""}`);
-    return { interrupt: null };
+    const position = Array.isArray(data.position) && data.position.length === 2 ? data.position : null;
+    note(state, `INVOCATION allié #${spawned}${position ? ` en ${String(position[0])},${String(position[1])}` : ""}`);
+    if (!position) return { interrupt: null };
+    return { interrupt: null, spawned: { agentId: spawned, x: integer(position[0]), y: integer(position[1]) } };
   }
   if (action === "GIVE") {
+    const status = Number(data.status);
+    if (status !== GIVE_GIVEN) {
+      note(state, `GIVE ${arg} KO: ${GIVE_REFUSALS[status] ?? `statut ${String(data.status)}`}`);
+      return { interrupt: "GIVE refusé" };
+    }
     const type = integer(data.resource);
     if (type < state.inventory.length) state.inventory[type] = Math.max(0, (state.inventory[type] ?? 0) - 1);
     note(state, `GIVE ${arg} ok`);
@@ -312,7 +396,14 @@ function distance(state: State, x: number, y: number): number {
   return Math.abs(state.x - x) + Math.abs(state.y - y);
 }
 
-export function renderState(state: State, remainingCalls: number, interruption: string | null): string {
+function teamText(state: State, team: State[]): string {
+  const members = team
+    .filter((member) => member.agentId !== state.agentId && member.alive)
+    .map((member) => `#${member.agentId} niv${member.level} pv${member.health} en ${member.x},${member.y}${member.ritualLevel ? " (rituel)" : ""}`);
+  return members.length > 0 ? members.join(" ; ") : "aucun allié vivant";
+}
+
+export function renderState(state: State, remainingCalls: number, interruption: string | null, team: State[] = []): string {
   const need = missing(state);
   const resources = [...state.resources.entries()]
     .map(([where, types]) => {
@@ -327,12 +418,13 @@ export function renderState(state: State, remainingCalls: number, interruption: 
     .slice(0, MAX_KNOWN_AGENTS)
     .map(([id, agent]) => `#${id}${state.allies.has(id) ? " allié" : ""} niv${agent.level} pv${agent.health} en ${agent.x},${agent.y} (vu il y a ${state.actions - agent.seenAt} act.)`);
   const lines = [
-    `pos=${state.x},${state.y} niv=${state.level} pv=${state.health} inv=${inventoryText(state.inventory)} manque=${need ? inventoryText(need) : "niveau max"} tués=${state.kills}`,
+    `agent=#${state.agentId} pos=${state.x},${state.y} niv=${state.level} pv=${state.health} inv=${inventoryText(state.inventory)} manque=${need ? inventoryText(need) : "niveau max"} tués=${state.kills}`,
     `bords: x max ${state.maxX ?? "?"}, y max ${state.maxY ?? "?"} ; cases visitées ${state.visited.size} ; appels restants ${remainingCalls}`,
     `carte (rayon ${MAP_RADIUS}, ligne 1 = y ${state.y - MAP_RADIUS}):`,
     localMap(state),
     `ressources connues: ${resources.length > 0 ? resources.join(" ") : "aucune"}`,
     `agents connus: ${agents.length > 0 ? agents.join(" ; ") : "aucun"}`,
+    `équipe: ${teamText(state, team)}`,
   ];
   if (state.messages.length > 0) lines.push(`messages: ${state.messages.join(" | ")}`);
   lines.push(`dernières actions: ${state.recent.length > 0 ? state.recent.join(" ; ") : "aucune"}`);
@@ -345,6 +437,7 @@ export function snapshot(state: State): Record<string, unknown> {
   return {
     agentId: state.agentId,
     level: state.level,
+    health: state.health,
     position: { x: state.x, y: state.y },
     inventory: state.inventory,
     alive: state.alive,

@@ -89,7 +89,7 @@ namespace gui {
             Vector3Scale({0.15f, 0.08f, 0.05f}, twilight)
         );
         environment.groundAmbient = mix({0.015f, 0.015f, 0.02f}, {0.18f, 0.15f, 0.10f}, day);
-        environment.fogDensity = 0.018f + 0.012f * night;
+        environment.fogDensity = 0.0065f + 0.003f * night;
 
         return environment;
     }

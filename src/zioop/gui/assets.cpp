@@ -39,6 +39,28 @@ namespace gui {
         return (std::filesystem::path(GetApplicationDirectory()) / "assets" / relative).string();
     }
 
+    std::string readText(const std::string_view relative) {
+        const auto path = assetPath(relative);
+        std::ifstream file(path);
+        if (!file) {
+            throw std::runtime_error("Missing file " + path);
+        }
+        return {std::istreambuf_iterator<char>(file), {}};
+    }
+
+    // Smooths the textures embedded in a model: sharp up close, no shimmering far away.
+    void smoothTextures(const Model &model) {
+        for (int i = 0; i < model.materialCount; ++i) {
+            Texture2D &texture = model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture;
+            if (texture.width <= 1 || texture.mipmaps > 1) {
+                continue; // Untextured materials share raylib's 1x1 white texture.
+            }
+            GenTextureMipmaps(&texture);
+            SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
+            SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X); // Only adds to the filter above.
+        }
+    }
+
     void correctMaterialColors(Model &model) {
         for (int i = 0; i < model.materialCount; ++i) {
             Color &color = model.materials[i].maps[MATERIAL_MAP_DIFFUSE].color;
@@ -54,6 +76,10 @@ namespace gui {
         }
         UnloadModel(loaded.model);
         loaded.model = {};
+        if (loaded.far.meshCount > 0) {
+            UnloadModel(loaded.far);
+            loaded.far = {};
+        }
     }
 
     LoadedModel loadModel(
@@ -72,7 +98,16 @@ namespace gui {
         }
 
         correctMaterialColors(loaded.model);
+        smoothTextures(loaded.model);
         loaded.bounds = GetModelBoundingBox(loaded.model);
+
+        const std::filesystem::path file{path};
+        const auto farPath = (file.parent_path() / "far" / file.filename()).string();
+        if (FileExists(farPath.c_str())) {
+            loaded.far = LoadModel(farPath.c_str());
+            correctMaterialColors(loaded.far);
+            smoothTextures(loaded.far);
+        }
 
         if (loaded.model.boneCount > 0) {
             loaded.animations = LoadModelAnimations(path.c_str(), &loaded.animationCount);

@@ -5,6 +5,7 @@ export import zioop.core.types;
 
 namespace core {
     export struct Event {
+
         struct Message {
             AgentId speakerId{};
             std::optional<Direction> direction{};
@@ -26,12 +27,21 @@ namespace core {
         AgentId agentId{};
         ClientId clientId{};
 
+        struct Damage {
+            AgentId  attackerId{};
+            std::size_t health{};
+        };
+
+        struct Victory {};
+
         std::variant<
             Message,
             Died,
             RitualCompleted,
             DeletedRottenResources,
-            Disconnected
+            Disconnected,
+            Damage,
+            Victory
         > data{};
 
         template<typename T>

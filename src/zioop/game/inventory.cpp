@@ -6,13 +6,9 @@ import std;
 
 namespace game {
 
-    void Inventory::add(const core::Type resourceType, const Clock::time_point now) {
-        const auto resource = Resource{
-            .type = resourceType,
-            .expiresAt = now + lifetimes[std::to_underlying(resourceType)]
-        };
-
-        m_resources.push_back(resource);
+    void Inventory::add(Resource&& resource, const Clock::time_point now) {
+        resource.expiresAt = now + lifetimes[std::to_underlying(resource.type)];
+        m_resources.emplace_back(resource);
     }
 
     std::size_t Inventory::count(core::Type type) const {
@@ -64,8 +60,8 @@ namespace game {
     ResourceCount Inventory::getItems() const {
         ResourceCount items{};
 
-        for (const auto&[type, expiresAt] : m_resources) {
-            ++items[std::to_underlying(type)];
+        for (const auto& resource : m_resources) {
+            ++items[std::to_underlying(resource.type)];
         }
 
         return items;
@@ -73,9 +69,10 @@ namespace game {
 
     bool Inventory::hasAll(const ResourceCount &required) const {
         return std::ranges::all_of(
-            std::views::iota(std::size_t{0}, std::size_t{RESOURCE_KIND}),
-            [&required, this](std::size_t type) {
-                return count(static_cast<core::Type>(type)) >= required[type];
+            std::views::zip(getItems(), required),
+            [](const auto &pair) {
+                const auto &[available, needed] = pair;
+                return available >= needed;
             }
         );
     }

@@ -1,6 +1,5 @@
 #include "zioop/gui/ui/chat.hpp"
 
-#include "zioop/gui/palette.hpp"
 #include "zioop/gui/ui/theme.hpp"
 #include "zioop/gui/ui/widgets.hpp"
 
@@ -8,106 +7,157 @@ import std;
 
 
 namespace gui::ui {
-    void ChatLog::record(const MatrixSnapshot &previous, const MatrixSnapshot &next) {
-        constexpr std::size_t MaxEntries = 200;
+    namespace {
+        constexpr std::size_t MAX_ENTRIES = 200;
+        constexpr int TEXT_SIZE = 14;
+        constexpr float LINE_HEIGHT = 20.0f;
+        constexpr float TIME_HEIGHT = 17.0f;
+        constexpr float GAP = 14.0f;
+        constexpr float TEXT_WIDTH = 260.0f;
+        constexpr float THREAD_FROM_RIGHT = 40.0f;
+        constexpr float TEXT_FROM_RIGHT = 64.0f;
+        constexpr float BOTTOM_MARGIN = 36.0f;
+        constexpr float TOP_MARGIN = 24.0f;
+        constexpr float FADE_HEIGHT = 50.0f;
+        constexpr float SCROLL_STEP = 60.0f;
+    }
+
+    float ChatPanel::Entry::height() const {
+        return static_cast<float>(lines.size()) * LINE_HEIGHT + TIME_HEIGHT;
+    }
+
+    float ChatPanel::contentHeight() const {
+        float height = 0.0f;
+        for (const auto &entry: m_entries) {
+            height += entry.height() + GAP;
+        }
+        return height;
+    }
+
+    void ChatPanel::record(const MatrixSnapshot &previous, const MatrixSnapshot &next) {
+        const auto messageOf = [](const MatrixSnapshot &snapshot, const std::size_t id) {
+            const auto agent = snapshot.agents.find(id);
+            return agent == snapshot.agents.end() ? std::string{} : agent->second.message;
+        };
+
+        for (auto &entry: m_entries) {
+            entry.live = entry.live && messageOf(next, entry.agentId) == entry.message;
+        }
 
         for (const auto &[id, agent]: next.agents) {
-            if (agent.message.empty()) {
+            if (agent.message.empty() || messageOf(previous, id) == agent.message) {
                 continue;
             }
-            const auto known = previous.agents.find(id);
-            if (known != previous.agents.end() && known->second.message == agent.message) {
-                continue;
-            }
-
-            const auto now = std::chrono::zoned_time{
-                std::chrono::current_zone(),
-                std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now())
-            };
-            m_entries.push_back({
-                .agentId = id,
-                .x = agent.x,
-                .y = agent.y,
-                .time = std::format("{:%H:%M:%S}", now),
-                .message = agent.message
-            });
-            if (m_entries.size() > MaxEntries) {
+            m_entries.push_back({.agentId = id, .model = agent.model, .message = agent.message, .at = GetTime()});
+            if (m_entries.size() > MAX_ENTRIES) {
                 m_entries.pop_front();
             }
         }
     }
 
-    void DrawChatPanel(const Typography &typography, const ChatLog &chat) {
-        const auto &entries = chat.entries();
-        constexpr float width = 340.0f;
-        constexpr float margin = 12.0f;
-        constexpr float padding = 14.0f;
-        constexpr int titleSize = 18;
-        constexpr int headerSize = 12;
-        constexpr int messageSize = 14;
-        constexpr float lineHeight = 20.0f;
-        constexpr float cardPadding = 10.0f;
-        constexpr float cardGap = 8.0f;
+    bool ChatPanel::update(const Typography &type, const Vector2 mouse, const float wheel) {
+        if (!m_visible) {
+            return false;
+        }
 
-        const Rectangle panel{
-            static_cast<float>(GetScreenWidth()) - width - margin,
-            margin,
-            width,
-            static_cast<float>(GetScreenHeight()) - margin * 2.0f
-        };
-        ui::DrawPanel(panel, 14.0f, Color{16, 20, 28, 200});
+        for (auto &entry: m_entries) {
+            if (!entry.lines.empty()) {
+                continue;
+            }
+            entry.lines = type.wrap(entry.message, TEXT_SIZE, TEXT_WIDTH, entry.message.size(), Weight::Medium);
+            if (entry.lines.empty()) {
+                entry.lines.emplace_back("..."); // Only spaces were said.
+            }
+            if (m_offset > 0.0f) {
+                m_offset += entry.height() + GAP; // The message being read does not move.
+            }
+        }
 
-        typography.draw("Messages", {panel.x + padding, panel.y + padding}, titleSize, ui::TextPrimary, Weight::SemiBold);
-        const auto count = std::format("{}", entries.size());
-        const Vector2 countSize = typography.measure(count, 12, Weight::SemiBold);
-        const float titleWidth = typography.measure("Messages", titleSize, Weight::SemiBold).x;
-        const Rectangle badge{panel.x + padding + titleWidth + 8.0f, panel.y + padding + 3.0f,
-                              std::max(countSize.x + 14.0f, 22.0f), 20.0f};
-        DrawRectangleRounded(badge, 1.0f, 12, ui::SurfaceRaised);
-        typography.draw(count, {badge.x + (badge.width - countSize.x) / 2.0f, badge.y + (badge.height - countSize.y) / 2.0f},
-                          12, ui::TextSecondary, Weight::SemiBold);
-        ui::DrawKeyHint(typography, "M", "Masquer", {panel.x + panel.width - padding - 80.0f, panel.y + padding + 3.0f});
+        const bool used = wheel != 0.0f && contains(mouse) && !IsCursorHidden();
+        if (used) {
+            m_offset += wheel * SCROLL_STEP;
+        }
+        const float room = static_cast<float>(GetScreenHeight()) - BOTTOM_MARGIN - TOP_MARGIN;
+        m_offset = std::clamp(m_offset, 0.0f, std::max(0.0f, contentHeight() - GAP - room));
+        return used;
+    }
 
-        const float top = panel.y + padding + titleSize + 22.0f;
-        DrawLineEx({panel.x + padding, top - 8.0f}, {panel.x + panel.width - padding, top - 8.0f}, 1.0f, ui::Outline);
+    bool ChatPanel::contains(const Vector2 point) const {
+        const float top = static_cast<float>(GetScreenHeight()) - BOTTOM_MARGIN - contentHeight();
+        return m_visible && point.x >= static_cast<float>(GetScreenWidth()) - ChatPanelWidth && point.y >= top;
+    }
 
-        if (entries.empty()) {
-            typography.draw("Aucun message pour l'instant", {panel.x + padding, top + 4.0f}, messageSize, ui::TextSecondary);
+    void ChatPanel::draw(const Typography &type, const ModelRoster &roster) const {
+        if (!m_visible) {
             return;
         }
 
-        const float cardWidth = panel.width - padding * 2.0f;
-        const float textWidth = cardWidth - cardPadding * 2.0f - 6.0f;
-        float bottom = panel.y + panel.height - padding;
+        const float right = static_cast<float>(GetScreenWidth());
+        const float screenBottom = static_cast<float>(GetScreenHeight());
+        const float thread = right - THREAD_FROM_RIGHT;
+        const float textRight = right - TEXT_FROM_RIGHT;
 
-        for (auto it = entries.rbegin(); it != entries.rend(); ++it) {
-            const auto lines = typography.wrap(it->message, messageSize, textWidth, 3);
-            const float cardHeight = cardPadding * 2.0f + 18.0f + static_cast<float>(lines.size()) * lineHeight;
-            const float y = bottom - cardHeight;
-            if (y < top) {
+        constexpr Color shade{13, 16, 24, 210};
+        DrawRectangleGradientH(static_cast<int>(right) - 430, 0, 320, static_cast<int>(screenBottom),
+                               Fade(shade, 0.0f), shade);
+        DrawRectangle(static_cast<int>(right) - 110, 0, 110, static_cast<int>(screenBottom), shade);
+
+        const auto alignRight = [&](const std::string &text, const float y, const int size, const Color color) {
+            type.drawShadowed(text, {textRight - type.measure(text, size, Weight::Medium).x, y}, size, color,
+                              Weight::Medium);
+        };
+
+        if (m_entries.empty()) {
+            alignRight("Aucun message pour l'instant", screenBottom - BOTTOM_MARGIN - LINE_HEIGHT, TEXT_SIZE, TimeText);
+            return;
+        }
+
+        struct Placed {
+            const Entry *entry;
+            float top;
+        };
+        std::vector<Placed> placed;
+        float bottom = screenBottom - BOTTOM_MARGIN + m_offset;
+        for (const auto &entry: m_entries | std::views::reverse) {
+            const float top = bottom - entry.height();
+            if (bottom < 0.0f) {
                 break;
             }
-
-            const auto color = AgentColor(it->agentId);
-            const Rectangle card{panel.x + padding, y, cardWidth, cardHeight};
-            DrawRectangleRounded(card, std::min(1.0f, 16.0f / cardHeight), 12, Color{255, 255, 255, 10});
-            DrawRectangleRounded({card.x, card.y + 6.0f, 3.0f, card.height - 12.0f}, 1.0f, 4, color);
-
-            const float textX = card.x + cardPadding + 6.0f;
-            typography.draw(std::format("Agent #{}", it->agentId), {textX, y + cardPadding - 2.0f}, headerSize + 1,
-                              ColorBrightness(color, 0.35f), Weight::SemiBold);
-            const auto meta = std::format("({}, {})  {}", it->x, it->y, it->time);
-            const float metaWidth = typography.measure(meta, headerSize).x;
-            typography.draw(meta, {card.x + card.width - cardPadding - metaWidth, y + cardPadding - 1.0f}, headerSize,
-                              ui::TextSecondary);
-
-            float lineY = y + cardPadding + 18.0f;
-            for (const auto &line: lines) {
-                typography.draw(line, {textX, lineY}, messageSize, ui::TextPrimary);
-                lineY += lineHeight;
+            if (top < screenBottom) {
+                placed.push_back({&entry, top});
             }
+            bottom = top - GAP;
+        }
+        if (placed.empty()) {
+            return;
+        }
 
-            bottom = y - cardGap;
+        const float threadTop = std::max(0.0f, placed.back().top + placed.back().entry->height() / 2);
+        const float threadBottom = screenBottom - BOTTOM_MARGIN + 10.0f;
+        DrawLineEx({thread, threadTop}, {thread, threadBottom}, 3.4f, Color{0, 0, 0, 136});
+        DrawLineEx({thread, threadTop}, {thread, threadBottom}, 1.7f, Gold);
+        if (m_offset > 0.0f) { // Newer messages are below.
+            DrawLineEx({thread - 6, threadBottom - 6}, {thread, threadBottom}, 2.0f, Gold);
+            DrawLineEx({thread, threadBottom}, {thread + 6, threadBottom - 6}, 2.0f, Gold);
+        }
+
+        const double now = GetTime();
+        for (const auto &[entry, top]: placed) {
+            const auto fading = [&](const Color color, const float y) {
+                return Fade(color, std::clamp(std::min(y / FADE_HEIGHT, (screenBottom - y - LINE_HEIGHT) / 14.0f),
+                                              0.0f, 1.0f));
+            };
+
+            float y = top;
+            for (const auto &line: entry->lines) {
+                alignRight(line, y, TEXT_SIZE, fading(TextPrimary, y));
+                y += LINE_HEIGHT;
+            }
+            const auto age = Age(static_cast<std::int64_t>((now - entry->at) * 1000.0));
+            alignRight(entry->live ? "direct" : age, y, 12, fading(entry->live ? Gold : TimeText, y));
+
+            DrawAgentBadge(type, entry->agentId, roster.color(entry->model), {thread, top + entry->height() / 2},
+                           10.5f, 13);
         }
     }
 }

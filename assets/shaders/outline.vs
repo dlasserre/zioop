@@ -1,0 +1,16 @@
+#version 330
+in vec3 vertexPosition;
+in vec3 vertexNormal;
+in vec2 vertexTexCoord;
+out vec2 uv;
+uniform mat4 mvp;
+uniform vec2 pixelSize;
+
+void main() {
+    vec4 clip = mvp * vec4(vertexPosition, 1.0);
+    vec4 normal = mvp * vec4(vertexNormal, 0.0);
+    vec2 outward = (normal.xy * clip.w - clip.xy * normal.w) / pixelSize;
+    clip.xy += outward / max(length(outward), 0.00001) * pixelSize * (2.0 * clip.w);
+    gl_Position = clip;
+    uv = vertexTexCoord;
+}

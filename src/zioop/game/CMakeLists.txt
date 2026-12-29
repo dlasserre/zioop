@@ -4,6 +4,7 @@ set(ZIOOP_GAME_SOURCES
         agent.cpp
         world.cpp
         inventory.cpp
+        history.cpp
 )
 
 file(GLOB_RECURSE ZIOOP_GAME_HEADERS CONFIGURE_DEPENDS

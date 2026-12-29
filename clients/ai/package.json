@@ -10,6 +10,8 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file-if-exists=.env dist/src/main.js",
     "start:codex": "node --env-file-if-exists=.env dist/src/main.js --provider codex",
+    "start:chatgpt": "node --env-file-if-exists=.env dist/src/main.js --provider codex --auth chatgpt",
+    "login:codex": "node dist/src/codex-login.js",
     "start:claude": "node --env-file-if-exists=.env dist/src/main.js --provider claude",
     "test": "npm run build && node --test dist/test/*.test.js",
     "history": "node dist/src/history-cli.js"

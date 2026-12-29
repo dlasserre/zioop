@@ -27,7 +27,8 @@ namespace gui::assets {
         return range;
     }
 
-    static void GroundMesh(ModelRender &mesh) {
+    // Size: the longest side of the monster, in cells.
+    static void GroundMesh(ModelRender &mesh, const float targetSize) {
         const bool modelReady = IsModelValid(mesh.model);
 
         if (mesh.modelReady) {
@@ -41,7 +42,7 @@ namespace gui::assets {
             bounds.max.z - bounds.min.z
         });
         if (size > 0.0f) {
-            mesh.scale = 0.45f / size;
+            mesh.scale = targetSize / size;
         }
 
         Vector2 range{bounds.min.y, bounds.max.y};
@@ -49,6 +50,14 @@ namespace gui::assets {
         if (restPose >= 0) {
             UpdateModelAnimation(mesh.model, mesh.animations[restPose], 0);
             range = PoseHeightRange(mesh.model);
+            if (mesh.detailed) {
+                // The graphics card starts from the resting shape, not from this pose.
+                for (const Mesh &part: std::span{mesh.model.meshes, static_cast<std::size_t>(mesh.model.meshCount)}) {
+                    const int bytes = part.vertexCount * 3 * static_cast<int>(sizeof(float));
+                    UpdateMeshBuffer(part, SHADER_LOC_VERTEX_POSITION, part.vertices, bytes, 0);
+                    UpdateMeshBuffer(part, SHADER_LOC_VERTEX_NORMAL, part.normals, bytes, 0);
+                }
+            }
         }
 
         mesh.baseY = -range.x * mesh.scale;
@@ -80,7 +89,60 @@ namespace gui::assets {
         return -1;
     }
 
-    static std::expected<ModelRender, AssetError> LoadModelRender(const std::string_view name) {
+    static int FindBone(const Model &model, const std::string_view name) {
+        const auto bones = std::span{model.bones, static_cast<std::size_t>(model.boneCount)};
+        const auto it = std::ranges::find_if(bones, [&](const BoneInfo &bone) { return name == bone.name; });
+        return it == bones.end() ? -1 : static_cast<int>(it - bones.begin());
+    }
+
+    // All the fire points, or none of them.
+    static FireSockets FindFire(const Model &model) {
+        const auto find = [&](const std::string_view name) { return FindBone(model, name); };
+        FireSockets fire;
+        fire.crest[0] = find("fire_crest_0M");
+        for (std::size_t i = 1; i < fire.crest.size(); ++i) {
+            fire.crest[i] = find(std::format("fire_crest_{}{}", (i + 1) / 2, i % 2 == 1 ? 'L' : 'R'));
+        }
+        for (std::size_t i = 0; i < fire.back.size(); ++i) {
+            fire.back[i] = find(std::format("fire_back_{}", i));
+        }
+        fire.nose = {find("fire_nose_L"), find("fire_nose_R")};
+        const auto missing = [](const int bone) { return bone < 0; };
+        const bool complete = std::ranges::none_of(fire.crest, missing) && std::ranges::none_of(fire.back, missing) &&
+                              std::ranges::none_of(fire.nose, missing);
+        fire.mouth = complete ? find("fire_mouth") : -1;
+        return fire;
+    }
+
+    // All the bolt points, or none of them.
+    static BoltSockets FindBolt(const Model &model) {
+        const auto find = [&](const std::string_view name) { return FindBone(model, name); };
+        BoltSockets bolt;
+        for (std::size_t i = 0; i < bolt.back.size(); ++i) {
+            bolt.back[i] = find(std::format("bolt_back_{}", i));
+        }
+        bolt.antenna = {find("bolt_antenna_L"), find("bolt_antenna_R")};
+        bolt.tail = find("bolt_tail");
+        const auto missing = [](const int bone) { return bone < 0; };
+        const bool complete = std::ranges::none_of(bolt.back, missing) && std::ranges::none_of(bolt.antenna, missing) &&
+                              !missing(bolt.tail);
+        bolt.mouth = complete ? find("bolt_mouth") : -1;
+        return bolt;
+    }
+
+    static void SmoothTexture(Texture2D &texture) {
+        if (texture.width > 1 && texture.mipmaps <= 1) {
+            GenTextureMipmaps(&texture);
+            SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
+            SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X); // Only adds to the filter above.
+        }
+    }
+
+    static std::expected<ModelRender, AssetError> LoadModelRender(
+        const std::string_view name,
+        const float targetSize = 0.45f,
+        const bool detailed = false
+    ) {
         const auto asset = (
             std::filesystem::path(GetApplicationDirectory())
             / "assets"
@@ -97,6 +159,16 @@ namespace gui::assets {
             return std::unexpected(AssetError{std::format("Unable to load GLTF model: {}", name)});
         }
         correctMaterialColors(mesh.model);
+        smoothTextures(mesh.model);
+        mesh.detailed = detailed;
+        mesh.fire = FindFire(mesh.model);
+        mesh.bolt = FindBolt(mesh.model);
+        if (detailed) {
+            for (Material &material: std::span{mesh.model.materials, static_cast<std::size_t>(mesh.model.materialCount)}) {
+                SmoothTexture(material.maps[MATERIAL_MAP_NORMAL].texture);
+                SmoothTexture(material.maps[MATERIAL_MAP_ROUGHNESS].texture);
+            }
+        }
 
         mesh.animations =
                 ::LoadModelAnimations(
@@ -111,9 +183,8 @@ namespace gui::assets {
         mesh.takeAnimation = FindAnimation(mesh, "Bite_InPlace");
         mesh.ritualAnimation = FindAnimation(mesh, "Dance");
         mesh.levelUpAnimation = FindAnimation(mesh, "Jump");
-        mesh.deathAnimation = FindAnimation(mesh, "Death");
 
-        GroundMesh(mesh);
+        GroundMesh(mesh, targetSize);
         return mesh;
     }
 
@@ -126,7 +197,7 @@ namespace gui::assets {
         }
     }
 
-    std::expected<AssetLibrary, AssetError> AssetLibrary::load() {
+    std::expected<AssetLibrary, AssetError> AssetLibrary::load(const std::function<void()> &loaded) {
         struct ModelOptions {
             float scale;
             float zOffset;
@@ -141,19 +212,19 @@ namespace gui::assets {
         constexpr std::array<ModelResource, 4> model_resources = {{
             {
                 .type = core::Type::APPLE,
-                .path = "apple/scene.gltf",
-                .options = {.scale = .003f, .zOffset = .095f}
+                .path = "recolte/Pomme.glb",
+                .options = {.scale = .11f, .zOffset = .095f}
             },{
                 .type = core::Type::CAKE,
-                .path = "cake/scene.gltf",
-                .options = {.scale = .010f, .zOffset = .095f}
+                .path = "recolte/Gateau.glb",
+                .options = {.scale = .085f, .zOffset = .095f}
             },{
                 .type = core::Type::MEAT,
-                .path = "meat/scene.gltf",
-                .options = {.scale = .010f, .zOffset = .095f}
+                .path = "recolte/Gigot.glb",
+                .options = {.scale = .10f, .zOffset = .095f}
             },{
                 .type = core::Type::MAGIC_WATER,
-                .path = "water/scene.gltf",
+                .path = "recolte/Fiole.glb",
                 .options = {.scale = .10f, .zOffset = .095f}
             }
         }};
@@ -166,31 +237,73 @@ namespace gui::assets {
         SetTextureFilter(library.m_glow.get(), TEXTURE_FILTER_BILINEAR);
 
         for (const auto &model: model_resources) {
-            auto resource = LoadModelRender(model.path).transform([&](const ModelRender &loaded) {
+            auto resource = LoadModelRender(model.path).transform([&](const ModelRender &render) {
                 ResourceModel newResource{
-                    .resource = OwnedModel{loaded},
+                    .resource = OwnedModel{render},
                     .scale = model.options.scale,
                     .zOffset = model.options.zOffset
                 };
-                newResource.minY = PoseHeightRange(newResource.resource->model).x;
+                const Vector2 range = PoseHeightRange(newResource.resource->model);
+                newResource.minY = range.x;
+                newResource.height = range.y - range.x;
                 return newResource;
             });
             if (!resource) {
                 return std::unexpected(std::move(resource).error());
             }
             library.m_resources.emplace(std::to_underlying(model.type), std::move(*resource));
+            loaded();
+        }
+
+        constexpr std::array<std::string_view, static_cast<std::size_t>(HarvestProp::Count)> props{
+            "Pommier_1", "Pommier_2", "Pommier_3", "Source", "Broche", "Table", "Rondin", "Pierre"
+        };
+        for (std::size_t i = 0; i < props.size(); ++i) {
+            try {
+                library.m_harvest[i] = OwnedProp{loadModel(std::format("recolte/{}.glb", props[i]), {"Fire", "Eau"})};
+            } catch (const std::runtime_error &error) {
+                return std::unexpected(AssetError{error.what()});
+            }
+            loaded();
         }
 
         const std::string path =
                 std::string(GetApplicationDirectory()) + "assets/sol.jpg";
 
         library.m_ground = OwnedTexture{LoadTexture(path.c_str())};
+        loaded();
 
         auto agent = LoadModelRender("Alien.gltf");
         if (!agent) {
             return std::unexpected(std::move(agent).error());
         }
         library.m_agent = OwnedModel{*agent};
+        loaded();
+
+        struct CreatureFile {
+            std::string_view aiModel;
+            std::size_t level; // First level with this look: the levels of one AI go up.
+            std::string_view path;
+            float size;
+        };
+        constexpr std::array<CreatureFile, 8> creatures{{
+            {.aiModel = "claude", .level = 1, .path = "monstres/Claude_1.glb", .size = 0.42f},
+            {.aiModel = "claude", .level = 2, .path = "monstres/Claude_2.glb", .size = 0.48f},
+            {.aiModel = "claude", .level = 3, .path = "monstres/Claude_3.glb", .size = 0.56f},
+            {.aiModel = "claude", .level = 4, .path = "monstres/Claude_4.glb", .size = 0.62f},
+            {.aiModel = "gpt", .level = 1, .path = "monstres/Gpt_1.glb", .size = 0.42f},
+            {.aiModel = "gpt", .level = 2, .path = "monstres/Gpt_2.glb", .size = 0.48f},
+            {.aiModel = "gpt", .level = 3, .path = "monstres/Gpt_3.glb", .size = 0.55f},
+            {.aiModel = "gpt", .level = 4, .path = "monstres/Gpt_4.glb", .size = 0.62f}
+        }};
+        for (const auto &[aiModel, level, file, size]: creatures) {
+            auto body = LoadModelRender(file, size, true);
+            if (!body) {
+                return std::unexpected(std::move(body).error());
+            }
+            library.m_creatures.push_back({aiModel, level, OwnedModel{*body}});
+            loaded();
+        }
 
         const std::pair<core::Type, const char *> inventoryIcons[] = {
             {core::Type::MEAT, "meat.png"},
@@ -208,8 +321,40 @@ namespace gui::assets {
                 library.m_inventoryIcons.emplace(std::to_underlying(type), OwnedTexture{texture});
             }
         }
+        loaded();
 
         return library;
+    }
+
+    // The family of an AI, from the first letters of its name. The models of OpenAI have several names.
+    static std::string_view FindFamily(const std::string_view aiModel) {
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 5> families{{
+            {"claude", "claude"},
+            {"gpt", "gpt"},
+            {"chatgpt", "gpt"},
+            {"codex", "gpt"},
+            {"openai", "gpt"}
+        }};
+        const auto sameLetter = [](const char left, const char right) {
+            return left == static_cast<char>(std::tolower(static_cast<unsigned char>(right)));
+        };
+        for (const auto &[start, family]: families) {
+            if (std::ranges::equal(start, aiModel.substr(0, start.size()), sameLetter)) {
+                return family;
+            }
+        }
+        return {};
+    }
+
+    const ModelRender &AssetLibrary::agent(const std::string_view aiModel, const std::size_t level) const {
+        const std::string_view family = FindFamily(aiModel);
+        const ModelRender *best = nullptr;
+        for (const auto &creature: m_creatures) {
+            if (creature.aiModel == family && (!best || creature.level <= level)) {
+                best = &creature.body.get();
+            }
+        }
+        return best ? *best : m_agent.get();
     }
 
     const ResourceModel *AssetLibrary::resource(const int type) const {

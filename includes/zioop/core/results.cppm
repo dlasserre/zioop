@@ -126,6 +126,8 @@ namespace core {
 
         static constexpr std::string_view attackStatusErrorMessage(const AttackStatus status) {
             switch (status) {
+                case AttackStatus::ALREADY_KILLED:
+                    return "Already killed";
                 case AttackStatus::RITUAL_IN_PROGRESS:
                     return "Ritual already in progress";
                 case AttackStatus::SAME_OWNER:

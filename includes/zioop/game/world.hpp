@@ -3,6 +3,7 @@
 
 #include "zioop/game/matrix.hpp"
 #include "zioop/game/agent.hpp"
+#include "zioop/game/game_command.hpp"
 
 import std;
 import zioop.core.errors;
@@ -14,7 +15,7 @@ namespace game {
 
     constexpr int MAX_MONSTERS = 5;
 
-    inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirements{
+    inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirementsAgentInvocation{
         {
             {10, 5, 3 , 0},
             {30, 6, 2, 0},
@@ -24,7 +25,7 @@ namespace game {
         }
     };
 
-    enum class GameCommand { MOVE, LOOK, TAKE, INVENTORY, RITUAL, ATTACK, INVOCATION, BROADCAST, GIVE, HEAL, DROP };
+
 
     constexpr std::chrono::milliseconds commandDuration(const GameCommand command) {
         using namespace std::chrono_literals;
@@ -52,7 +53,7 @@ namespace game {
 
     class World {
     public:
-        static constexpr std::chrono::seconds RitualTimePerLevel{30};
+        static constexpr std::chrono::seconds RitualTimePerLevel{5};
 
         struct InitPlacement {
             core::AgentId agentId{};
@@ -152,7 +153,12 @@ namespace game {
 
         std::optional<core::ClientId>  getAgentClientId(core::AgentId agentId);
 
-        [[nodiscard]] core::MatrixSnapshot getMatrix() const;
+        [[nodiscard]] core::MatrixSnapshot getMatrix();
+
+        [[nodiscard]] std::expected<core::HistorySnapshot, core::Error> getHistory(
+            core::AgentId agentId,
+            std::size_t afterId
+        );
 
         void removeClientAgent(core::ClientId clientId);
 
@@ -164,29 +170,75 @@ namespace game {
             std::weak_ptr<Agent> agent{};
         };
 
+        [[nodiscard]] std::optional<StatusAttack> attackRefusal(const Agent& agent, const Agent& target);
+
         void emitUnlocked(core::Event event);
 
         std::optional<core::ClientId>  findOwnerUnlocked(core::AgentId agentId);
 
         std::queue<core::Event> m_events{};
 
-        [[nodiscard]]
-        std::weak_ptr<Agent> findAgentUnlocked(core::ClientId clientId, core::AgentId agentId) const;
+        [[nodiscard]] Agent* findAgentUnlocked(
+            core::ClientId clientId,
+            core::AgentId agentId
+        );
 
-        [[nodiscard]]
-        std::weak_ptr<Agent> findAgentUnlocked(core::AgentId agentId);
+        [[nodiscard]] Agent* findAgentUnlocked(core::AgentId agentId);
+
+        void checkVictoryUnlocked();
 
         void removeAgentUnlocked(Agent& agent, RemovalEvent auto event);
 
         template <typename F>
-        auto withAgent(core::ClientId clientId, core::AgentId agentId, F&& f);
+        auto withAgent(
+            core::ClientId clientId,
+            core::AgentId agentId,
+            F&& f
+        );
+
+        template <typename F>
+        std::expected<core::Result, core::Error> recordAction(
+            core::ClientId clientId,
+            core::AgentId agentId,
+            History::Entry entry,
+            F&& action
+        );
 
         std::optional<InitPlacement> placeAgent(core::ClientId clientId);
 
         mutable std::mutex m_stateMutex{};
         Matrix m_matrix;
-
-        std::unordered_map<core::ClientId, std::vector<std::shared_ptr<Agent>>> m_agents{};
-        std::unordered_map<core::AgentId, AgentEntry> m_agentIndex{};
+        std::unordered_map<core::AgentId, Agent> m_agents{};
+        bool m_roundStarted{false};
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

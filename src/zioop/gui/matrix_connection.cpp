@@ -63,6 +63,10 @@ namespace gui {
             if (entry.contains("teamId")) {
                 agent.teamId = readUnsigned(entry.at("teamId"));
             }
+            if (const auto model = entry.find("model");
+                model != entry.end() && model->is_string()) {
+                agent.model = model->get<std::string>();
+            }
             if (entry.contains("ritual")) {
                 agent.ritual = entry.at("ritual").get<bool>();
             }
@@ -73,6 +77,13 @@ namespace gui {
             if (const auto attack = entry.find("attack"); attack != entry.end() && attack->is_object()) {
                 agent.attackTarget = readUnsigned(attack->at("targetId"));
                 agent.attackCount = readUnsigned(attack->at("count"));
+            }
+            if (const auto give = entry.find("give"); give != entry.end() && give->is_object()) {
+                agent.give = GiftView{
+                    .count = readUnsigned(give->at("count")),
+                    .targetId = readUnsigned(give->at("targetId")),
+                    .resource = give->at("resource").get<int>()
+                };
             }
             if (const auto message = entry.find("message");
                 message != entry.end() && message->is_string()) {
@@ -128,12 +139,76 @@ namespace gui {
         return snapshot;
     }
 
+    // To be replaced by Protocol::MessageType::GET_HISTORY once the server declares it.
+    static constexpr auto GET_HISTORY = static_cast<network::Protocol::MessageType>(15);
+
+    template<typename T>
+    static std::optional<T> readOptional(const nlohmann::json &object, const char *key) {
+        const auto field = object.find(key);
+        return field == object.end() || field->is_null() ? std::nullopt : std::optional{field->template get<T>()};
+    }
+
+    static HistoryBatch parseHistory(const nlohmann::json &response) {
+        HistoryBatch batch;
+        batch.agentId = response.at("agentId").get<std::size_t>();
+        batch.now = response.at("now").get<std::int64_t>();
+        for (const auto &entry: response.at("actions")) {
+            const auto &position = entry.at("position");
+            const auto name = entry.at("type").get<std::string>();
+            batch.actions.push_back({
+                .id = entry.at("id").get<std::size_t>(),
+                .type = ParseActionType(name),
+                .name = name,
+                .at = entry.at("at").get<std::int64_t>(),
+                .x = position.at("x").get<std::size_t>(),
+                .y = position.at("y").get<std::size_t>(),
+                .success = entry.at("success").get<bool>(),
+                .targetId = readOptional<std::size_t>(entry, "targetId"),
+                .resource = readOptional<int>(entry, "resource"),
+                .direction = readOptional<int>(entry, "direction"),
+                .message = readOptional<std::string>(entry, "message").value_or("")
+            });
+        }
+        return batch;
+    }
+
     MatrixConnection::MatrixConnection() {
         WSADATA wsaData{};
         const int result = WSAStartup(MAKEWORD(2, 2), &wsaData);
         if (result != 0) {
             throw std::runtime_error("WSAStartup() failed: " + std::to_string(result));
         }
+    }
+
+    MatrixConnection::Response MatrixConnection::exchange(
+        const network::Protocol::MessageType type,
+        const std::string &body
+    ) {
+        using Protocol = network::Protocol;
+        const auto message = Protocol::encode(type, body);
+        std::size_t totalSent = 0;
+        while (totalSent < message.size()) {
+            const int sent = send(m_socket,
+                                  reinterpret_cast<const char *>(message.data() + totalSent),
+                                  static_cast<int>(message.size() - totalSent), 0);
+            if (sent <= 0) {
+                throw std::runtime_error("send() failed: " + std::to_string(WSAGetLastError()));
+            }
+            totalSent += static_cast<std::size_t>(sent);
+        }
+
+        std::uint16_t networkType{};
+        std::uint32_t networkLength{};
+        receiveExactly(reinterpret_cast<char *>(&networkType), sizeof(networkType));
+        receiveExactly(reinterpret_cast<char *>(&networkLength), sizeof(networkLength));
+        const auto length = network::toHost(networkLength);
+        if (length > 1024 * 1024) {
+            throw std::runtime_error("Response payload too large");
+        }
+
+        std::string payload(length, '\0');
+        receiveExactly(payload.data(), static_cast<int>(payload.size()));
+        return {static_cast<Protocol::ResponseType>(network::toHost(networkType)), std::move(payload)};
     }
 
     MatrixConnection::MatrixSnapshot MatrixConnection::request() {
@@ -143,30 +218,7 @@ namespace gui {
                 open();
             }
 
-            const auto message = Protocol::encode(Protocol::MessageType::GET_MATRIX, "{}");
-            std::size_t totalSent = 0;
-            while (totalSent < message.size()) {
-                const int sent = send(m_socket,
-                                      reinterpret_cast<const char *>(message.data() + totalSent),
-                                      static_cast<int>(message.size() - totalSent), 0);
-                if (sent <= 0) {
-                    throw std::runtime_error("send() failed: " + std::to_string(WSAGetLastError()));
-                }
-                totalSent += static_cast<std::size_t>(sent);
-            }
-
-            std::uint16_t networkType{};
-            std::uint32_t networkLength{};
-            receiveExactly(reinterpret_cast<char *>(&networkType), sizeof(networkType));
-            receiveExactly(reinterpret_cast<char *>(&networkLength), sizeof(networkLength));
-            const auto type = static_cast<Protocol::ResponseType>(network::toHost(networkType));
-            const auto length = network::toHost(networkLength);
-            if (length > 1024 * 1024) {
-                throw std::runtime_error("Response payload too large");
-            }
-
-            std::string payload(length, '\0');
-            receiveExactly(payload.data(), static_cast<int>(payload.size()));
+            const auto [type, payload] = exchange(Protocol::MessageType::GET_MATRIX, "{}");
             if (type == Protocol::ResponseType::KO) {
                 throw std::runtime_error("GET_MATRIX rejected: " + payload);
             }
@@ -177,6 +229,34 @@ namespace gui {
         } catch (...) {
             close();
             throw;
+        }
+    }
+
+    std::expected<HistoryBatch, std::string> MatrixConnection::requestHistory(
+        const std::size_t agentId,
+        const std::size_t since
+    ) {
+        using Protocol = network::Protocol;
+        Response response;
+        try {
+            if (m_socket == INVALID_SOCKET) {
+                open();
+            }
+            response = exchange(GET_HISTORY, nlohmann::json{{"agentID", agentId}, {"since", since}}.dump());
+        } catch (...) {
+            close();
+            throw;
+        }
+
+        if (response.type != Protocol::ResponseType::OK) {
+            return std::unexpected("GET_HISTORY rejected: " + response.payload);
+        }
+        try {
+            auto batch = parseHistory(nlohmann::json::parse(response.payload));
+            batch.since = since;
+            return batch;
+        } catch (const std::exception &error) {
+            return std::unexpected(std::format("Invalid GET_HISTORY response: {}", error.what()));
         }
     }
 

@@ -24,7 +24,7 @@ namespace gui {
             for (int c = 160; c < 384; ++c) {
                 points.push_back(c);
             }
-            for (const int c: {0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0x00B7}) {
+            for (const int c: {0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2026, 0x20AC, 0x00B7}) {
                 points.push_back(c);
             }
             return points;
@@ -73,7 +73,11 @@ namespace gui {
 
     void Typography::drawShadowed(const std::string &text, const Vector2 position, const int size, const Color color,
                                   const Weight weight) const {
-        draw(text, {position.x, position.y + 1.0f}, size, Color{0, 0, 0, static_cast<unsigned char>(color.a * 0.6f)}, weight);
+        // Contour sombre : le texte reste lisible sur le ciel clair comme sur le feuillage.
+        const Color outline{24, 18, 34, static_cast<unsigned char>(color.a * 0.75f)};
+        for (const Vector2 offset: {Vector2{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, 1}, {1, 1}, {0, 2}}) {
+            draw(text, {position.x + offset.x, position.y + offset.y}, size, outline, weight);
+        }
         draw(text, position, size, color, weight);
     }
 

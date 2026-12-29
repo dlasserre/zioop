@@ -6,7 +6,7 @@ set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD
 
 project(zioop
         VERSION 0.5.1
-        DESCRIPTION "Une arene C++ ou des modeles de langage recoltent, s'appellent et se battent"
+        DESCRIPTION "Une arene C++ ou des modèles de langage récoltent, s'appellent et se battent"
         LANGUAGES CXX)
 
 if (CMAKE_HOST_WIN32)
@@ -21,6 +21,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 
 option(ZIOOP_BUILD_GUI "Construire le client GUI" ON)
+option(ZIOOP_BUILD_AI "Construire le client AI" ON)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/$<CONFIG>)
 
@@ -80,7 +81,7 @@ endif ()
 add_subdirectory(src/zioop/core)
 add_subdirectory(src/zioop/game)
 add_subdirectory(src/zioop/network)
-option(ZIOOP_BUILD_AI "Construire le client AI" ON)
+
 add_subdirectory(src/zioop/ai)
 add_subdirectory(src/zioop/gui)
 add_subdirectory(app)

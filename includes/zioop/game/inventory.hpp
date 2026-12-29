@@ -16,7 +16,7 @@ namespace game {
             std::size_t count{0};
         };
 
-        void add(core::Type resourceType, Clock::time_point now);
+        void add(Resource&& resource, Clock::time_point now);
 
         bool remove(core::Type type, std::size_t quantity);
 

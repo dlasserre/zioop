@@ -20,6 +20,12 @@ namespace gui {
         std::size_t quantity{};
     };
 
+    struct GiftView {
+        std::size_t count{};
+        std::size_t targetId{};
+        int resource{};
+    };
+
     struct AgentView {
         std::size_t x{};
         std::size_t y{};
@@ -28,6 +34,7 @@ namespace gui {
         std::size_t actionCount{};
         std::size_t level{};
         std::size_t teamId{};
+        std::string model{};
         int health{};
         int maxHealth{100};
         std::vector<InventoryItem> inventory;
@@ -37,6 +44,7 @@ namespace gui {
         std::size_t lookCount{};
         std::optional<std::size_t> attackTarget{};
         std::size_t attackCount{};
+        std::optional<GiftView> give;
     };
 
     struct ResourceView {
@@ -51,3 +59,26 @@ namespace gui {
         std::vector<ResourceView> resources;
     };
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

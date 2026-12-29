@@ -9,6 +9,8 @@ namespace gui {
 
     [[nodiscard]] Color TeamColor(std::size_t team);
 
+    [[nodiscard]] Color ModelColor(std::size_t index);
+
     [[nodiscard]] Color LevelColor(std::size_t level);
 
     [[nodiscard]] float LevelIntensity(std::size_t level);

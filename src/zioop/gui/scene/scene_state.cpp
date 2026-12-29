@@ -4,14 +4,30 @@ import std;
 
 
 namespace gui::scene {
+    static constexpr float BlastArrival = 0.33f; // A bite is felt at once, fire and lightning have to reach their target.
+
     void SceneState::apply(const MatrixSnapshot &previous, const MatrixSnapshot &next,
-                           const assets::ModelRender &model) {
+                           const assets::AssetLibrary &assets) {
         std::set<std::pair<std::size_t, std::size_t> > attackCells;
         std::vector<std::pair<std::size_t, std::size_t>> attacks;
 
+        const bool sameBoard = previous.width == next.width && previous.height == next.height;
+        if (!sameBoard) {
+            m_gifts.clear();
+        }
+        m_harvest.apply(previous, next);
         for (const auto &[id, agent]: next.agents) {
             auto [it, inserted] = m_motions.try_emplace(id);
             auto &motion = it->second;
+            const assets::ModelRender &look = assets.agent(agent.model, agent.level);
+            const bool levelUp = !inserted && motion.level > 0 && agent.level > motion.level;
+            if (levelUp && &look != motion.body) {
+                motion.evolution = &look;
+            } else if (motion.evolution != &look) {
+                motion.body = &look;
+                motion.evolution = nullptr;
+            }
+            const assets::ModelRender &model = *motion.body;
 
             if (inserted) {
                 motion.from = agent.position;
@@ -19,6 +35,8 @@ namespace gui::scene {
                 motion.current = agent.position;
                 motion.actionCount = agent.actionCount;
                 motion.attackCount = agent.attackCount;
+                // The monsters of a board that was just opened are already there.
+                motion.age = sameBoard ? 0.0f : BirthDuration;
             } else {
                 const auto &target = agent.position;
                 const bool move =
@@ -35,8 +53,6 @@ namespace gui::scene {
                     motion.from = motion.current;
                     motion.target = target;
                     motion.elapsed = 0.0f;
-                    motion.frame = 0;
-                    motion.animationTimer = 0.0f;
                 }
 
                 if (agent.actionCount != motion.actionCount) {
@@ -53,9 +69,18 @@ namespace gui::scene {
                     attacks.emplace_back(id, *agent.attackTarget);
                 }
 
-                if (motion.level > 0 && agent.level > motion.level) {
+                if (levelUp) {
                     PlayOnce(motion, model.levelUpAnimation);
                     motion.burst = 1.5f;
+                }
+            }
+            if (sameBoard && agent.give && next.agents.contains(agent.give->targetId)) {
+                const auto before = previous.agents.find(id);
+                if (before != previous.agents.end()) {
+                    const auto &last = before->second.give;
+                    if (agent.give->count > (last ? last->count : 0)) {
+                        m_gifts.push_back({motion.current, agent.give->targetId, agent.give->resource});
+                    }
                 }
             }
             motion.level = agent.level;
@@ -75,13 +100,16 @@ namespace gui::scene {
             auto &attacker = m_motions.at(attackerId);
             const auto victim = m_motions.find(targetId);
             if (victim == m_motions.end()) {
-                PlayOnce(attacker, model.attackAnimation);
+                attacker.aim.reset();
+                PlayOnce(attacker, attacker.body->attackAnimation);
                 continue;
             }
             Face(attacker, attacker.target, victim->second.target);
             Face(victim->second, victim->second.target, attacker.target);
-            PlayOnce(attacker, model.attackAnimation);
-            PlayOnce(victim->second, model.hitAnimation);
+            PlayOnce(attacker, attacker.body->attackAnimation);
+            attacker.aim = victim->second.target;
+            const bool blast = attacker.body->fire.mouth >= 0 || attacker.body->bolt.mouth >= 0;
+            victim->second.hitDelay = blast ? BlastArrival : 0.0f;
         }
 
         constexpr std::size_t MaxCorpses = 64;
@@ -91,11 +119,18 @@ namespace gui::scene {
                 continue;
             }
             const auto known = previous.agents.find(it->first);
-            if (known != previous.agents.end() &&
-                attackCells.contains({known->second.x, known->second.y})) {
+            if (known != previous.agents.end() && sameBoard) {
+                AgentMotion &motion = it->second;
+                const bool killed = attackCells.contains({known->second.x, known->second.y}) ||
+                                    std::ranges::contains(attacks | std::views::values, it->first);
+                const float delay = killed ? std::max(motion.hitDelay, 0.0f) : 0.0f;
+                motion.hitDelay = -1.0f;
                 m_corpses.push_back({
-                    .position = it->second.current,
-                    .rotation = it->second.rotation
+                    .id = it->first,
+                    .teamId = known->second.teamId,
+                    .motion = motion,
+                    .peaceful = !killed,
+                    .age = -delay
                 });
                 if (m_corpses.size() > MaxCorpses) {
                     m_corpses.erase(m_corpses.begin());
@@ -105,14 +140,24 @@ namespace gui::scene {
         }
     }
 
-    void SceneState::update(const assets::ModelRender &model, const float deltaTime) {
+    void SceneState::update(const float deltaTime, const std::optional<Obstacle> &obstacle) {
+        m_harvest.update(deltaTime);
         for (auto &motion: m_motions | std::views::values) {
-            AdvanceMotion(motion, model, deltaTime);
+            AdvanceMotion(motion, deltaTime);
+            if (obstacle) {
+                WalkAround(motion, *obstacle);
+            }
         }
 
+        std::erase_if(m_gifts, [&](GiftFlight &gift) {
+            gift.age += deltaTime;
+            return gift.age >= GiftFlight::Duration || !m_motions.contains(gift.targetId);
+        });
+
         for (auto &corpse: m_corpses) {
-            AdvanceCorpse(corpse, model, deltaTime);
+            AdvanceCorpse(corpse, deltaTime);
         }
+        std::erase_if(m_corpses, IsGone);
     }
 
     void SceneState::clearCorpses() {

@@ -1,78 +1,161 @@
 #include "zioop/gui/render/agent_renderer.hpp"
 
+#include <raymath.h>
+
 #include "zioop/gui/palette.hpp"
 #include "zioop/gui/render/placement.hpp"
+#include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/storm_bolt.hpp"
 
 import std;
 
 
 namespace gui::render {
+    // The fire inside a monster beats slowly, and grows before it is spat out. The lightning trembles.
+    static float EmberStrength(const scene::AgentMotion &motion, const float time) {
+        if (const int storm = StormLevel(motion); storm > 0) {
+            const float beat = 0.8f + 0.2f * std::sin(time * 3.4f) * std::sin(time * 23.0f);
+            return (0.25f + 0.22f * static_cast<float>(storm)) * beat + 1.6f * StormCharge(motion);
+        }
+        const int level = FireLevel(motion);
+        if (level == 0) {
+            return 0.0f;
+        }
+        const float beat = 0.8f + 0.2f * std::sin(time * 2.6f);
+        return 0.55f * static_cast<float>(level - 1) * beat + (0.8f + 0.25f * static_cast<float>(level)) * FireCharge(motion);
+    }
+
+    // Fire burns the skin away, lightning breaks it into shards.
+    static Melt BodyMelt(const scene::AgentMotion &motion, const float presence, const bool gentle) {
+        const bool storm = StormLevel(motion) > 0;
+        return {
+            .presence = presence,
+            .rise = gentle ? 0.55f : 0.35f,
+            .shards = storm && !gentle,
+            .edge = storm ? Vector3{0.10f, 0.85f, 0.80f} : Vector3{1.0f, 0.30f, 0.05f}
+        };
+    }
+
+    static void DrawTeamRing(const Vector3 feet, const Color color, const float size) {
+        if (size <= 0.01f) {
+            return;
+        }
+        const Vector3 ring{feet.x, feet.y + 0.004f, feet.z};
+        DrawCylinder(ring, 0.19f * size, 0.19f * size, 0.008f, 24, color);
+        DrawCylinderWires(ring, 0.21f * size, 0.21f * size, 0.009f, 24, ColorBrightness(color, 0.4f));
+    }
+
+    static Vector3 BodyGlow(const scene::AgentMotion &motion, const std::size_t id, const float time) {
+        Vector3 glow{};
+        if (const float intensity = LevelIntensity(motion.level); intensity > 0.0f) {
+            const float pulse = 0.85f + 0.15f * std::sin(time * 3.0f + static_cast<float>(id));
+            const Color aura = FireLevel(motion) > 0    ? Color{255, 105, 35, 255}
+                               : StormLevel(motion) > 0 ? Color{25, 225, 175, 255}
+                                                        : LevelColor(motion.level);
+            glow = ColorVector(aura, intensity * pulse);
+        }
+        if (motion.evolutionLight > 0.0f) {
+            const float light = motion.evolutionLight * motion.evolutionLight * 5.0f;
+            glow = {glow.x + light, glow.y + 0.85f * light, glow.z + 0.5f * light};
+        }
+        return glow;
+    }
+
+    // The usual aliens come and go in a beam: a thin bright line that takes the shape of the body.
+    static void DrawBeamedBody(const FrameView &view, const scene::AgentMotion &motion, const Vector3 feet,
+                               const Vector3 aura, const Vector3 beam, const float presence, const Color tint) {
+        if (presence <= 0.0f) {
+            return;
+        }
+        const auto &model = *motion.body;
+        const float rest = 1.0f - presence;
+        const float wide = 1.0f - 0.92f * rest * rest;
+        const Matrix stretched = MatrixMultiply(MatrixScale(wide, 1.0f + 1.6f * rest * rest, wide),
+                                                PlacementTransform({feet.x, feet.y + model.baseY * motion.growth, feet.z},
+                                                                   motion.facing, model.scale * motion.growth));
+        if (motion.animation >= 0) {
+            UpdateModelAnimation(model.model, model.animations[motion.animation], motion.frame);
+        }
+        const bool colorPass = view.lighting.pass() == Lighting::Pass::Color;
+        if (colorPass) {
+            view.lighting.setGlow(Vector3Add(aura, Vector3Scale(beam, 9.0f * rest)));
+        }
+        view.lighting.drawModel(model.model, stretched, tint);
+        if (colorPass) {
+            view.lighting.setGlow({0.0f, 0.0f, 0.0f});
+        }
+    }
+
     void DrawAgents(const FrameView &view) {
-        const auto &model = view.assets.agent();
         const bool colorPass = view.lighting.pass() == Lighting::Pass::Color;
 
         for (const auto &[id, agent]: view.snapshot.agents) {
             const auto it = view.scene.motions().find(id);
-
-            const scene::AgentMotion *motion =
-                    it != view.scene.motions().end()
-                        ? &it->second
-                        : nullptr;
-
-            Vector3 visualPosition =
-                    motion ? motion->current : agent.position;
-            visualPosition.y = view.terrain.heightAt(visualPosition.x, visualPosition.z);
-
+            if (it == view.scene.motions().end()) {
+                continue;
+            }
+            const scene::AgentMotion &motion = it->second;
+            const float presence = scene::Presence(motion);
+            const Vector3 feet = view.agentFeet(id, agent);
             const Color color = TeamColor(agent.teamId);
-
             if (colorPass) {
-                const Vector3 ring{visualPosition.x, visualPosition.y + 0.004f, visualPosition.z};
-                DrawCylinder(ring, 0.19f, 0.19f, 0.008f, 24, color);
-                DrawCylinderWires(ring, 0.21f, 0.21f, 0.009f, 24, ColorBrightness(color, 0.4f));
+                DrawTeamRing(feet, color, presence);
             }
 
-            auto position = visualPosition;
-
-            if (model.modelReady) {
-                position.y += model.baseY;
-
-                const float rotation = motion ? motion->rotation : 0.0f;
-
-                if (motion && motion->animation >= 0) {
-                    UpdateModelAnimation(
-                        model.model,
-                        model.animations[motion->animation],
-                        motion->frame
-                    );
+            const auto &model = *motion.body;
+            if (!model.modelReady) {
+                if (colorPass) {
+                    const Vector3 middle{feet.x, feet.y + 0.2f, feet.z};
+                    DrawCube(middle, 0.25f, 0.4f, 0.25f, color);
+                    if (view.selected == id) DrawCubeWires(middle, 0.26f, 0.41f, 0.26f, GOLD);
                 }
+                continue;
+            }
 
-                const float intensity = LevelIntensity(agent.level);
-                if (colorPass && intensity > 0.0f) {
-                    const float pulse = 0.85f + 0.15f * std::sin(view.elapsed * 3.0f + static_cast<float>(id));
-                    view.lighting.setGlow(ColorVector(LevelColor(agent.level), intensity * pulse));
+            const Matrix transform = PlacementTransform({feet.x, feet.y + model.baseY * motion.growth, feet.z},
+                                                        motion.facing, model.scale * motion.growth);
+            const bool outlined = colorPass && view.selected == id && presence >= 1.0f;
+            const Vector3 glow = BodyGlow(motion, id, view.elapsed);
+
+            if (model.detailed) {
+                view.creatures.setPose(model, FrameView::agentPose(motion));
+                const float ember = EmberStrength(motion, view.elapsed + static_cast<float>(id));
+                view.creatures.draw(view.lighting, model, transform, glow, ember, BodyMelt(motion, presence, false));
+                if (outlined) {
+                    view.creatures.drawOutline(model.model, transform);
                 }
-                view.lighting.drawModel(model.model, PlacementTransform(position, rotation, model.scale));
-                if (colorPass && intensity > 0.0f) {
-                    view.lighting.setGlow({0.0f, 0.0f, 0.0f});
+            } else {
+                DrawBeamedBody(view, motion, feet, glow, ColorVector(color, 1.0f), presence, WHITE);
+                if (outlined) {
+                    view.lighting.drawOutline(model.model, transform);
                 }
-            } else if (colorPass) {
-                position.y += 0.2f;
-                DrawCube(position, 0.25f, 0.4f, 0.25f, color);
             }
         }
 
-        if (model.modelReady && model.deathAnimation >= 0) {
-            for (const auto &corpse: view.scene.corpses()) {
-                UpdateModelAnimation(
-                    model.model,
-                    model.animations[model.deathAnimation],
-                    corpse.frame
-                );
+        for (const auto &corpse: view.scene.corpses()) {
+            const scene::AgentMotion &motion = corpse.motion;
+            const auto &model = *motion.body;
+            const float presence = scene::Presence(corpse);
+            if (!model.modelReady || presence <= 0.0f) {
+                continue;
+            }
+            const Vector3 feet = view.corpseFeet(corpse);
+            const Color color = TeamColor(corpse.teamId);
+            // The life of the monster goes out while it vanishes.
+            const float life = corpse.peaceful ? presence : std::clamp(1.0f - corpse.age / 0.6f, 0.0f, 1.0f);
+            if (colorPass) {
+                DrawTeamRing(feet, color, life);
+            }
+            const Vector3 glow = Vector3Scale(BodyGlow(motion, corpse.id, view.elapsed), life);
 
-                auto position = corpse.position;
-                position.y = view.terrain.heightAt(position.x, position.z) + model.baseY;
-
-                view.lighting.drawModel(model.model, PlacementTransform(position, corpse.rotation, model.scale), GRAY);
+            if (model.detailed) {
+                const Matrix transform = PlacementTransform({feet.x, feet.y + model.baseY * motion.growth, feet.z},
+                                                            motion.facing, model.scale * motion.growth);
+                view.creatures.setPose(model, FrameView::agentPose(motion));
+                const float ember = life * EmberStrength(motion, view.elapsed + static_cast<float>(corpse.id));
+                view.creatures.draw(view.lighting, model, transform, glow, ember, BodyMelt(motion, presence, corpse.peaceful));
+            } else {
+                DrawBeamedBody(view, motion, feet, glow, ColorVector(color, 1.0f), presence, ColorLerp(GRAY, WHITE, life));
             }
         }
     }

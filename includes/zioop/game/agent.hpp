@@ -2,6 +2,7 @@
 
 #include "zioop/game/inventory.hpp"
 #include "zioop/game/resource.hpp"
+#include "zioop/game/history.hpp"
 
 import std;
 import zioop.core.results;
@@ -12,9 +13,9 @@ namespace game {
     constexpr std::size_t MAX_LEVEL = 5;
 
     inline constexpr std::array<ResourceCount, 3> RITUAL_REQUIREMENTS{{
-            {10, 5,  2, 1},
-            {20, 10, 4, 2},
-            {40, 15, 8, 3},
+            {5,  3,  1, 1},
+            {10, 4,  2, 2},
+            {20, 5,  3, 3},
         }
     };
 
@@ -26,9 +27,17 @@ namespace game {
 
         using Clock = std::chrono::steady_clock;
 
-        enum LEVEL { BRONZY = 1, SILVER = 2, GOLD = 3 };
+        struct GivenCounter {
+            std::size_t counter{0};
+            core::AgentId targetId{};
+            core::Type resource{};
+        };
 
         explicit Agent(core::ClientId clientId);
+
+        [[nodiscard]] bool operator==(const Agent &agent) const noexcept {
+            return agent.getId() == m_id;
+        }
 
         [[nodiscard]] core::AgentId getId() const { return m_id; }
 
@@ -47,19 +56,7 @@ namespace game {
 
         [[nodiscard]] std::vector<core::InventoryResource> getItems() const;
 
-        [[nodiscard]] Cell *getCell() const { return m_cell; }
-
-        [[nodiscard]] std::optional<core::Position> move(
-            Matrix &matrix,
-            core::Direction direction
-        );
-
-        [[nodiscard]] std::optional<core::Result::Look> look(
-            const Matrix &matrix,
-            core::Direction direction
-        ) const;
-
-        [[nodiscard]] std::expected<core::Result::Attack, core::Error> attack(const std::weak_ptr<Agent> &target);
+        void attack(Agent &target);
 
         [[nodiscard]] bool killed() const { return m_health == 0; }
 
@@ -82,9 +79,19 @@ namespace game {
             Clock::time_point now
         );
 
-        core::Result::Taken take(core::Type type);
+        [[nodiscard]] GivenCounter getGivenCounter() const;
 
-        void setCell(Cell *cell);
+        void addHistoryEntry(const History::Entry& entry) {
+            m_history.addEntry(entry);
+        }
+
+        [[nodiscard]] std::vector<History::Entry> getHistory(const std::size_t id) const {
+            return m_history.getEntries(id);
+        }
+
+        [[nodiscard]] std::optional<History::Entry> getLastSuccess() const {
+            return m_history.getLastSuccess();
+        }
 
         bool damage(std::size_t damage);
 
@@ -92,11 +99,11 @@ namespace game {
 
         void recordLook(core::Direction direction);
 
+        void give(core::Type resourceType, core::AgentId targetId);
+
         void setFullLife();
 
     private:
-
-        [[nodiscard]] core::Result::AttackStatus checkAttack(const Agent* agent) const;
 
         static constexpr std::size_t BASE_HP = 100;
         static constexpr std::size_t HP_PER_LEVEL = 25;
@@ -122,15 +129,15 @@ namespace game {
         std::optional<core::Direction> m_lookDirection;
         std::optional<Speech> m_speech;
         Clock::time_point m_readyAt{};
-
+        GivenCounter m_counter{};
 
         core::ClientId m_clientId;
-        core::AgentId m_id;
+        core::AgentId m_id{};
 
-        Cell *m_cell{nullptr};
         std::size_t m_level{MIN_LEVEL};
         std::size_t m_health{BASE_HP};
         std::optional<Ritual> m_ritual;
         Inventory m_inventory;
+        History m_history;
     };
 }
