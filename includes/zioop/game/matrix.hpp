@@ -33,11 +33,15 @@ namespace game {
     public:
         using Clock = std::chrono::steady_clock;
 
-        explicit Matrix(std::size_t sizeX, std::size_t sizeY);
+        explicit Matrix(
+            std::size_t sizeX,
+            std::size_t sizeY,
+            std::uint32_t seed
+        );
 
         std::optional<core::Position> addAgent(Agent &agent);
 
-        void removeAgent(Agent &agent);
+        void removeAgent(const Agent &agent);
 
         [[nodiscard]]
         std::optional<core::Position> getNeighborPosition(
@@ -102,6 +106,7 @@ namespace game {
         std::size_t m_sizeX;
         std::size_t m_sizeY;
         std::vector<std::vector<Cell>> m_cells;
+        std::mt19937 m_engine;
     };
 }
 

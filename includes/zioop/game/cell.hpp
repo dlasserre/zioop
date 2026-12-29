@@ -21,7 +21,7 @@ namespace game {
     public:
         using Clock = std::chrono::steady_clock;
 
-        explicit Cell();
+        explicit Cell(std::mt19937 &engine);
 
         Cell(const Cell &) = delete;
         Cell &operator=(const Cell &) = delete;
@@ -35,6 +35,8 @@ namespace game {
         [[nodiscard]] std::size_t countResources() const;
 
         [[nodiscard]] bool contains(const Agent &agent) const;
+
+        [[nodiscard]] bool contains(const core::Type resourceType) const;
 
         [[nodiscard]] auto getResources() const {
             return m_resources
@@ -64,7 +66,7 @@ namespace game {
 
         void addResource(core::Type type, std::size_t quantity);
 
-        void repop(Clock::time_point now);
+        void repop(Clock::time_point now, std::mt19937 &engine);
 
         [[nodiscard]]
         core::Position getPosition() const {

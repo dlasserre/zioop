@@ -4,17 +4,13 @@
 import std;
 
 namespace game {
-    static std::mt19937 &getEngine() {
-        static std::random_device rd;
-        static std::mt19937 gen(rd());
-        return gen;
-    }
-
     Matrix::Matrix(
         const std::size_t sizeX,
-        const std::size_t sizeY
+        const std::size_t sizeY,
+        const std::uint32_t seed
     ):  m_sizeX(sizeX),
-        m_sizeY(sizeY)
+        m_sizeY(sizeY),
+        m_engine(seed)
     {
         if (sizeX == 0 || sizeY == 0) {
             throw std::invalid_argument(
@@ -26,7 +22,7 @@ namespace game {
             std::vector<Cell> row;
             row.reserve(m_sizeY);
             for (std::size_t y = 0; y < m_sizeY; ++y) {
-                auto &cell = row.emplace_back();
+                auto &cell = row.emplace_back(m_engine);
                 cell.setPosition({
                     .x = x,
                     .y = y
@@ -172,7 +168,7 @@ namespace game {
         Agent &agent,
         core::Direction direction
     ) {
-        Cell *cell = getCell(agent);
+        const Cell *cell = getCell(agent);
 
         if (!cell || !cell->contains(agent)) {
             return std::nullopt;
@@ -211,14 +207,13 @@ namespace game {
     Cell *Matrix::getFreeCell() {
         Cell *selected = nullptr;
         int freeCount = 0;
-        auto gen = getEngine();
+        auto &gen = m_engine;
 
         for (auto &row: m_cells) {
             for (auto &cell: row) {
                 if (!cell.isFull()) {
                     ++freeCount;
-                    std::uniform_int_distribution distrib(1, freeCount);
-                    if (distrib(gen) == 1) {
+                    if (std::uniform_int_distribution distrib(1, freeCount); distrib(gen) == 1) {
                         selected = &cell;
                     }
                 }
@@ -231,12 +226,12 @@ namespace game {
     void Matrix::repop(const Clock::time_point now) {
         for (auto &row: m_cells) {
             for (auto &cell: row) {
-                cell.repop(now);
+                cell.repop(now, m_engine);
             }
         }
     }
 
-    void Matrix::removeAgent(Agent &agent) {
+    void Matrix::removeAgent(const Agent &agent) {
         const auto &cell = getCell(agent);
         if (!cell) {
             return;

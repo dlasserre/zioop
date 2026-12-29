@@ -8,7 +8,7 @@ namespace game {
 
     namespace {
 
-        core::Type getRandomResource() {
+        core::Type getRandomResource(std::mt19937 &engine) {
             struct Item {
                 core::Type type{};
                 double weight{};
@@ -26,15 +26,13 @@ namespace game {
                 return std::discrete_distribution<size_t>(weights.begin(), weights.end());
             }();
 
-            static std::mt19937 gen(std::random_device{}());
-
-            return resources[dist(gen)].type;
+            return resources[dist(engine)].type;
         }
     }
 
-    Cell::Cell() {
+    Cell::Cell(std::mt19937 &engine) {
         for (int i = 0; i < SUBCELL_COUNT; ++i) {
-            addResource(getRandomResource());
+            addResource(getRandomResource(engine));
             m_nextRepop = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
         }
     }
@@ -54,16 +52,16 @@ namespace game {
     }
 
     void Cell::pushResource(const Resource &resource) {
-        const auto pile = std::ranges::min_element(m_resources, {}, [](const auto &resource) {
-            return resource.size();
-        });
+        const auto pile =
+            std::ranges::min_element(m_resources, {}, [](const auto &r) {
+                return r.size();
+            });
         pile->emplace_back(resource);
     }
 
     void Cell::pushResource(const core::Type& type, const Clock::time_point& expiresAt) {
         const auto pile = std::ranges::min_element(
             m_resources, {}, std::ranges::size);
-        auto &it = pile;
         pile->push_back({
             .type = type,
             .expiresAt = expiresAt,
@@ -123,6 +121,14 @@ namespace game {
         return std::ranges::contains(m_agents, &agent);
     }
 
+    bool Cell::contains(const core::Type resourceType) const {
+        return std::ranges::contains(
+            m_resources | std::views::join,
+            resourceType,
+            &Resource::type
+        );
+    }
+
     bool Cell::remove(const Agent &agent) {
         for (Agent *&_agent: m_agents) {
             if (_agent == &agent) {
@@ -134,9 +140,9 @@ namespace game {
         return false;
     }
 
-    void Cell::repop(const Clock::time_point now) {
+    void Cell::repop(const Clock::time_point now, std::mt19937 &engine) {
         if (now >= m_nextRepop && countResources() < SUBCELL_COUNT) {
-            pushResource(getRandomResource());
+            pushResource(getRandomResource(engine));
             m_nextRepop = now + REPOP_TIME;
         }
     }

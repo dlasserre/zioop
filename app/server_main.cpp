@@ -57,10 +57,13 @@ int main(const int argc, char *argv[]) {
         const std::uint16_t port= argc > 2 ? static_cast<std::uint16_t>(std::stoi(argv[2])) : 9090;
         const int width         = argc > 3 ? std::stoi(argv[3]) : 10;
         const int height        = argc > 4 ? std::stoi(argv[4]) : 10;
+        const std::uint32_t seed = argc > 5
+            ? static_cast<std::uint32_t>(std::stoul(argv[5]))
+            : std::random_device{}();
 
-        std::println("Started on {}:{} size({}, {}", host, port, width, height);
+        std::println("Started on {}:{} size({}, {}) seed: {}", host, port, width, height, seed);
 
-        auto matrix = game::Matrix(width,height);
+        auto matrix = game::Matrix(width,height, seed);
         network::Server server(host, port, matrix);
 
         std::thread serverThread([&server] {
