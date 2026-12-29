@@ -30,5 +30,8 @@ namespace gui::ui {
         std::size_t m_nextColor{0};
     };
 
-    void DrawModelBar(const Typography &typography, const ModelRoster &roster, float maxWidth);
+    std::string ModelSummary(const std::string &clock, const ModelRoster &roster);
+    Rectangle ModelHeaderBounds(const Typography &typography, const std::string &summary);
+    void DrawModelBar(const Typography &typography, const ModelRoster &roster, const std::string &summary, bool expanded);
+    Rectangle ModelListBounds(const ModelRoster &roster);
 }

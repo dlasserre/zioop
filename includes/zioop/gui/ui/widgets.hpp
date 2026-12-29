@@ -15,6 +15,13 @@ namespace gui::ui {
 
     float DrawKeyHint(const Typography &typography, const std::string &key, const std::string &label, Vector2 position);
 
-    void DrawSpeechBubble(const Typography &typography, const std::string &message, Vector2 tip, Color border);
+    // Round badge with the number of a monster, in the colour of its model.
+    void DrawAgentBadge(const Typography &typography, std::size_t id, Color color, Vector2 center, float radius, int size);
+
+    // Soft dark stain that keeps a text readable on the scene.
+    void DrawHalo(Rectangle bounds);
+
+    // "41 s", "2 min"
+    [[nodiscard]] std::string Age(std::int64_t milliseconds);
 
 }

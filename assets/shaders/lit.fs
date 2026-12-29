@@ -1,6 +1,5 @@
-#version 330
-
-#define MAX_POINT_LIGHTS 16
+// Put after marks.glsl by the program.
+#define MAX_POINT_LIGHTS 64
 
 in vec3 fragPosition;
 in vec2 fragTexCoord;
@@ -17,8 +16,13 @@ uniform vec3 skyAmbient;
 uniform vec3 groundAmbient;
 uniform vec3 fogColor;
 uniform float fogDensity;
+uniform float matte; // 1: no shiny highlight, for the ground.
 uniform float emissive;
 uniform vec3 glow;
+uniform vec2 waterHighlight; // World height of the band and its inverse half-width.
+
+uniform vec4 pond; // Middle (x and z), level (y) and radius of the water. No radius: no pond.
+uniform float pondTime;
 
 uniform mat4 lightVP;
 uniform sampler2D shadowMap;
@@ -31,6 +35,15 @@ uniform vec3 pointColor[MAX_POINT_LIGHTS];
 uniform float pointRadius[MAX_POINT_LIGHTS];
 
 out vec4 finalColor;
+
+// Leaves are cut out of a photo: keep them full when far away, and their edges sharp when close.
+float cutout(float alpha)
+{
+    vec2 texels = fwidth(fragTexCoord * vec2(textureSize(texture0, 0)));
+    float level = max(0.0, log2(max(max(texels.x, texels.y), 0.0001)));
+    float scaled = alpha * (1.0 + level * 0.14);
+    return clamp((scaled - 0.5) / max(fwidth(scaled), 0.0001) + 0.5, 0.0, 1.0);
+}
 
 vec3 toLinear(vec3 color)
 {
@@ -71,14 +84,55 @@ float visibility(vec3 normal, float ndl)
     return mix(1.0, lit / 25.0, shadowStrength);
 }
 
+// Bright net drawn on the bed by the waves of the surface.
+float caustics(vec2 p)
+{
+    vec2 q = p * 5.2;
+    for (int i = 1; i <= 3; i++) {
+        float n = float(i);
+        q += 0.62 * vec2(sin(q.y * 1.15 + pondTime * (0.8 + 0.17 * n) + n), cos(q.x * 1.05 - pondTime * (0.7 + 0.13 * n) + n * 1.7));
+    }
+    vec2 web = abs(sin(q));
+    return exp(-min(web.x, web.y) * 7.0);
+}
+
+// Water between the eye and a point of the bed: red light goes first, and the blue-green of the depth takes over.
+vec3 underWater(vec3 color, vec3 albedo, float sun, vec3 view)
+{
+    float depth = pond.y - fragPosition.y;
+    float inside = smoothstep(pond.w, pond.w - 0.05, distance(fragPosition.xz, pond.xz));
+    if (depth <= 0.0 || inside <= 0.0) {
+        return color;
+    }
+    float day = max(keyDirection.y, 0.0);
+    color += albedo * keyColor * sun * day * (caustics(fragPosition.xz + keyDirection.xz * depth * 0.5) - 0.16)
+             * smoothstep(0.0, 0.12, depth) * exp(-depth * 0.8) * 0.60;
+    float path = depth * (0.6 + 1.0 / max(view.y, 0.45));
+    vec3 deep = vec3(0.016, 0.115, 0.110) * (skyAmbient * 1.2 + keyColor * (0.10 + 0.30 * day * sun));
+    vec3 water = mix(deep, color, exp(-path * vec3(0.95, 0.25, 0.30)));
+    return mix(color, water, inside);
+}
+
 void main()
 {
-    vec4 base = texture(texture0, fragTexCoord) * colDiffuse * fragColor;
-    if (base.a < 0.35) {
+    vec4 texel = texture(texture0, fragTexCoord);
+    float cut = cutout(texel.a);
+    if (cut < 0.5) {
+        discard;
+    }
+    vec4 base = vec4(texel.rgb, 1.0) * colDiffuse * fragColor;
+    if (base.a < 0.02) {
         discard;
     }
 
     vec3 albedo = toLinear(base.rgb);
+    if (pond.w > 0.0 && distance(fragPosition.xz, pond.xz) < pond.w) {
+        float above = fragPosition.y - pond.y;
+        albedo *= mix(mix(0.95, 0.58, smoothstep(-0.16, 0.0, above)), 1.0, smoothstep(0.012, 0.055, above)); // Wet ground is darker.
+    }
+    // The marks are only for the ground.
+    vec3 mark = matte > 0.5 && fragNormal.y > 0.5 ? markAt(fragPosition) : vec3(0.0);
+    albedo *= 1.0 - 0.88 * mark.x;
     vec3 normal = normalize(fragNormal);
     if (!gl_FrontFacing) {
         normal = -normal;
@@ -92,7 +146,7 @@ void main()
     vec3 diffuse = keyColor * ndl * shadow;
 
     vec3 halfway = normalize(keyDirection + view);
-    float specular = pow(max(dot(normal, halfway), 0.0), 48.0) * 0.12 * ndl * shadow;
+    float specular = pow(max(dot(normal, halfway), 0.0), 48.0) * 0.12 * ndl * shadow * (1.0 - matte);
 
     vec3 local = vec3(0.0);
     for (int i = 0; i < MAX_POINT_LIGHTS; i++) {
@@ -114,6 +168,18 @@ void main()
                + rim * skyAmbient * albedo
                + albedo * emissive * 4.0
                + glow * (pow(1.0 - max(dot(normal, view), 0.0), 2.0) * 1.6 + 0.08);
+
+    if (waterHighlight.y > 0.0) {
+        float d = abs(fragPosition.y - waterHighlight.x) * waterHighlight.y;
+        float band = 1.0 - smoothstep(0.0, 1.0, d);
+        color += vec3(0.14, 0.68, 1.25) * band;
+    }
+
+    if (pond.w > 0.0) {
+        color = underWater(color, albedo, shadow, view);
+    }
+
+    color += MARK_EMBER * mark.y + MARK_STORM * mark.z;
 
     float distanceToEye = length(viewPos - fragPosition);
     float fog = 1.0 - exp(-pow(distanceToEye * fogDensity, 2.0));

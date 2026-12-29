@@ -18,7 +18,7 @@ namespace gui::render {
     Vector3 EyePosition(const FrameView &view, const scene::AgentMotion &motion) {
         return {
             motion.current.x + motion.lookDirection.x * 0.06f,
-            view.terrain.heightAt(motion.current.x, motion.current.z) + 0.05f + view.assets.agent().height * 0.7f,
+            view.terrain.heightAt(motion.current.x, motion.current.z) + 0.05f + motion.body->height * 0.7f,
             motion.current.z + motion.lookDirection.z * 0.06f
         };
     }

@@ -1,6 +1,8 @@
 #include "zioop/gui/render/effects/level_aura.hpp"
 
 #include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/storm_bolt.hpp"
 #include "zioop/gui/render/effects/additive_scope.hpp"
 
 import std;
@@ -24,15 +26,21 @@ namespace gui::render {
                 continue;
             }
             const auto motion = view.scene.motions().find(id);
-            if (motion == view.scene.motions().end()) {
+            if (motion == view.scene.motions().end() || scene::Presence(motion->second) < 1.0f) {
                 continue;
             }
 
             const auto tier = static_cast<float>(agent.level - 1);
-            const Color color = LevelColor(agent.level);
+            // Fire and lightning already show the level: only the waves on the ground are left.
+            const bool burning = FireLevel(motion->second) > 0;
+            const bool stormy = StormLevel(motion->second) > 0;
+            const bool ownEffects = burning || stormy;
+            const Color color = burning  ? Color{255, 120, 40, 255}
+                                : stormy ? Color{50, 200, 255, 255}
+                                         : LevelColor(agent.level);
             const float seed = static_cast<float>(id);
             const float pulse = 0.8f + 0.2f * std::sin(view.elapsed * 3.0f + seed);
-            const float height = view.assets.agent().height;
+            const float height = view.agentBody(id, agent).height;
             const Vector3 base{
                 motion->second.current.x,
                 view.terrain.heightAt(motion->second.current.x, motion->second.current.z) + 0.01f,
@@ -40,12 +48,18 @@ namespace gui::render {
             };
             const Vector3 body{base.x, base.y + height * 0.5f, base.z};
 
-            DrawBillboard(view.camera, view.assets.glow(), body, (0.55f + 0.15f * tier) * pulse,
-                          Fade(color, std::min(0.12f + 0.06f * tier, 0.4f)));
+            if (!ownEffects) {
+                DrawBillboard(view.camera, view.assets.glow(), body, (0.55f + 0.15f * tier) * pulse,
+                              Fade(color, std::min(0.12f + 0.06f * tier, 0.4f)));
+            }
 
             for (int ring = 0; ring < static_cast<int>(tier) && ring < 3; ++ring) {
                 const float wave = std::fmod(view.elapsed * 0.5f + static_cast<float>(ring) / 3.0f + seed * 0.13f, 1.0f);
                 DrawCircle3D(base, 0.18f + wave * 0.25f, axis, 90.0f, Fade(color, (1.0f - wave) * 0.7f));
+            }
+
+            if (ownEffects) {
+                continue;
             }
 
             if (agent.level >= 3) {

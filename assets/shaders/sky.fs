@@ -14,6 +14,10 @@ uniform vec3 zenithColor;
 uniform vec3 horizonColor;
 uniform float night;
 uniform float time;
+uniform vec3 cameraPosition;
+uniform vec3 keyDirection;
+uniform vec3 keyColor;
+uniform vec3 skyAmbient;
 
 out vec4 finalColor;
 
@@ -60,6 +64,81 @@ vec3 tonemap(vec3 color)
     return clamp((color * (a * color + b)) / (color * (c * color + d) + e), 0.0, 1.0);
 }
 
+// Round heaps with creases between them, like the top of a sea of clouds.
+float heaps(vec2 p, int octaves)
+{
+    p += vec2(time * 0.10, time * 0.035);
+    vec2 bent = p + 2.6 * vec2(noise(p * 0.11 + 4.0), noise(p * 0.11 + 9.0));
+    float sum = 3.6 * noise(bent * 0.045);
+    float amplitude = 2.6;
+    float scale = 0.10;
+    for (int i = 0; i < octaves; i++) {
+        float n = abs(noise(bent * scale + float(i) * 17.3) * 2.0 - 1.0);
+        sum += amplitude * sqrt(n + 0.02);
+        bent = mat2(0.8, 0.6, -0.6, 0.8) * bent;
+        scale *= 2.1;
+        amplitude *= i < 2 ? 0.46 : 0.30;
+    }
+    return sum;
+}
+
+const float SEA = -21.0; // Lowest point of the clouds.
+const float THICK = 9.0;
+
+vec3 seaOfClouds(vec3 direction, vec3 sky)
+{
+    float start = max((SEA + THICK - cameraPosition.y) / direction.y, 0.0);
+    float end = (SEA - cameraPosition.y) / direction.y;
+    if (end > 900.0) {
+        return sky;
+    }
+    // Walk along the ray to the surface, then come back on it.
+    float t = start;
+    float before = start;
+    const int STEPS = 44;
+    for (int i = 1; i <= STEPS; i++) {
+        float next = mix(start, end, float(i) / float(STEPS));
+        vec3 p = cameraPosition + direction * next;
+        t = next;
+        if (p.y < SEA + heaps(p.xz, 3)) {
+            break;
+        }
+        before = next;
+    }
+    int detail = t < 90.0 ? 6 : t < 220.0 ? 5 : 3;
+    for (int i = 0; i < 6; i++) {
+        float middle = (before + t) * 0.5;
+        vec3 p = cameraPosition + direction * middle;
+        if (p.y < SEA + heaps(p.xz, detail)) {
+            t = middle;
+        } else {
+            before = middle;
+        }
+    }
+
+    vec3 p = cameraPosition + direction * t;
+    float e = 0.10 + t * 0.004;
+    float here = heaps(p.xz, detail);
+    vec3 normal = normalize(vec3(here - heaps(p.xz + vec2(e, 0.0), detail), e * 1.35, here - heaps(p.xz + vec2(0.0, e), detail)));
+    // Shadow of a heap on the next one.
+    vec2 toward = normalize(keyDirection.xz + 0.0001);
+    float climb = keyDirection.y / max(length(keyDirection.xz), 0.05);
+    float shade = 0.0;
+    for (int i = 1; i <= 4; i++) {
+        float far = float(i) * 1.3;
+        shade = max(shade, (heaps(p.xz + toward * far, 3) - here - climb * far) / (0.8 + 0.5 * float(i)));
+    }
+    float lit = 1.0 - 0.75 * clamp(shade, 0.0, 1.0);
+    // Light goes through a cloud: its dark side is never black.
+    float facing = clamp(dot(normal, keyDirection) * 0.62 + 0.38, 0.0, 1.0);
+    float deep = smoothstep(0.8, 6.6, here);
+    vec3 color = keyColor * facing * facing * lit * mix(0.12, 0.40, deep) + skyAmbient * mix(0.24, 0.82, deep) * (0.55 + 0.45 * normal.y);
+    float silver = pow(max(dot(direction, sunDirection), 0.0), 6.0) * smoothstep(-0.05, 0.1, sunDirection.y);
+    color += sunColor * silver * 0.35 * deep;
+    float haze = 1.0 - exp(-pow(t * 0.0060, 1.6));
+    return mix(color, sky, haze);
+}
+
 void main()
 {
     vec2 uv = gl_FragCoord.xy / resolution * 2.0 - 1.0;
@@ -71,15 +150,20 @@ void main()
 
     vec3 color = mix(horizonColor, zenithColor, pow(clamp(height, 0.0, 1.0), 0.45));
     if (height < 0.0) {
-        color = mix(horizonColor, horizonColor * 0.55, clamp(-height * 4.0, 0.0, 1.0));
+        color = horizonColor;
     }
 
     float sunAbove = smoothstep(-0.12, 0.02, sunDirection.y);
     float sunDot = max(dot(direction, sunDirection), 0.0);
     color += sunColor * (smoothstep(0.9990, 0.9995, sunDot) * 8.0 + pow(sunDot, 10.0) * 0.35) * sunAbove;
 
+    if (height < -0.002 && cameraPosition.y > SEA + THICK * 0.6) {
+        color = seaOfClouds(direction, color);
+    }
+
     vec3 moonDirection = -sunDirection;
     float moonDot = max(dot(direction, moonDirection), 0.0);
+    if (height > 0.0)
     color += vec3(0.85, 0.9, 1.0) * (smoothstep(0.9992, 0.9996, moonDot) * 1.6 + pow(moonDot, 60.0) * 0.06) * night;
 
     if (height > 0.0) {

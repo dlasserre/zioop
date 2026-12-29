@@ -28,46 +28,40 @@ namespace gui::ui {
         return entry == m_entries.end() ? TextSecondary : entry->color;
     }
 
-    void DrawModelBar(const Typography &typography, const ModelRoster &roster, const float maxWidth) {
-        constexpr int textSize = 13;
-        constexpr float left = 12.0f;
-        constexpr float top = 98.0f;
-        constexpr float height = 30.0f;
-        constexpr float padding = 10.0f;
-        constexpr float dotRadius = 5.0f;
-        constexpr float gap = 8.0f;
-        constexpr float maxNameWidth = 200.0f;
+    static auto ActiveModels(const ModelRoster &roster) {
+        return roster.entries() | std::views::filter([](const ModelEntry &entry) { return entry.count > 0; });
+    }
 
-        Vector2 position{left, top};
+    std::string ModelSummary(const std::string &clock, const ModelRoster &roster) {
+        const auto count = std::ranges::distance(ActiveModels(roster));
+        return std::format("{}   ·   {} modèle{}", clock, count, count > 1 ? "s" : "");
+    }
 
-        for (const auto &entry: roster.entries()) {
-            if (entry.count == 0) {
-                continue;
-            }
+    Rectangle ModelHeaderBounds(const Typography &type, const std::string &summary) {
+        return {10, 8, type.measure(summary, 16, Weight::Medium).x + 30.0f, 30};
+    }
 
-            const auto name = typography.fit(entry.name.empty() ? "Inconnu" : entry.name, textSize, maxNameWidth,
-                                             Weight::Medium);
-            const auto count = std::format("{}", entry.count);
-            const Vector2 nameSize = typography.measure(name, textSize, Weight::Medium);
-            const Vector2 countSize = typography.measure(count, textSize, Weight::SemiBold);
-            const float width = padding * 2.0f + dotRadius * 2.0f + gap * 2.0f + nameSize.x + countSize.x;
+    Rectangle ModelListBounds(const ModelRoster &roster) {
+        return {12, 39, 242, static_cast<float>(std::ranges::distance(ActiveModels(roster))) * 21.0f};
+    }
 
-            if (position.x > left && position.x + width > left + maxWidth) {
-                position = {left, position.y + height + gap};
-            }
+    void DrawModelBar(const Typography &type, const ModelRoster &roster, const std::string &summary, bool expanded) {
+        const auto header = ModelHeaderBounds(type, summary);
+        type.drawShadowed(summary, {16, 14}, 16, TextPrimary, Weight::Medium);
+        const float x = header.x + header.width - 11.0f;
+        const float y = expanded ? 25.0f : 20.0f;
+        const float dy = expanded ? -4.0f : 4.0f;
+        DrawLineEx({x - 4, y}, {x, y + dy}, 1.5f, TextPrimary);
+        DrawLineEx({x, y + dy}, {x + 4, y}, 1.5f, TextPrimary);
+        if (!expanded) return;
 
-            const Rectangle chip{position.x, position.y, width, height};
-            DrawPanel(chip, 10.0f, Surface, Fade(entry.color, 0.55f));
-
-            const float centerY = chip.y + height / 2.0f;
-            float x = chip.x + padding;
-            DrawCircleV({x + dotRadius, centerY}, dotRadius, entry.color);
-            x += dotRadius * 2.0f + gap;
-            typography.draw(name, {x, centerY - nameSize.y / 2.0f}, textSize, TextPrimary, Weight::Medium);
-            x += nameSize.x + gap;
-            typography.draw(count, {x, centerY - countSize.y / 2.0f}, textSize, entry.color, Weight::SemiBold);
-
-            position.x += width + gap;
+        float row = ModelListBounds(roster).y;
+        for (const auto &entry : ActiveModels(roster)) {
+            DrawCircleV({20, row + 8}, 4.0f, entry.color);
+            const auto name = type.fit(entry.name.empty() ? "Inconnu" : entry.name, 14, 177, Weight::Medium);
+            type.drawShadowed(name, {31, row}, 14, TextPrimary, Weight::Medium);
+            type.drawShadowed(std::format("×{}", entry.count), {213, row}, 14, TextPrimary, Weight::Medium);
+            row += 21.0f;
         }
     }
 }

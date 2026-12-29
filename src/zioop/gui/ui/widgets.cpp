@@ -1,5 +1,7 @@
 #include "zioop/gui/ui/widgets.hpp"
 
+#include <rlgl.h>
+
 import std;
 
 namespace gui::ui {
@@ -48,50 +50,27 @@ namespace gui::ui {
         return chip.width + 6.0f + labelText.x + 14.0f;
     }
 
-    void DrawSpeechBubble(const Typography &typography, const std::string &message, const Vector2 tip,
-                          const Color border) {
-        constexpr int fontSize = 15;
-        constexpr float padding = 10.0f;
-        constexpr float tail = 9.0f;
-        constexpr float maxTextWidth = 230.0f;
-        constexpr float lineHeight = 21.0f;
+    void DrawAgentBadge(const Typography &type, const std::size_t id, const Color color, const Vector2 center,
+                        const float radius, const int size) {
+        const auto label = std::to_string(id);
+        const auto measured = type.measure(label, size, Weight::SemiBold);
+        const float fitted = std::max(radius, measured.x * 0.5f + 3.0f);
+        DrawCircleV(center, fitted + 1.5f, WHITE);
+        DrawCircleV(center, fitted, color);
+        type.drawShadowed(label, {center.x - measured.x / 2, center.y - measured.y / 2}, size, WHITE,
+                          Weight::SemiBold);
+    }
 
-        const auto lines = typography.wrap(message, fontSize, maxTextWidth, 3, Weight::Medium);
-        float textWidth = 0.0f;
-        for (const auto &line: lines) {
-            textWidth = std::max(textWidth, typography.measure(line, fontSize, Weight::Medium).x);
-        }
+    void DrawHalo(const Rectangle bounds) {
+        rlPushMatrix();
+        rlTranslatef(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, 0.0f);
+        rlScalef(bounds.width / bounds.height, 1.0f, 1.0f);
+        DrawCircleGradient(0, 0, bounds.height / 2, Color{13, 16, 24, 176}, Color{13, 16, 24, 0});
+        rlPopMatrix();
+    }
 
-        const float width = textWidth + padding * 2.0f;
-        const float height = static_cast<float>(lines.size()) * lineHeight + padding * 2.0f - 4.0f;
-        const Rectangle bubble{
-            .x = std::round(tip.x - width / 2.0f),
-            .y = std::round(tip.y - tail - height),
-            .width = width,
-            .height = height
-        };
-
-        constexpr Color paper{250, 251, 253, 250};
-        DrawPanel(bubble, 12.0f, paper, Fade(border, 0.9f));
-        DrawTriangle(
-            {.x = tip.x - tail, .y = bubble.y + height - 1.5f},
-            {.x = tip.x, .y = tip.y},
-            {.x = tip.x + tail, .y = bubble.y + height - 1.5f},
-            paper
-        );
-        DrawLineEx(
-            {.x = tip.x - tail, .y = bubble.y + height - 0.5f},
-            {.x = tip.x, .y = tip.y}, 1.0f, Fade(border, 0.9f));
-        DrawLineEx(
-            {.x = tip.x + tail, .y = bubble.y + height - 0.5f},
-            {.x = tip.x, .y = tip.y}, 1.0f, Fade(border, 0.9f));
-
-        float y = bubble.y + padding - 2.0f;
-        for (const auto &line: lines) {
-            const float lineWidth = typography.measure(line, fontSize, Weight::Medium).x;
-            typography.draw(line, {bubble.x + (bubble.width - lineWidth) / 2.0f, y}, fontSize,
-                            Color{24, 28, 38, 255}, Weight::Medium);
-            y += lineHeight;
-        }
+    std::string Age(const std::int64_t milliseconds) {
+        const auto seconds = std::max<std::int64_t>(milliseconds, 0) / 1000;
+        return seconds < 60 ? std::format("{} s", seconds) : std::format("{} min", seconds / 60);
     }
 }

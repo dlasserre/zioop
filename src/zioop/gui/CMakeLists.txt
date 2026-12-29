@@ -3,11 +3,19 @@ if(ZIOOP_BUILD_GUI)
     set(ZIOOP_GUI_SOURCES
             matrix_connection.cpp
             agent.cpp
+            history.cpp
             renderer.cpp
             terrain.cpp
+            grass.cpp
+            water.cpp
+            pond.cpp
+            island.cpp
+            fountain.cpp
+            water_effects.cpp
             assets.cpp
             day_cycle.cpp
             lighting.cpp
+            creature.cpp
             typography.cpp
             palette.cpp
             ui/widgets.cpp
@@ -15,19 +23,27 @@ if(ZIOOP_BUILD_GUI)
             ui/agent_card.cpp
             ui/chat.cpp
             ui/model_bar.cpp
+            ui/history_bar.cpp
             assets/asset_library.cpp
             scene/agent_animation.cpp
             scene/scene_state.cpp
+            scene/harvest.cpp
             net/snapshot_feed.cpp
             render/placement.cpp
             render/agent_renderer.cpp
             render/resource_renderer.cpp
             render/effects/look.cpp
             render/effects/level_aura.cpp
+            render/effects/dragon_fire.cpp
+            render/effects/storm_bolt.cpp
+            render/effects/lightning.cpp
+            render/effects/life_effects.cpp
             render/effects/look_beam.cpp
+            render/effects/history_trail.cpp
             render/effects/ritual_effect.cpp
             render/effects/agent_lights.cpp
             app/window.cpp
+            app/loading_screen.cpp
             app/camera_controller.cpp
             app/input_controller.cpp
     )
@@ -42,6 +58,9 @@ if(ZIOOP_BUILD_GUI)
             ${ZIOOP_GUI_SOURCES}
             ${ZIOOP_GUI_HEADERS}
     )
+
+    # Doit etre compile dans chaque executable : voir safe_fabsf.cpp.
+    target_sources(zioop_gui_lib INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/safe_fabsf.cpp)
 
     target_include_directories(
             zioop_gui_lib
@@ -58,6 +77,12 @@ if(ZIOOP_BUILD_GUI)
             zioop_protocol
             zioop_flags
     )
+
+    if(MSVC)
+        # Parse the native headers before import std. With the MSVC module,
+        # raymath's fabsf wrapper can otherwise call itself during model loading.
+        target_compile_options(zioop_gui_lib PRIVATE /FIcmath /FIranges /FIcctype /FIformat /utf-8)
+    endif()
 
     if(WIN32)
         target_link_libraries(zioop_gui_lib PRIVATE ws2_32)
