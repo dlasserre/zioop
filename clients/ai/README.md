@@ -33,12 +33,44 @@ npm run start:claude -- --model opus --effort medium
 npm run start:codex -- --max-decisions 100
 ```
 
+### Jouer avec un abonnement ChatGPT
+
+Codex peut utiliser un abonnement ChatGPT à la place d'une clé API :
+
+```powershell
+npm run login:codex      # une seule fois, ouvre le navigateur
+npm run start:chatgpt -- --max-decisions 50
+```
+
+La connexion est gardée dans `clients/ai/.codex/`, ignoré par Git et séparé du
+`~/.codex` personnel. Ce dossier donne accès au compte : ne pas le partager.
+Les parties consomment les limites Codex de l'abonnement. Avec `CODEX_AUTH=chatgpt`
+dans `.env`, `npm run start:codex` utilise aussi l'abonnement.
+
 | Option | Effet |
 |---|---|
+| `--auth` | Codex : `api` (défaut) ou `chatgpt`. Équivalent : `CODEX_AUTH`. |
 | `--model`, `-m` | Claude : `haiku`, `sonnet`, `opus` (défaut) ou `fable`, ou un identifiant complet `claude-*`. Codex : identifiant du modèle. Équivalent : `CLAUDE_MODEL` / `CODEX_MODEL`. |
 | `--effort` | Claude : `low` (défaut), `medium`, `high`, `xhigh` ou `max`. Plus l'effort est élevé, plus la réflexion coûte de tokens de sortie. Équivalent : `CLAUDE_EFFORT`. |
 | `--max-decisions` | Nombre maximal d'appels à l'IA (100 par défaut). Chaque appel produit un plan de plusieurs actions. |
+| `--decision-time` | Durée fixe de chaque décision, de 1 à 300 secondes (aucune par défaut). Équivalent : `ZIOOP_DECISION_TIME`. |
 | `-v`, `--verbose` | Affiche le prompt envoyé, les réponses du serveur, les événements et les tokens de chaque appel. |
+
+### Comparer des modèles
+
+Sans délai fixe, un modèle rapide joue plus d'actions et agit sur des observations plus
+fraîches : la partie mesure aussi sa vitesse. Avec `--decision-time 10`, chaque décision
+dure 10 secondes pour tous les modèles :
+
+```powershell
+npm run start:claude -- --model haiku --decision-time 10
+npm run start:claude -- --model sonnet --decision-time 10
+```
+
+Une réponse plus rapide attend la fin du délai. Une réponse plus lente est jouée quand même
+et comptée dans `decisionOverruns` (`session.json`) : avec beaucoup de dépassements,
+choisir un délai plus long. Le délai égalise le rythme, il ne rend pas les observations
+plus fraîches.
 
 Alias et tarifs utilisés pour l'estimation des coûts (dollars par million de tokens) :
 
@@ -90,7 +122,14 @@ le coût estimé par appel et par action.
 | `MOVE`, `LOOK` | `N`, `S`, `E` ou `W` |
 | `TAKE` | `a` (pomme), `c` (gâteau), `m` (viande) ou `w` (eau magique) |
 | `ATTACK` | identifiant de l'agent ciblé |
-| `INVENTORY`, `RITUAL`, `STOP` | vide |
+| `GIVE` | `id:ressource`, par exemple `12:w` |
+| `BROADCAST` | texte du message |
+| `INVENTORY`, `RITUAL`, `HEAL`, `INVOCATION`, `STOP` | vide |
+
+Un `TAKE` sans ressource (`taken: false`), une attaque ou un don refusés par leur statut
+interrompent le plan, comme une réponse `KO`, et le motif est donné au modèle.
+Après un `TAKE` refusé, le client n'oublie la ressource que si le serveur répond
+`Resource not found` : une ressource bloquée ou un rituel en cours la laisse en mémoire.
 
 Le client valide chaque action, ajoute l'identifiant de l'agent qui agit et
 traduit les directions vers le protocole (NORTH=0, SOUTH=90, EAST=180, WEST=270).
@@ -116,7 +155,7 @@ commande en attente.
 Chaque partie crée un dossier `runs/<fournisseur-date-identifiant>/` contenant :
 
 - `history.jsonl` : actions, plans, réponses réelles `OK`/`KO`, tokens et latence de chaque appel ;
-- `session.json` : statut, modèle, état final et métriques de coût.
+- `session.json` : statut, modèle, effort, délai de décision, état final et métriques de coût.
 
 ```powershell
 npm run history -- --file runs/<session>/history.jsonl --last 20

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Brain } from "./brain.js";
 import { direction, gameCommand, gift, message, parseDecision, resource, type Decision, type Step } from "./commands.js";
-import { allyState, applyEvent, applyReply, initialState, note, renderState, snapshot, wantedHere, RESOURCE_CODES, type State } from "./game.js";
+import { allyState, applyEvent, applyReply, initialState, note, renderState, snapshot, wantedHere, RESOURCE_CODES, RITUAL_SECONDS_PER_LEVEL, type State } from "./game.js";
 import { Journal } from "./history.js";
 import { Meter } from "./metrics.js";
 import { GameConnection, Message, type GameEvent, type GameReply } from "./protocol.js";
@@ -17,7 +17,7 @@ const MAX_INVALID = 3;
 const MAX_AUTO_TAKES = 8;
 
 export function ritualTimeout(level: number): number {
-  return 30_000 * (level + 1) + 15_000;
+  return RITUAL_SECONDS_PER_LEVEL * 1000 * (level + 1) + 15_000;
 }
 
 function normalize(step: Step): Step {
@@ -38,6 +38,8 @@ export type AgentOptions = {
   journal: Journal;
   runDirectory: string;
   maxDecisions: number;
+  /** Fixed duration of every decision, so that models of different speeds act at the same pace. 0 disables it. */
+  decisionTimeMs?: number;
   signal: AbortSignal;
   log?: (line: string) => void;
   verbose?: boolean;
@@ -47,6 +49,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   const { connection, brain, journal, runDirectory, maxDecisions, signal } = options;
   const log = options.log ?? console.log;
   const verbose = options.verbose ?? false;
+  const decisionTimeMs = options.decisionTimeMs ?? 0;
   const meter = new Meter(brain.pricing);
   const team = new Map<number, State>();
   const inboxes = new Map<number, GameEvent[]>();
@@ -54,6 +57,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   const halt = new AbortController();
   const teamSignal = AbortSignal.any([signal, halt.signal]);
   let decisions = 0;
+  let overruns = 0;
   let stopRequested = false;
   let failure: unknown;
   let saving: Promise<void> = Promise.resolve();
@@ -77,7 +81,8 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   log(`Agent ${brain.name} #${leader.agentId} (${brain.model}) connecté en (${leader.x}, ${leader.y}).`);
 
   function save(status: string): Promise<void> {
-    const content = JSON.stringify({ status, provider: brain.name, model: brain.model, state: snapshot(leader),
+    const content = JSON.stringify({ status, provider: brain.name, model: brain.model, effort: brain.effort,
+      maxDecisions, decisionTimeMs: decisionTimeMs || null, decisionOverruns: overruns, state: snapshot(leader),
       team: [...team.values()].map(snapshot), metrics: meter.summary() }, null, 2);
     const write = saving.then(() => writeFile(join(runDirectory, "session.json"), content, { encoding: "utf8", mode: 0o600 }));
     saving = write.catch(() => {});
@@ -90,6 +95,10 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       failure ??= error;
       halt.abort(error);
     }));
+  }
+
+  function report(): string {
+    return `Bilan : ${meter.describe()}${decisionTimeMs > 0 ? `, délai fixe ${decisionTimeMs / 1000} s dépassé ${overruns} fois` : ""}`;
   }
 
   async function pilot(state: State): Promise<void> {
@@ -201,6 +210,14 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       const latency = performance.now() - start;
       const usageLine = meter.record(reply.usage, latency, prompt.length);
       say(`  [IA] ${usageLine}`);
+      if (decisionTimeMs > 0) {
+        if (latency > decisionTimeMs) {
+          ++overruns;
+          say(`  Délai de décision dépassé : ${Math.round(latency)} ms pour ${decisionTimeMs} ms.`);
+        } else {
+          await delay(decisionTimeMs - latency, undefined, { signal: teamSignal });
+        }
+      }
       let decision: Decision;
       try {
         decision = parseDecision(reply.text);
@@ -241,7 +258,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   }
 
   if (failure !== undefined) {
-    log(`Bilan : ${meter.describe()}`);
+    log(report());
     await save(signal.aborted ? "interrupted" : "failed");
     throw failure;
   }
@@ -249,7 +266,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   const alive = [...team.values()].some((member) => member.alive);
   const status = !alive ? "died" : stopRequested ? "stopped" : "decision_limit";
   log(status === "died" ? "Tous les agents sont éliminés : arrêt." : status === "stopped" ? "Arrêt demandé par l'IA." : "Limite de décisions atteinte.");
-  log(`Bilan : ${meter.describe()}`);
+  log(report());
   await save(status);
   return leader;
 }

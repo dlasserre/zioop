@@ -5,6 +5,7 @@ import { parseEffort, resolveModel, type Effort, type ModelInfo } from "./models
 export type Config = {
   help: boolean;
   provider: "codex" | "claude";
+  auth: "api" | "chatgpt";
   host: string;
   port: number;
   model: string | undefined;
@@ -12,18 +13,22 @@ export type Config = {
   effort: Effort;
   verbose: boolean;
   maxDecisions: number;
+  decisionTimeMs: number;
   logDirectory: string;
 };
 
 export function readConfig(args: string[], env: NodeJS.ProcessEnv): Config {
   const { values } = parseArgs({ args, options: {
-    provider: { type: "string" },
+    provider: { type: "string" }, auth: { type: "string" },
     host: { type: "string" }, port: { type: "string" }, model: { type: "string", short: "m" },
     effort: { type: "string" }, verbose: { type: "boolean", short: "v" },
-    "max-decisions": { type: "string" }, "log-dir": { type: "string" }, help: { type: "boolean", short: "h" },
+    "max-decisions": { type: "string" }, "decision-time": { type: "string" }, "log-dir": { type: "string" }, help: { type: "boolean", short: "h" },
   } });
   const provider = values.provider ?? env.ZIOOP_PROVIDER ?? "codex";
   if (provider !== "codex" && provider !== "claude") throw new Error("provider must be codex or claude");
+  if (values.auth && provider === "claude") throw new Error("--auth only applies to codex");
+  const auth = provider === "codex" ? (values.auth ?? (env.CODEX_AUTH?.trim() || "api")) : "api";
+  if (auth !== "api" && auth !== "chatgpt") throw new Error("auth must be api or chatgpt");
   function number(value: string, name: string, max: number): number {
     if (!/^\d+$/.test(value)) throw new Error(`${name} must be a positive integer`);
     const result = Number(value);
@@ -31,9 +36,11 @@ export function readConfig(args: string[], env: NodeJS.ProcessEnv): Config {
     return result;
   }
   const model = (values.model ?? (provider === "codex" ? env.CODEX_MODEL : env.CLAUDE_MODEL)?.trim()) || undefined;
+  const decisionTime = values["decision-time"] ?? (env.ZIOOP_DECISION_TIME?.trim() || undefined);
   return {
     help: values.help ?? false,
     provider,
+    auth,
     host: values.host ?? env.ZIOOP_HOST ?? "127.0.0.1",
     port: number(values.port ?? env.ZIOOP_PORT ?? "9090", "port", 65535),
     model,
@@ -41,6 +48,7 @@ export function readConfig(args: string[], env: NodeJS.ProcessEnv): Config {
     effort: parseEffort(values.effort ?? env.CLAUDE_EFFORT),
     verbose: values.verbose ?? false,
     maxDecisions: number(values["max-decisions"] ?? env.ZIOOP_MAX_DECISIONS ?? "100", "max-decisions", 10_000),
+    decisionTimeMs: decisionTime === undefined ? 0 : number(decisionTime, "decision-time", 300) * 1000,
     logDirectory: resolve(values["log-dir"] ?? "runs"),
   };
 }

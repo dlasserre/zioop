@@ -11,6 +11,8 @@ export interface Brain {
   readonly name: string;
   readonly model: string;
   readonly pricing: Pricing | null;
+  /** Reasoning effort sent to the provider, or null when the provider's default applies. */
+  readonly effort: string | null;
   decide(prompt: string, signal: AbortSignal): Promise<BrainReply>;
 }
 
@@ -24,15 +26,20 @@ export function runtimeEnvironment(environment: NodeJS.ProcessEnv): Record<strin
   return env;
 }
 
-export function sdkOptions(apiKey: string, runDirectory: string, environment: NodeJS.ProcessEnv): CodexOptions {
+export type CodexAuth =
+  | { method: "api"; apiKey: string }
+  | { method: "chatgpt"; home: string };
+
+export function sdkOptions(auth: CodexAuth, runDirectory: string, environment: NodeJS.ProcessEnv): CodexOptions {
   const env = runtimeEnvironment(environment);
   // A dedicated Codex home prevents inheriting personal logins, plugins and MCP servers.
-  env.CODEX_HOME = join(runDirectory, "codex-home");
+  env.CODEX_HOME = auth.method === "api" ? join(runDirectory, "codex-home") : auth.home;
   return {
-    apiKey,
+    ...(auth.method === "api" ? { apiKey: auth.apiKey } : {}),
     env,
     config: {
-      forced_login_method: "api",
+      forced_login_method: auth.method,
+      cli_auth_credentials_store: "file",
       model_provider: "openai",
       model_instructions_file: join(runDirectory, "game-instructions.md"),
       features: { shell_tool: false, unified_exec: false },
@@ -53,15 +60,16 @@ export function threadOptions(runDirectory: string, model?: string): ThreadOptio
   };
 }
 
-export async function createCodexBrain(apiKey: string, runDirectory: string, model?: string): Promise<Brain> {
-  await mkdir(join(runDirectory, "codex-home"), { recursive: true });
+export async function createCodexBrain(auth: CodexAuth, runDirectory: string, model?: string): Promise<Brain> {
+  await mkdir(auth.method === "api" ? join(runDirectory, "codex-home") : auth.home, { recursive: true });
   await mkdir(join(runDirectory, "context"), { recursive: true });
   await writeFile(join(runDirectory, "game-instructions.md"), GAME_INSTRUCTIONS, "utf8");
-  const codex = new Codex(sdkOptions(apiKey, runDirectory, process.env));
+  const codex = new Codex(sdkOptions(auth, runDirectory, process.env));
   return {
     name: "Codex",
     model: model ?? "codex-default",
     pricing: null,
+    effort: null,
     async decide(prompt, signal) {
       const thread = codex.startThread(threadOptions(runDirectory, model));
       const turn = await thread.run(prompt, { outputSchema: decisionSchema, signal });

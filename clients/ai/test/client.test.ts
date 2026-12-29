@@ -6,12 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { FrameDecoder, GameConnection, Message, encode } from "../src/protocol.js";
-import { gameCommand, parseDecision, type Step } from "../src/commands.js";
+import { GAME_INSTRUCTIONS, gameCommand, parseDecision, type Step } from "../src/commands.js";
 import { Journal, readJournal } from "../src/history.js";
 import { ritualTimeout, runAgent } from "../src/agent.js";
 import { allyState, applyEvent, applyReply, initialState, missing, renderState, ritualReady, wantedHere } from "../src/game.js";
 import { sdkOptions, threadOptions, type Brain } from "../src/brain.js";
 import { readConfig, redact } from "../src/config.js";
+import { isLoggedIn } from "../src/codex-login.js";
 
 function plan(steps: [Step["action"], string?][], memory = "Remember the fruit"): string {
   return JSON.stringify({ plan: steps.map(([action, arg]) => ({ action, arg: arg ?? "" })), memory, why: "Test" });
@@ -22,6 +23,7 @@ function brain(replies: string[], prompts: string[] = []): Brain {
     name: "Test",
     model: "test-model",
     pricing: { input: 1, output: 1, cacheRead: 1, cacheWrite: 1 },
+    effort: "low",
     async decide(prompt) {
       prompts.push(prompt);
       return { text: replies.shift() ?? plan([["STOP"]]), usage: { input: 10, output: 5, cacheRead: 100, cacheWrite: 0, thinking: 2 } };
@@ -99,7 +101,7 @@ test("plans restrict actions and arguments", () => {
 });
 
 test("SDK uses API key authentication, isolated context and read-only permissions", () => {
-  const options = sdkOptions("test-secret", "/session", { PATH: "runtime", OPENAI_API_KEY: "do-not-inherit", CODEX_HOME: "/personal", GITHUB_TOKEN: "private" });
+  const options = sdkOptions({ method: "api", apiKey: "test-secret" }, "/session", { PATH: "runtime", OPENAI_API_KEY: "do-not-inherit", CODEX_HOME: "/personal", GITHUB_TOKEN: "private" });
   assert.equal(options.apiKey, "test-secret");
   assert.equal(options.env?.PATH, "runtime");
   assert.equal(options.env?.OPENAI_API_KEY, undefined);
@@ -111,6 +113,30 @@ test("SDK uses API key authentication, isolated context and read-only permission
   assert.equal(threadOptions("/session").networkAccessEnabled, false);
   assert.equal(threadOptions("/session").webSearchMode, "disabled");
   assert.equal(threadOptions("/session").model, undefined);
+});
+
+test("ChatGPT subscription uses its own Codex home and never an API key", () => {
+  const options = sdkOptions({ method: "chatgpt", home: "/game-login" }, "/session", { OPENAI_API_KEY: "do-not-inherit", CODEX_API_KEY: "do-not-inherit", CODEX_HOME: "/personal" });
+  assert.equal("apiKey" in options, false);
+  assert.equal(options.env?.OPENAI_API_KEY, undefined);
+  assert.equal(options.env?.CODEX_API_KEY, undefined);
+  assert.equal(options.env?.CODEX_HOME, "/game-login");
+  assert.equal(options.config?.forced_login_method, "chatgpt");
+});
+
+test("ChatGPT login status is false for an empty Codex home", async (t) => {
+  assert.equal(isLoggedIn(await directory(t)), false);
+});
+
+test("config selects the Codex authentication method", () => {
+  assert.equal(readConfig([], {}).auth, "api");
+  assert.equal(readConfig([], { CODEX_AUTH: "" }).auth, "api");
+  assert.equal(readConfig(["--auth", "chatgpt"], {}).auth, "chatgpt");
+  assert.equal(readConfig([], { CODEX_AUTH: "chatgpt" }).auth, "chatgpt");
+  assert.equal(readConfig(["--auth", "api"], { CODEX_AUTH: "chatgpt" }).auth, "api");
+  assert.equal(readConfig(["--provider", "claude"], { CODEX_AUTH: "chatgpt" }).auth, "api");
+  assert.throws(() => readConfig(["--auth", "other"], {}), /auth/);
+  assert.throws(() => readConfig(["--provider", "claude", "--auth", "chatgpt"], {}), /codex/);
 });
 
 test("config resolves Claude model aliases, effort and verbosity", () => {
@@ -151,16 +177,16 @@ test("state follows server replies, rituals and events", () => {
   applyReply(state, "MOVE", "W", { ok: true, data: { agentId: 12, position: { x: 1, y: 3 } } });
   assert.equal(state.x, 1);
   assert.equal(state.visited.has("1,3"), true);
-  applyReply(state, "TAKE", "a", { ok: true, data: { agentId: 12, taken: true, inventory: { resources: [{ type: 0, quantity: 10 }, { type: 1, quantity: 5 }, { type: 2, quantity: 2 }, { type: 3, quantity: 1 }] } } });
-  assert.deepEqual(state.inventory, [10, 5, 2, 1]);
+  applyReply(state, "TAKE", "a", { ok: true, data: { agentId: 12, taken: true, inventory: { resources: [{ type: 0, quantity: 5 }, { type: 1, quantity: 3 }, { type: 2, quantity: 1 }, { type: 3, quantity: 1 }] } } });
+  assert.deepEqual(state.inventory, [5, 3, 1, 1]);
   assert.equal(ritualReady(state), true);
   applyReply(state, "RITUAL", "", { ok: true, data: { agentId: 12, status: 0 } });
   assert.deepEqual(state.inventory, [0, 0, 0, 0]);
   assert.equal(state.ritualLevel, 2);
   assert.equal(applyEvent(state, { type: "Ritual", agentId: 12, level: 2 }).ritualDone, true);
   assert.equal(state.level, 2);
-  assert.deepEqual(missing(state), [20, 10, 4, 2]);
-  assert.equal(ritualTimeout(2), 105_000);
+  assert.deepEqual(missing(state), [10, 4, 2, 2]);
+  assert.equal(ritualTimeout(2), 30_000);
   state.inventory = [3, 0, 1, 0];
   applyEvent(state, { type: "RottenResources", agentId: 12, resources: [2, 0] });
   assert.deepEqual(state.inventory, [2, 0, 0, 0]);
@@ -172,7 +198,7 @@ test("state follows server replies, rituals and events", () => {
 
 test("an invoked ally gets its own state and shows up in the team line", () => {
   const leader = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
-  leader.inventory = [20, 5, 1, 0];
+  leader.inventory = [10, 5, 3, 0];
   const outcome = applyReply(leader, "INVOCATION", "", { ok: true, data: { agentId: 12, spawnedAgentId: 13, position: [5, 6] } });
   assert.deepEqual(outcome.spawned, { agentId: 13, x: 5, y: 6 });
   assert.deepEqual(leader.inventory, [0, 0, 0, 0]);
@@ -196,7 +222,7 @@ test("LOOK feeds known resources, agents and the compact prompt", () => {
   assert.match(outcome.interrupt!, /#7/);
   assert.deepEqual(wantedHere(state), [0, 2, 0]);
   assert.equal(state.agents.has(12), false);
-  applyReply(state, "ATTACK", "7", { ok: true, data: { agentId: 12, targetId: 7, killed: true } });
+  applyReply(state, "ATTACK", "7", { ok: true, data: { agentId: 12, targetId: 7, killed: 0 } });
   assert.equal(state.kills, 1);
   const prompt = renderState(state, 5, "test");
   assert.match(prompt, /pos=2,2 niv=1/);
@@ -204,6 +230,109 @@ test("LOOK feeds known resources, agents and the compact prompt", () => {
   assert.match(prompt, /@/);
   assert.ok(prompt.length < 1500, `prompt too long: ${prompt.length}`);
 });
+
+test("a TAKE answered OK without a resource counts as a refusal", () => {
+  const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
+  applyReply(state, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], resources: [{ type: 0 }, { type: 0 }, { type: 1 }] }] } });
+  const outcome = applyReply(state, "TAKE", "a", { ok: true, data: { taken: false, inventory: { resources: [{ type: 2, quantity: 1 }] } } });
+  assert.equal(outcome.interrupt, "TAKE refusé");
+  assert.deepEqual(state.inventory, [0, 0, 1, 0]);
+  assert.deepEqual(state.resources.get("2,2"), [1]);
+  assert.match(state.recent.at(-1)!, /TAKE a KO/);
+});
+
+test("a refused TAKE forgets the resource only when the server no longer finds it", () => {
+  const cases: [string, number[] | undefined][] = [
+    ["Resource not found", [1]],
+    ["Cant take resource.", [0, 0, 1]],
+    ["Ritual in progress.", [0, 0, 1]],
+    ["Agent not yet ready.", [0, 0, 1]],
+  ];
+  for (const [reason, expected] of cases) {
+    const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
+    applyReply(state, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], resources: [{ type: 0 }, { type: 0 }, { type: 1 }] }] } });
+    assert.equal(applyReply(state, "TAKE", "a", { ok: false, data: reason }).interrupt, "TAKE refusé");
+    assert.deepEqual(state.resources.get("2,2"), expected, reason);
+    assert.ok(state.recent.at(-1)!.includes(reason));
+  }
+});
+
+test("ATTACK statuses separate kills, hits and refusals", () => {
+  const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
+  const attack = (killed: number) => {
+    state.agents.set(7, { level: 1, health: 100, x: 2, y: 2, seenAt: 0 });
+    return applyReply(state, "ATTACK", "7", { ok: true, data: { targetId: 7, killed } }).interrupt;
+  };
+  assert.equal(attack(6), null);
+  assert.match(state.recent.at(-1)!, /touché/);
+  assert.equal(state.kills, 0);
+  for (const [status, known] of [[1, true], [2, false], [3, true], [4, false], [5, true], [7, false], [42, true]] as const) {
+    assert.equal(attack(status), "ATTACK refusé");
+    assert.equal(state.agents.has(7), known);
+  }
+  assert.equal(state.kills, 0);
+  assert.equal(attack(0), null);
+  assert.equal(state.kills, 1);
+  assert.equal(state.agents.has(7), false);
+});
+
+test("GIVE uses the server field and only spends a resource when it is given", () => {
+  assert.deepEqual(gameCommand({ action: "GIVE", arg: "7:w" }, 12), { type: 13, payload: { agentID: 12, target: 7, type: 3 } });
+  const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
+  state.inventory = [0, 0, 0, 2];
+  assert.equal(applyReply(state, "GIVE", "7:w", { ok: true, data: { targetId: 7, status: 1, resource: 3 } }).interrupt, "GIVE refusé");
+  assert.deepEqual(state.inventory, [0, 0, 0, 2]);
+  assert.equal(applyReply(state, "GIVE", "7:w", { ok: true, data: { targetId: 7, status: 0, resource: 3 } }).interrupt, null);
+  assert.deepEqual(state.inventory, [0, 0, 0, 1]);
+});
+
+test("LOOK refreshes the agent's own health", () => {
+  const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
+  applyReply(state, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], agents: [{ id: 12, level: 1, health: 64 }] }] } });
+  assert.match(renderState(state, 5, null), /pv=64/);
+});
+
+test("instructions state the current rules and only existing actions", () => {
+  assert.match(GAME_INSTRUCTIONS, /niveau 1 = 5,3,1,1 ; niveau 2 = 10,4,2,2 ; niveau 3 = 20,5,3,3/);
+  assert.match(GAME_INSTRUCTIONS, /niveau 1 = 10,5,3,0 ;/);
+  assert.match(GAME_INSTRUCTIONS, /5 s x \(niveau actuel\+1\)/);
+  assert.doesNotMatch(GAME_INSTRUCTIONS, /DISCONNECT/);
+});
+
+test("config reads the fixed decision time in seconds", () => {
+  assert.equal(readConfig([], {}).decisionTimeMs, 0);
+  assert.equal(readConfig([], { ZIOOP_DECISION_TIME: "" }).decisionTimeMs, 0);
+  assert.equal(readConfig([], { ZIOOP_DECISION_TIME: "8" }).decisionTimeMs, 8000);
+  assert.equal(readConfig(["--decision-time", "10"], { ZIOOP_DECISION_TIME: "8" }).decisionTimeMs, 10_000);
+  assert.throws(() => readConfig(["--decision-time", "0"], {}), /between/);
+});
+
+for (const [thinking, slot, overruns] of [[0, 150, 0], [60, 20, 1]] as const) {
+  test(`a ${overruns ? "slow" : "fast"} decision with a fixed time ${overruns ? "is counted as an overrun" : "waits for its slot"}`, async (t) => {
+    let moved = 0;
+    const connection = await fixture(t, (type, _data, socket) => {
+      if (type === Message.DISCONNECT) return;
+      if (type === Message.MOVE) moved = performance.now();
+      if (type === Message.LOOK) socket.write(encode(0, { cells: [] }));
+      else socket.write(encode(0, { agentId: 1, position: { x: 0, y: 0 } }));
+    });
+    let asked = 0;
+    const timed: Brain = { name: "Test", model: "test-model", pricing: null, effort: "high", async decide() {
+      asked = performance.now();
+      await delay(thinking);
+      return { text: plan([["MOVE", "E"]]), usage: null };
+    } };
+    const runDirectory = await directory(t);
+    await runAgent({ connection, brain: timed, journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory,
+      maxDecisions: 1, decisionTimeMs: slot, signal: new AbortController().signal, log: () => {} });
+    if (!overruns) assert.ok(moved - asked >= slot - 5, `acted after ${moved - asked} ms`);
+    const session = JSON.parse(await readFile(join(runDirectory, "session.json"), "utf8"));
+    assert.equal(session.decisionOverruns, overruns);
+    assert.equal(session.decisionTimeMs, slot);
+    assert.equal(session.effort, "high");
+    assert.ok(session.metrics.averageLatencyMs < 140);
+  });
+}
 
 test("KO replies expose the server message as text", async (t) => {
   const replies = [encode(1, { agentId: 1, message: "Target is too far from you" }), encode(1, { reason: "Old reason" }), rawFrame(1, "Invalid payload")];
@@ -396,6 +525,7 @@ test("an INVOCATION starts a second decision loop that drives the ally in parall
     name: "Test",
     model: "test-model",
     pricing: null,
+    effort: null,
     async decide(prompt) {
       prompts.push(prompt);
       const ally = prompt.startsWith("agent=#13");

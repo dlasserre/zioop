@@ -46,6 +46,7 @@ export function createClaudeBrain(apiKey: string, model: ModelInfo, effort: Effo
     name: "Claude",
     model: model.id,
     pricing: model.pricing,
+    effort,
     async decide(prompt, signal): Promise<BrainReply> {
       signal.throwIfAborted();
       const message = await transport(claudeRequest(model, effort, prompt), signal);
