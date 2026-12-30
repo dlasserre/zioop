@@ -97,14 +97,20 @@ autre modèle au lieu d'échouer.
    marqué `cache_control` : après le premier appel, il est relu depuis le cache à
    environ 5 % du prix (Opus) au lieu du plein tarif.
 4. **Plans de plusieurs actions.** Le modèle renvoie jusqu'à 8 actions exécutées
-   à la suite. Il n'est rappelé que si une action échoue, si un agent apparaît sur
-   sa case, si un message arrive, après un rituel ou à la fin du plan.
+   à la suite. Il n'est rappelé que si une action échoue, si un `LOOK` montre un
+   agent non allié sur sa case, si un message arrive, si un nouvel attaquant le frappe, après un rituel
+   ou à la fin du plan. Les coups suivants du même attaquant ne rappellent pas le
+   modèle tant que l'agent reste sur sa case : une rafale coûte un seul appel.
 5. **Automatismes sans IA.** Après chaque déplacement, le client fait un `LOOK`,
    prend les ressources utiles au prochain rituel et interrompt le plan si un `TAKE`
    est refusé. Seul le modèle décide de dépenser l’inventaire en lançant `RITUAL`.
    Le client attend alors la fin du rituel (événement `Ritual`) sans appeler
    le modèle, et s'arrête à la réception de l'événement `Died`.
-6. **Réflexion limitée.** L'effort `low` par défaut réduit les tokens de réflexion,
+6. **Objectif poursuivi sans IA.** Pendant que le modèle réfléchit, l'agent ne reste pas
+   figé : le client poursuit seul le dernier objectif choisi, combat compris, et se défend
+   s'il est attaqué (voir ci-dessous).
+   Un plan vide avance de 8 cases, ou frappe jusqu'à 20 fois, en un seul appel.
+7. **Réflexion limitée.** L'effort `low` par défaut réduit les tokens de réflexion,
    qui sont facturés comme des tokens de sortie.
 
 Le bilan de fin de partie et `session.json` donnent le nombre d'appels, d'actions
@@ -114,8 +120,39 @@ le coût estimé par appel et par action.
 ## Plan renvoyé par le modèle
 
 ```json
-{ "plan": [{ "action": "MOVE", "arg": "E" }, { "action": "MOVE", "arg": "E" }], "memory": "...", "why": "..." }
+{ "objective": "HARVEST", "plan": [{ "action": "MOVE", "arg": "E" }, { "action": "MOVE", "arg": "E" }], "memory": "...", "why": "..." }
 ```
+
+`objective` est ce que l'agent fait seul pendant l'appel suivant, quel que soit le modèle :
+
+| Objectif | Effet |
+|---|---|
+| `EXPLORE` | visite les cases inconnues les plus proches, puis les plus anciennes |
+| `HARVEST` | va à la ressource connue la plus proche qui manque au prochain rituel, sinon explore ; s'arrête quand le rituel est possible |
+| `FIGHT` | frappe l'adversaire attaquable sur la case tant qu'il y est, sinon poursuit le plus proche vu récemment, sinon patrouille ; évite les niveaux supérieurs ; boit une eau à 30 % des PV |
+| `FLEE` | s'éloigne des adversaires vus récemment, jusqu'à 4 cases ; boit une eau à 50 % des PV à l'écart, à 30 % avec un adversaire sur la case |
+| `NONE` | reste sur place (valeur prise si le champ manque) |
+
+`EXPLORE` et `HARVEST` s'arrêtent si un agent non allié est sur la case ou si l'agent est frappé ;
+`FIGHT` et `FLEE` continuent. Les deux premiers contournent les cases où un adversaire a été vu récemment.
+
+Réflexe de survie, pendant la réflexion du modèle avec `EXPLORE`, `HARVEST` ou `NONE` :
+
+- un adversaire de niveau supérieur sur la case : l'agent s'éloigne, jusqu'à 4 cases ;
+- un attaquant de niveau égal ou inférieur : l'agent rend les coups tant que l'attaquant est sur la case, sans le poursuivre ;
+- il boit une eau à 30 % des PV ;
+- il ne frappe jamais le premier : un voisin pacifique peut être un allié temporaire.
+
+Si un nouvel adversaire arrive sur la case pendant la réflexion, le plan
+reçu est abandonné, comme après une fuite (`dropped` dans `history.jsonl`) et le modèle est rappelé avec la nouvelle situation.
+S'il a répondu `FIGHT` ou `FLEE`, le client applique aussitôt cet objectif, sans nouvel appel.
+
+Le plan part de la position envoyée au modèle : si l'agent a bougé depuis, le client va directement à
+la case visée par les premiers `MOVE`. Avec `FIGHT` ou `FLEE`, il ne garde alors que les actions
+faisables partout (`HEAL`, `RITUAL`, `INVOCATION`, `BROADCAST`...).
+
+`plan` peut être vide si `objective` est donné : le client suit l'objectif, puis rappelle le modèle.
+Avec `NONE`, il attend 5 secondes en regardant autour de lui, ou jusqu'au premier événement.
 
 | Action | Argument |
 |---|---|
@@ -142,8 +179,9 @@ Chaque agent de l'équipe a sa propre boucle de décision : le premier est celui
 tournent en parallèle sur la même connexion TCP et partagent le budget
 `--max-decisions`. Chaque agent a son état, sa mémoire et ses événements (triés par
 `agentId`) ; son prompt indique la position exacte de ses alliés. La partie s'arrête
-quand tous les agents sont morts, quand l'un d'eux choisit `STOP` ou quand le budget
-est épuisé.
+quand le serveur envoie `Victory`, quand tous les agents sont morts, quand l'un d'eux
+choisit `STOP` ou quand le budget est épuisé. Le champ `status` de `session.json` vaut
+alors `victory`, `died`, `stopped` ou `decision_limit`.
 
 Chaque requête porte un champ `requestId` (entier croissant) que le serveur doit
 renvoyer dans la réponse `OK` ou `KO` : les réponses peuvent ainsi arriver dans le
@@ -168,6 +206,6 @@ npm test
 ```
 
 Les tests utilisent un serveur TCP simulé et des décisions déterministes : ils ne
-consomment aucun crédit API. Ils vérifient le protocole, les plans, les
+consomment aucun crédit API. Ils vérifient le protocole, les plans, les objectifs, les
 automatismes, les rituels par événement, la mort de l'agent, la construction des
 requêtes Claude (cache, effort, sortie structurée, repli) et le calcul des coûts.

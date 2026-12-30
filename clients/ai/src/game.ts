@@ -49,6 +49,15 @@ const RECENT_MESSAGES = 3;
 const MAX_KNOWN_RESOURCES = 12;
 const MAX_KNOWN_AGENTS = 8;
 
+/** What the client keeps doing on its own while the AI thinks. */
+export const OBJECTIVES = ["EXPLORE", "HARVEST", "FIGHT", "FLEE", "NONE"] as const;
+export type Objective = typeof OBJECTIVES[number];
+/** Beyond this distance from every known foe, FLEE stops running. */
+export const SAFE_DISTANCE = 4;
+/** A foe seen longer ago than this (in actions of the agent) is no longer chased nor avoided. */
+const FRESH_SIGHT = 30;
+export const MESSAGE_HEARD = "message reçu";
+
 export type KnownAgent = { level: number; health: number; x: number; y: number; seenAt: number };
 
 export type State = {
@@ -59,10 +68,14 @@ export type State = {
   y: number;
   inventory: number[];
   alive: boolean;
+  objective: Objective;
+  /** Oldest visit first. */
   visited: Set<string>;
   resources: Map<string, number[]>;
   agents: Map<number, KnownAgent>;
   allies: Set<number>;
+  /** Attackers the AI has already been told about on this cell. */
+  attackers: Set<number>;
   maxX: number | null;
   maxY: number | null;
   kills: number;
@@ -99,10 +112,12 @@ export function initialState(reply: GameReply): State {
     y: integer(position.y),
     inventory: [0, 0, 0, 0],
     alive: true,
+    objective: "NONE",
     visited: new Set(),
     resources: new Map(),
     agents: new Map(),
     allies: new Set(),
+    attackers: new Set(),
     maxX: null,
     maxY: null,
     kills: 0,
@@ -126,10 +141,12 @@ export function allyState(parent: State, agentId: number, x: number, y: number):
     y,
     inventory: [0, 0, 0, 0],
     alive: true,
+    objective: "NONE",
     visited: new Set([key(x, y)]),
     resources: new Map([...parent.resources].map(([where, types]) => [where, [...types]])),
     agents: new Map(),
     allies: parent.allies,
+    attackers: new Set(),
     maxX: parent.maxX,
     maxY: parent.maxY,
     kills: 0,
@@ -167,6 +184,122 @@ export function wantedHere(state: State): number[] {
     }
   }
   return wanted;
+}
+
+/** Agents of other teams on the agent's cell, weakest first. */
+export function foesHere(state: State): [number, KnownAgent][] {
+  return [...state.agents].filter(([id, agent]) => agent.x === state.x && agent.y === state.y && !state.allies.has(id))
+    .sort(([, a], [, b]) => a.health - b.health);
+}
+
+/** An enemy shares the cell, or has just hit the agent: EXPLORE and HARVEST stop there. */
+export function threatened(state: State): boolean {
+  return state.attackers.size > 0 || foesHere(state).length > 0;
+}
+
+/** FIGHT and FLEE keep going when an enemy is on the cell. */
+export function facesFoes(objective: Objective): boolean {
+  return objective === "FIGHT" || objective === "FLEE";
+}
+
+/** Foes seen recently enough to be chased or avoided. */
+export function freshFoes(state: State): [number, KnownAgent][] {
+  return [...state.agents].filter(([id, agent]) => !state.allies.has(id) && state.actions - agent.seenAt <= FRESH_SIGHT);
+}
+
+const MOVES: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+
+export function cellAfter(x: number, y: number, move: string): { x: number; y: number } {
+  const [dx, dy] = MOVES[move]!;
+  return { x: x + dx, y: y + dy };
+}
+
+/** Moves that bring the agent closer to a cell. */
+function movesToward(state: State, x: number, y: number, blocked: Set<string>): string[] {
+  return Object.keys(MOVES).filter((move) => {
+    const next = cellAfter(state.x, state.y, move);
+    return Math.abs(next.x - x) + Math.abs(next.y - y) < distance(state, x, y) && !blocked.has(key(next.x, next.y));
+  });
+}
+
+/** Move that leads farthest from these foes, or null when they are far enough or when no move helps. */
+function escapeMove(state: State, foes: [number, KnownAgent][], blocked: Set<string>, heading: string | null): string | null {
+  const gap = (x: number, y: number) => Math.min(...foes.map(([, foe]) => Math.abs(foe.x - x) + Math.abs(foe.y - y)));
+  const exits = (x: number, y: number) => Object.keys(MOVES).filter((move) => {
+    const next = cellAfter(x, y, move);
+    const inside = next.x >= 0 && next.y >= 0 && (state.maxX === null || next.x <= state.maxX) && (state.maxY === null || next.y <= state.maxY);
+    return inside && !blocked.has(key(next.x, next.y));
+  });
+  const now = gap(state.x, state.y);
+  if (now >= SAFE_DISTANCE) return null;
+  let best: { move: string; score: number } | null = null;
+  for (const move of exits(state.x, state.y)) {
+    const next = cellAfter(state.x, state.y, move);
+    if (gap(next.x, next.y) <= now) continue;
+    // Equally far: prefer the cell with more ways out, so as not to end in a corner.
+    const score = gap(next.x, next.y) + exits(next.x, next.y).length / 10 + (move === heading ? 0.05 : 0);
+    if (!best || score > best.score) best = { move, score };
+  }
+  return best?.move ?? null;
+}
+
+/**
+ * Next move of an objective, or null when there is nothing left to do.
+ * `blocked` holds the cells that refused the agent; `heading` is the last move, kept when two cells are equally close.
+ * `skipped` holds the foes that FIGHT cannot hit for now.
+ */
+export function objectiveMove(state: State, objective: Objective, blocked: Set<string>, heading: string | null, skipped: Set<number> = new Set()): string | null {
+  if (objective === "NONE" || (objective === "HARVEST" && ritualReady(state))) return null;
+  if (objective === "FLEE") return escapeMove(state, freshFoes(state), blocked, heading);
+
+  function nearest(cells: string[]): string | null {
+    let best: { move: string; score: number } | null = null;
+    for (const cell of cells) {
+      if (blocked.has(cell)) continue;
+      const [x, y] = cell.split(",").map(Number) as [number, number];
+      const moves = movesToward(state, x, y, blocked);
+      if (moves.length === 0) continue;
+      const straight = heading !== null && moves.includes(heading);
+      const score = distance(state, x, y) - (straight ? 0.5 : 0);
+      if (!best || score < best.score) best = { move: straight ? heading : moves[0]!, score };
+    }
+    return best?.move ?? null;
+  }
+
+  if (objective === "FIGHT") {
+    const foes = freshFoes(state);
+    const stronger = foes.filter(([, foe]) => foe.level > state.level);
+    if (stronger.some(([, foe]) => foe.x === state.x && foe.y === state.y)) return escapeMove(state, stronger, blocked, heading);
+    blocked = new Set([...blocked, ...stronger.map(([, foe]) => key(foe.x, foe.y))]);
+    const move = nearest(foes.filter(([id, foe]) => foe.level <= state.level && !skipped.has(id)).map(([, foe]) => key(foe.x, foe.y)));
+    if (move) return move;
+  } else {
+    // A resource or an unknown cell is not worth a fight that the AI has not chosen.
+    blocked = new Set([...blocked, ...freshFoes(state).map(([, foe]) => key(foe.x, foe.y))]);
+  }
+
+  if (objective === "HARVEST") {
+    const need = missing(state);
+    const useful = [...state.resources].filter(([, types]) => types.some((type) => (need?.[type] ?? 0) > 0)).map(([where]) => where);
+    const move = nearest(useful);
+    if (move) return move;
+  }
+
+  const seen = [...state.visited].map((where) => where.split(",").map(Number) as [number, number]);
+  const right = state.maxX ?? Math.max(...seen.map(([x]) => x)) + 1;
+  const bottom = state.maxY ?? Math.max(...seen.map(([, y]) => y)) + 1;
+  const unknown: string[] = [];
+  for (let x = 0; x <= right; ++x) {
+    for (let y = 0; y <= bottom; ++y) if (!state.visited.has(key(x, y))) unknown.push(key(x, y));
+  }
+  const move = nearest(unknown);
+  if (move) return move;
+  // Everything has been visited: resources grow back, so return to the cell left for the longest time.
+  for (const where of state.visited) {
+    const again = nearest([where]);
+    if (again) return again;
+  }
+  return null;
 }
 
 export function note(state: State, line: string): void {
@@ -244,6 +377,7 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     const position = record(data.position);
     state.x = integer(position.x);
     state.y = integer(position.y);
+    state.visited.delete(key(state.x, state.y));
     state.visited.add(key(state.x, state.y));
     note(state, `MOVE ${arg} -> ${state.x},${state.y}`);
     return { interrupt: null };
@@ -291,6 +425,8 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
       return { interrupt: null };
     }
     if (status === ATTACK_DAMAGED) {
+      const hit = state.agents.get(targetId);
+      if (hit) hit.seenAt = state.actions;
       note(state, `ATTACK #${targetId} touché`);
       return { interrupt: null };
     }
@@ -336,10 +472,10 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
   return { interrupt: null };
 }
 
-export type EventEffect = { interrupt: string | null; died: boolean; ritualDone: boolean };
+export type EventEffect = { interrupt: string | null; died: boolean; ritualDone: boolean; won: boolean };
 
 export function applyEvent(state: State, event: GameEvent): EventEffect {
-  const effect: EventEffect = { interrupt: null, died: false, ritualDone: false };
+  const effect: EventEffect = { interrupt: null, died: false, ritualDone: false, won: false };
   if (event.agentId !== state.agentId) return effect;
   if (event.type === "Died") {
     state.alive = false;
@@ -364,7 +500,22 @@ export function applyEvent(state: State, event: GameEvent): EventEffect {
     const line = `#${String(event.speakerId)}${typeof event.direction === "number" ? ` (dir ${event.direction})` : " (ta case)"}: ${event.message.slice(0, 120)}`;
     state.messages.push(line);
     if (state.messages.length > RECENT_MESSAGES) state.messages.splice(0, state.messages.length - RECENT_MESSAGES);
-    effect.interrupt = "message reçu";
+    effect.interrupt = MESSAGE_HEARD;
+  } else if (event.type === "Damage") {
+    if (Number.isSafeInteger(event.health) && Number(event.health) >= 0) state.health = Number(event.health);
+    const attacker = Number.isSafeInteger(event.attackerId) ? Number(event.attackerId) : 0;
+    const hit = `attaqué par #${attacker}`;
+    // A series of hits keeps a single line, so that it does not flush the recent actions.
+    if (state.recent.at(-1)?.startsWith(`${hit} `)) state.recent.pop();
+    note(state, `${hit} (pv ${state.health})`);
+    // Only the first hit of an attacker calls the AI back: one call per hit would be costly.
+    if (!state.attackers.has(attacker)) {
+      state.attackers.add(attacker);
+      effect.interrupt = hit;
+    }
+  } else if (event.type === "Victory") {
+    effect.won = true;
+    note(state, "VICTOIRE");
   }
   return effect;
 }
@@ -428,6 +579,7 @@ export function renderState(state: State, remainingCalls: number, interruption: 
   ];
   if (state.messages.length > 0) lines.push(`messages: ${state.messages.join(" | ")}`);
   lines.push(`dernières actions: ${state.recent.length > 0 ? state.recent.join(" ; ") : "aucune"}`);
+  lines.push(`objectif en cours: ${state.objective}`);
   if (interruption) lines.push(`rappel car: ${interruption}`);
   lines.push(`mémoire: ${state.memory || "(vide)"}`);
   return lines.join("\n");
