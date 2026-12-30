@@ -130,6 +130,35 @@ namespace gui::assets {
         return bolt;
     }
 
+    // All the forge points, or none of them.
+    static ForgeSockets FindForge(const Model &model) {
+        const auto find = [&](const std::string_view name) { return FindBone(model, name); };
+        ForgeSockets forge{
+            .steam = {find("forge_steam_L"), find("forge_steam_R")},
+            .heart = find("forge_heart"),
+            .fist = find("forge_fist_R")
+        };
+        const bool complete = std::ranges::min(forge.steam) >= 0 && forge.heart >= 0 && forge.fist >= 0;
+        forge.mouth = complete ? find("forge_mouth") : -1;
+        return forge;
+    }
+
+    // The flame and the mouth, or nothing. The other lights depend on the level.
+    static LampSockets FindLamp(const Model &model) {
+        const auto find = [&](const std::string_view name) { return FindBone(model, name); };
+        LampSockets lamp{.flame = find("lamp_flame"), .tip = find("flamme2")};
+        for (const std::string_view name: {"lamp_hand_G", "lamp_hand_D"}) {
+            if (const int bone = find(name); bone >= 0) {
+                lamp.hands.push_back(bone);
+            }
+        }
+        for (int bone = find("lamp_drop_0"); bone >= 0; bone = find(std::format("lamp_drop_{}", lamp.drops.size()))) {
+            lamp.drops.push_back(bone);
+        }
+        lamp.mouth = lamp.flame >= 0 && lamp.tip >= 0 ? find("lamp_mouth") : -1;
+        return lamp;
+    }
+
     static void SmoothTexture(Texture2D &texture) {
         if (texture.width > 1 && texture.mipmaps <= 1) {
             GenTextureMipmaps(&texture);
@@ -163,6 +192,8 @@ namespace gui::assets {
         mesh.detailed = detailed;
         mesh.fire = FindFire(mesh.model);
         mesh.bolt = FindBolt(mesh.model);
+        mesh.forge = FindForge(mesh.model);
+        mesh.lamp = FindLamp(mesh.model);
         if (detailed) {
             for (Material &material: std::span{mesh.model.materials, static_cast<std::size_t>(mesh.model.materialCount)}) {
                 SmoothTexture(material.maps[MATERIAL_MAP_NORMAL].texture);
@@ -181,7 +212,7 @@ namespace gui::assets {
         mesh.attackAnimation = FindAnimation(mesh, "Bite_Front");
         mesh.hitAnimation = FindAnimation(mesh, "HitRecieve");
         mesh.takeAnimation = FindAnimation(mesh, "Bite_InPlace");
-        mesh.ritualAnimation = FindAnimation(mesh, "Dance");
+        mesh.ritualAnimation = FindAnimation(mesh, "Ritual");
         mesh.levelUpAnimation = FindAnimation(mesh, "Jump");
 
         GroundMesh(mesh, targetSize);
@@ -286,7 +317,7 @@ namespace gui::assets {
             std::string_view path;
             float size;
         };
-        constexpr std::array<CreatureFile, 8> creatures{{
+        constexpr std::array<CreatureFile, 16> creatures{{
             {.aiModel = "claude", .level = 1, .path = "monstres/Claude_1.glb", .size = 0.42f},
             {.aiModel = "claude", .level = 2, .path = "monstres/Claude_2.glb", .size = 0.48f},
             {.aiModel = "claude", .level = 3, .path = "monstres/Claude_3.glb", .size = 0.56f},
@@ -294,7 +325,15 @@ namespace gui::assets {
             {.aiModel = "gpt", .level = 1, .path = "monstres/Gpt_1.glb", .size = 0.42f},
             {.aiModel = "gpt", .level = 2, .path = "monstres/Gpt_2.glb", .size = 0.48f},
             {.aiModel = "gpt", .level = 3, .path = "monstres/Gpt_3.glb", .size = 0.55f},
-            {.aiModel = "gpt", .level = 4, .path = "monstres/Gpt_4.glb", .size = 0.62f}
+            {.aiModel = "gpt", .level = 4, .path = "monstres/Gpt_4.glb", .size = 0.62f},
+            {.aiModel = "bot", .level = 1, .path = "monstres/Bot_1.glb", .size = 0.42f},
+            {.aiModel = "bot", .level = 2, .path = "monstres/Bot_2.glb", .size = 0.50f},
+            {.aiModel = "bot", .level = 3, .path = "monstres/Bot_3.glb", .size = 0.59f},
+            {.aiModel = "bot", .level = 4, .path = "monstres/Bot_4.glb", .size = 0.68f},
+            {.aiModel = "alien", .level = 1, .path = "monstres/Alien_1.glb", .size = 0.44f},
+            {.aiModel = "alien", .level = 2, .path = "monstres/Alien_2.glb", .size = 0.52f},
+            {.aiModel = "alien", .level = 3, .path = "monstres/Alien_3.glb", .size = 0.62f},
+            {.aiModel = "alien", .level = 4, .path = "monstres/Alien_4.glb", .size = 0.74f}
         }};
         for (const auto &[aiModel, level, file, size]: creatures) {
             auto body = LoadModelRender(file, size, true);
@@ -327,13 +366,21 @@ namespace gui::assets {
     }
 
     // The family of an AI, from the first letters of its name. The models of OpenAI have several names.
+    // The C++ bot of the project gives no name. All the others are lanterns.
     static std::string_view FindFamily(const std::string_view aiModel) {
-        constexpr std::array<std::pair<std::string_view, std::string_view>, 5> families{{
+        if (aiModel.empty()) {
+            return "bot";
+        }
+        constexpr std::array<std::pair<std::string_view, std::string_view>, 9> families{{
             {"claude", "claude"},
             {"gpt", "gpt"},
             {"chatgpt", "gpt"},
             {"codex", "gpt"},
-            {"openai", "gpt"}
+            {"openai", "gpt"},
+            {"bot", "bot"},
+            {"zioop", "bot"},
+            {"c++", "bot"},
+            {"cpp", "bot"}
         }};
         const auto sameLetter = [](const char left, const char right) {
             return left == static_cast<char>(std::tolower(static_cast<unsigned char>(right)));
@@ -343,7 +390,7 @@ namespace gui::assets {
                 return family;
             }
         }
-        return {};
+        return "alien";
     }
 
     const ModelRender &AssetLibrary::agent(const std::string_view aiModel, const std::size_t level) const {

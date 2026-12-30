@@ -4,6 +4,8 @@
 
 #include "zioop/gui/palette.hpp"
 #include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/forge_steam.hpp"
+#include "zioop/gui/render/effects/lantern_light.hpp"
 #include "zioop/gui/render/effects/storm_bolt.hpp"
 #include "zioop/gui/render/effects/look.hpp"
 
@@ -69,6 +71,40 @@ namespace gui::render {
                         .priority = true
                     };
                 }
+            } else if (const int forge = ForgeLevel(motion); forge > 0) {
+                const auto strength = static_cast<float>(forge);
+                const float beat = 0.88f + 0.12f * std::sin(view.elapsed * 2.6f + static_cast<float>(id));
+                const float facing = motion.facing * DEG2RAD;
+                co_yield PointLight{
+                    .position = Vector3Add(position, {std::sin(facing) * 0.25f, motion.body->height * 0.35f, std::cos(facing) * 0.25f}),
+                    .color = Vector3Scale({1.0f, 0.42f, 0.12f}, strength * (0.08f + 0.34f * night) * beat * presence),
+                    .radius = 0.9f + 0.3f * strength
+                };
+                if (const float strike = ForgeStrike(motion); strike > 0.0f) {
+                    co_yield PointLight{
+                        .position = Vector3Add(ForgeTarget(view, motion), {0.0f, 0.1f, 0.0f}),
+                        .color = Vector3Scale({1.0f, 0.58f, 0.22f}, (0.8f + 0.5f * strength) * strike),
+                        .radius = 1.4f + 0.5f * strength,
+                        .priority = true
+                    };
+                }
+            } else if (const int lantern = LanternLevel(motion); lantern > 0) {
+                const auto strength = static_cast<float>(lantern);
+                const float beat = 0.88f + 0.12f * std::sin(view.elapsed * 2.1f + static_cast<float>(id));
+                const float power = 0.35f + strength * (0.10f + 0.34f * night) + 1.2f * LanternCharge(motion);
+                co_yield PointLight{
+                    .position = Vector3Add(position, {0.0f, motion.body->height * 0.75f, 0.0f}),
+                    .color = Vector3Scale({1.0f, 0.60f, 0.26f}, power * beat * presence),
+                    .radius = 1.1f + 0.35f * strength
+                };
+                if (const float strike = LanternStrike(motion); strike > 0.0f) {
+                    co_yield PointLight{
+                        .position = LanternTarget(view, motion),
+                        .color = Vector3Scale({1.0f, 0.55f, 0.42f}, (0.7f + 0.4f * strength) * strike),
+                        .radius = 1.4f + 0.5f * strength,
+                        .priority = true
+                    };
+                }
             } else if (motion.level >= 3) {
                 co_yield PointLight{
                     .position = Vector3Add(position, {0.0f, 0.2f, 0.0f}),
@@ -106,13 +142,15 @@ namespace gui::render {
             if (night < 0.05f) {
                 continue;
             }
+            const bool ownLight = FireLevel(motion) > 0 || StormLevel(motion) > 0 || ForgeLevel(motion) > 0 ||
+                                  LanternLevel(motion) > 0;
             co_yield PointLight{
                 .position = position,
                 .color = Vector3Scale({
                     static_cast<float>(color.r) / 255.0f,
                     static_cast<float>(color.g) / 255.0f,
                     static_cast<float>(color.b) / 255.0f
-                }, (FireLevel(motion) > 0 || StormLevel(motion) > 0 ? 0.25f : 0.9f) * night * presence),
+                }, (ownLight ? 0.25f : 0.9f) * night * presence),
                 .radius = 1.4f
             };
         }

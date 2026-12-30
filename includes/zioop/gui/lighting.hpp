@@ -48,6 +48,12 @@ namespace gui {
 
         void setMarks(std::vector<GroundMark> marks);
 
+        // The living ground: middle (x and z), radius, night.
+        void setMagic(Vector4 zone);
+
+        // The steps of the monsters, painted in a map. Place: its first corner (x and z) and its size.
+        void setTrails(Texture2D map, Vector4 place, float time);
+
         void drawSky(const Camera3D &camera, float time) const;
 
         void beginShadowPass(Vector3 center, float radius);
@@ -75,6 +81,11 @@ namespace gui {
 
         void drawMesh(const Mesh &mesh, const Material &material, const Matrix &transform) const;
 
+        // Between them, the shapes of rlBegin get the same light as the models. They must give their normals.
+        void beginShapes() const;
+
+        void endShapes() const;
+
         // Gives the same sun, shadows, lamps and fog to another shader.
         void shareWith(Shader shader) const;
 
@@ -83,6 +94,10 @@ namespace gui {
 
         // Lets the next models swim like a fish: phase and width of the stroke, bend of the turn. All 0 to stop.
         void setSwim(Vector3 stroke) const;
+
+        // Lets the next model beat like two wings: angle of the shoulder, curve of the outer part, where this part
+        // begins and height of the shoulder. All 0 to stop.
+        void setFlap(Vector4 wings) const;
 
         // 1 removes the shiny highlight of the next models, 0 brings it back.
         void setMatte(float amount) const;
@@ -100,10 +115,13 @@ namespace gui {
 
     private:
         static constexpr int ShadowSlot = 11;
+        static constexpr int TrailSlot = 12;
 
         void setEmissive(float value) const;
 
         void shareMarks(Shader shader) const;
+
+        void shareMagic(Shader shader) const;
 
         void lookThrough(const Matrix &viewProjection);
 
@@ -124,6 +142,10 @@ namespace gui {
         Vector3 m_viewPosition{};
         std::vector<PointLight> m_lights;
         std::vector<GroundMark> m_marks;
+        Vector4 m_magicZone{};
+        Texture2D m_trailMap{};
+        Vector4 m_trailPlace{};
+        float m_trailTime{0.0f};
 
         int m_viewPositionLoc{-1};
         int m_keyDirectionLoc{-1};
@@ -137,6 +159,8 @@ namespace gui {
         int m_swayLoc{-1};
         int m_swimLoc{-1};
         int m_depthSwimLoc{-1};
+        int m_flapLoc{-1};
+        int m_depthFlapLoc{-1};
         int m_matteLoc{-1};
         int m_timeLoc{-1};
         int m_waterHighlightLoc{-1};

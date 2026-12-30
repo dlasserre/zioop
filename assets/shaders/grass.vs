@@ -19,6 +19,7 @@ out vec3 fragTone;
 flat out int fragKind;
 flat out float fragSeed;
 flat out vec3 fragMark;
+flat out vec3 fragMagic; // Light of the living ground.
 
 const vec2 WIND = vec2(0.93, 0.37);
 const int SEED_HEAD = 1;
@@ -59,6 +60,27 @@ void main()
     fragMark = markAt(root);
     height *= 1.0 - (0.55 + 0.25 * seed) * fragMark.x;
 
+    // Under the steps of the monsters too. The new grass is short and pale, then it gets its height and its color back.
+    vec4 trail = trailAt(root.xz);
+    vec3 young = vec3(1.0);
+    float cut = 0.0;
+    if (trail.r + trail.g + trail.b > 0.0) {
+        vec3 left = stepMark(root.xz, trail, vec2(1.0));
+        cut = max(max(0.7 * smoothstep(0.0, 0.75, trail.r), left.x * step(0.01, trail.r)), max(0.45 * left.x, 0.4 * trail.g));
+        cut = max(cut, dugAt(root.xz, trail.g));
+        height *= 1.0 - (0.80 + 0.17 * seed) * cut;
+        young = mix(young, vec3(1.22, 1.30, 0.70), cut * (1.0 - left.x));
+        fragMark = max(fragMark, left);
+    } else {
+        height *= 1.0 + 0.7 * trail.a * trail.a; // The living light pulls the grass up.
+    }
+
+    // At night some blades and all the flowers of the living ground shine alone. The others wait for a step.
+    vec2 magic = magicAt(root.xz, trail);
+    float alone = kind == FLOWER ? 1.1 : smoothstep(0.80, 1.0, markHash(root.xz * 37.0)) * 0.55 + 0.015;
+    float violet = smoothstep(0.55, 0.80, markNoise(root.xz * 2.6 + 40.0) + 0.25 * (markHash(root.xz * 91.0) - 0.5));
+    fragMagic = mix(MAGIC_BLUE, MAGIC_VIOLET, violet) * (magic.x * (0.5 + 0.8 * seed) + magic.y * alone);
+
     float along = float(gl_VertexID / 2) / segments;
     float side = (gl_VertexID % 2 == 0) ? -1.0 : 1.0;
 
@@ -96,7 +118,7 @@ void main()
         normal = normalize(vec3(0.0, 1.0, 0.0) + eye * 0.7 + vec3(lean.x, 0.0, lean.y) * 0.35);
         vec3 right = normalize(cross(normal, vec3(0.13, 0.2, 1.0)));
         vec3 up = cross(right, normal);
-        float radius = max(bladeShape.z, distanceToEye * pixelSize * 1.1);
+        float radius = max(bladeShape.z, distanceToEye * pixelSize * 1.1) * (1.0 - cut);
         position = center + (right * side + up * (along * 2.0 - 1.0)) * radius;
     } else {
         float profile = (0.7 + 0.3 * smoothstep(0.0, 0.35, along)) * (1.0 - pow(along, 2.6));
@@ -117,7 +139,7 @@ void main()
     fragNormal = normal;
     fragGround = vec3(bladeSlope.x, sqrt(max(0.0, 1.0 - dot(bladeSlope, bladeSlope))), bladeSlope.y);
     fragBlade = vec2(side, along);
-    fragTone = bladeTone.rgb;
+    fragTone = bladeTone.rgb * young;
     fragKind = kind;
     fragSeed = seed;
     gl_Position = viewProjection * vec4(position, 1.0);

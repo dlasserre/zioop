@@ -90,6 +90,8 @@ namespace gui {
         m_swayLoc = GetShaderLocation(m_lit, "sway");
         m_swimLoc = GetShaderLocation(m_lit, "swim");
         m_depthSwimLoc = GetShaderLocation(m_depth, "swim");
+        m_flapLoc = GetShaderLocation(m_lit, "flap");
+        m_depthFlapLoc = GetShaderLocation(m_depth, "flap");
         m_matteLoc = GetShaderLocation(m_lit, "matte");
         m_timeLoc = GetShaderLocation(m_lit, "time");
         setGlow({0.0f, 0.0f, 0.0f});
@@ -218,6 +220,26 @@ namespace gui {
         SetShaderValueV(shader, GetShaderLocation(shader, "markStyle"), styles.data(), SHADER_UNIFORM_VEC3, MaxMarks);
     }
 
+    void Lighting::setMagic(const Vector4 zone) {
+        m_magicZone = zone;
+        shareMagic(m_lit);
+    }
+
+    void Lighting::setTrails(const Texture2D map, const Vector4 place, const float time) {
+        m_trailMap = map;
+        m_trailPlace = place;
+        m_trailTime = time;
+        shareMagic(m_lit);
+    }
+
+    void Lighting::shareMagic(const Shader shader) const {
+        constexpr int slot = TrailSlot;
+        SetShaderValue(shader, GetShaderLocation(shader, "magicZone"), &m_magicZone, SHADER_UNIFORM_VEC4);
+        SetShaderValue(shader, GetShaderLocation(shader, "trailMap"), &slot, SHADER_UNIFORM_INT);
+        SetShaderValue(shader, GetShaderLocation(shader, "trailPlace"), &m_trailPlace, SHADER_UNIFORM_VEC4);
+        SetShaderValue(shader, GetShaderLocation(shader, "trailTime"), &m_trailTime, SHADER_UNIFORM_FLOAT);
+    }
+
     void Lighting::shareWith(const Shader shader) const {
         const auto at = [&](const char *name) { return GetShaderLocation(shader, name); };
 
@@ -250,6 +272,7 @@ namespace gui {
         SetShaderValueV(shader, at("pointColor"), colors.data(), SHADER_UNIFORM_VEC3, MaxPointLights);
         SetShaderValueV(shader, at("pointRadius"), radii.data(), SHADER_UNIFORM_FLOAT, MaxPointLights);
         shareMarks(shader);
+        shareMagic(shader);
     }
 
     void Lighting::setMatte(const float amount) const {
@@ -264,6 +287,11 @@ namespace gui {
     void Lighting::setSwim(const Vector3 stroke) const {
         SetShaderValue(m_lit, m_swimLoc, &stroke, SHADER_UNIFORM_VEC3);
         SetShaderValue(m_depth, m_depthSwimLoc, &stroke, SHADER_UNIFORM_VEC3); // The shadow swims too.
+    }
+
+    void Lighting::setFlap(const Vector4 wings) const {
+        SetShaderValue(m_lit, m_flapLoc, &wings, SHADER_UNIFORM_VEC4);
+        SetShaderValue(m_depth, m_depthFlapLoc, &wings, SHADER_UNIFORM_VEC4); // The shadow beats too.
     }
 
     void Lighting::drawSky(const Camera3D &camera, const float time) const {
@@ -352,10 +380,14 @@ namespace gui {
         SetShaderValue(m_lit, m_shadowMapLoc, &slot, SHADER_UNIFORM_INT);
         rlActiveTextureSlot(ShadowSlot);
         rlEnableTexture(m_shadowMap.depth.id);
+        rlActiveTextureSlot(TrailSlot);
+        rlEnableTexture(m_trailMap.id);
         rlActiveTextureSlot(0);
     }
 
     void Lighting::endColorPass() const {
+        rlActiveTextureSlot(TrailSlot);
+        rlDisableTexture();
         rlActiveTextureSlot(ShadowSlot);
         rlDisableTexture();
         rlActiveTextureSlot(0);
@@ -380,6 +412,15 @@ namespace gui {
         copy.shader = m_pass == Pass::Shadow ? m_depth : m_lit;
         setEmissive(0.0f);
         DrawMesh(mesh, copy, transform);
+    }
+
+    void Lighting::beginShapes() const {
+        setEmissive(0.0f);
+        BeginShaderMode(m_pass == Pass::Shadow ? m_depth : m_lit);
+    }
+
+    void Lighting::endShapes() const {
+        EndShaderMode();
     }
 
     void Lighting::drawOutline(const Model &model, const Matrix &transform) const {
@@ -424,7 +465,7 @@ namespace gui {
             const bool leaves = material.maps[MATERIAL_MAP_DIFFUSE].texture.id != rlGetTextureIdDefault()
                                 && material.maps[MATERIAL_MAP_DIFFUSE].texture.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
             if (leaves) {
-                setMatte(1.0f);
+                setMatte(2.0f);
             }
             setEmissive(static_cast<std::size_t>(index) < emissive.size() ? emissive[index] * emissiveScale : 0.0f);
             DrawMesh(model.meshes[i], material, world);

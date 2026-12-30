@@ -1,5 +1,5 @@
 // Bends the skin of a creature with its bones, on the graphics card.
-#define MAX_BONES 64
+#define MAX_BONES 96
 
 in vec4 vertexBoneIds;
 in vec4 vertexBoneWeights;

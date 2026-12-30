@@ -179,6 +179,7 @@ Les modèles présents s’affichent en haut à gauche, les messages à droite e
 | **Clic** / **double clic** sur un monstre | Le choisir, ou le suivre. |
 | **Tab** | Passer au monstre suivant. |
 | **M** | Afficher ou masquer les messages. |
+| **C** ou **clic** sur le haut-parleur | Couper ou remettre le son. Passer la souris dessus ouvre le réglage du volume. |
 | **P**, **N**, **+** et **-** | Arrêter le temps, avancer d’une demi-journée, changer la vitesse du jour. |
 | **F1** maintenu | Afficher l’heure et le rappel des touches. |
 

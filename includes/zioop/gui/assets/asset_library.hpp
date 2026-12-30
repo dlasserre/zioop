@@ -30,6 +30,23 @@ namespace gui::assets {
         int mouth{-1};
     };
 
+    // The same for the forge of the golem, with bones named "forge_...".
+    struct ForgeSockets {
+        std::array<int, 2> steam{}; // Tops of the chimneys.
+        int heart{-1};
+        int fist{-1};
+        int mouth{-1};
+    };
+
+    // The same for the lights of the lantern, with bones named "lamp_...".
+    struct LampSockets {
+        std::vector<int> hands{}; // Lanterns it carries: none, one or two.
+        std::vector<int> drops{}; // Pearls of light around the bell.
+        int flame{-1};
+        int tip{-1}; // Top of the flame.
+        int mouth{-1};
+    };
+
     struct ModelRender {
         Model model{};
         ModelAnimation *animations{};
@@ -48,6 +65,8 @@ namespace gui::assets {
         int levelUpAnimation{-1};
         FireSockets fire{};
         BoltSockets bolt{};
+        ForgeSockets forge{};
+        LampSockets lamp{};
     };
 
     void UnloadModelRender(const ModelRender &model);
@@ -111,7 +130,7 @@ namespace gui::assets {
 
     private:
         struct Creature {
-            std::string_view aiModel; // Family of the AI: "claude", "gpt"...
+            std::string_view aiModel; // Family of the AI: "claude", "gpt", "bot"...
             std::size_t level; // First level with this look.
             OwnedModel body;
         };

@@ -15,7 +15,7 @@ namespace gui::ui {
 
         const std::pair<std::string, std::string> hints[] = {
             {moveKeys, "Déplacer"}, {"P", "Pause"}, {"-/+", "Vitesse"}, {"N", "Jour/Nuit"},
-            {"M", "Messages"}, {"R", "Recentrer"}
+            {"M", "Messages"}, {"C", "Son"}, {"R", "Recentrer"}
         };
         float hintsWidth = 0.0f;
         for (const auto &[key, label]: hints) {

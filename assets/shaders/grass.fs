@@ -9,6 +9,7 @@ in vec3 fragTone;
 flat in int fragKind;
 flat in float fragSeed;
 flat in vec3 fragMark; // Burnt, red embers, bright lightning.
+flat in vec3 fragMagic; // Light of the living ground.
 
 uniform vec3 viewPos;
 uniform vec3 keyDirection;
@@ -125,6 +126,8 @@ void main()
                  + keyColor * shadow * (leafLight + gloss);
 
     color += MARK_EMBER * fragMark.y * (0.1 + 0.4 * along) + MARK_STORM * fragMark.z * (0.05 + 0.35 * along * along);
+    color *= 1.0 - 0.85 * min(fragMagic.b * 0.9 * along, 1.0); // In the sun, the light must hide the green.
+    color += fragMagic * (fragKind == FLOWER ? 0.7 : 0.10 + 0.90 * along * along);
 
     float fog = 1.0 - exp(-pow(distanceToEye * fogDensity, 2.0));
     color = mix(color, fogColor, clamp(fog, 0.0, 1.0));

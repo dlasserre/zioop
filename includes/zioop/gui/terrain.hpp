@@ -4,6 +4,7 @@
 
 
 #include "zioop/gui/assets.hpp"
+#include "zioop/gui/audio/sound_source.hpp"
 #include "zioop/gui/grass.hpp"
 #include "zioop/gui/lighting.hpp"
 #include "zioop/gui/fountain.hpp"
@@ -26,7 +27,8 @@ namespace gui {
         // Calls "loaded" after each file.
         void loadProps(const std::function<void()> &loaded);
 
-        void ensure(std::size_t width, std::size_t height, Texture2D texture);
+        // True when it builds a new ground.
+        bool ensure(std::size_t width, std::size_t height, Texture2D texture);
 
         [[nodiscard]] float heightAt(float x, float z) const;
 
@@ -51,6 +53,15 @@ namespace gui {
         }
 
         void collectLights(std::vector<PointLight> &lights, float time, float night) const;
+
+        // The water and the fires, for the ears.
+        [[nodiscard]] std::vector<audio::SoundSource> soundSources() const;
+
+        // The top of each bush of the island.
+        [[nodiscard]] std::vector<Vector3> bushes() const;
+
+        // One of the rocks of the landscape.
+        [[nodiscard]] const LoadedModel &rock(int seed) const;
 
         void unload();
 

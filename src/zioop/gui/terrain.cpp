@@ -723,13 +723,13 @@ namespace gui {
         m_grass.plant(blades, {middle.x, middleHeight, middle.y}, radius);
     }
 
-    void Terrain::ensure(const std::size_t width, const std::size_t height,
+    bool Terrain::ensure(const std::size_t width, const std::size_t height,
                          const Texture2D texture) {
         if (width == 0 || height == 0) {
-            return;
+            return false;
         }
         if (width == m_width && height == m_height && !m_chunks.empty()) {
-            return;
+            return false;
         }
 
         clearChunks();
@@ -766,6 +766,7 @@ namespace gui {
                 growGrass(cx, cz);
             }
         }
+        return true;
     }
 
     float Terrain::distanceTo(const Footprint &footprint, const Vector2 position) {
@@ -1319,6 +1320,28 @@ namespace gui {
         m_fountain.collectLights(lights, time, night);
     }
 
+    std::vector<audio::SoundSource> Terrain::soundSources() const {
+        using Kind = audio::SoundSource::Kind;
+        std::vector<audio::SoundSource> sources;
+        if (m_chunks.empty()) {
+            return sources;
+        }
+        const Vector2 fall = m_pond.center(), middle = arenaCenter();
+        sources.push_back({Kind::Cascade, {fall.x, 0.6f, fall.y}});
+        if (hasFountain()) {
+            sources.push_back({Kind::Fountain, {middle.x, 0.5f, middle.y}});
+        }
+        // Four places along the brook are enough to hear all of it.
+        const auto &stream = m_island.stream();
+        for (std::size_t i = 1; i <= 4 && !stream.empty(); ++i) {
+            sources.push_back({Kind::Brook, stream[(stream.size() - 1) * i / 4]});
+        }
+        for (const Flame &flame: m_flames) {
+            sources.push_back({flame.torch ? Kind::Torch : Kind::Campfire, flame.position});
+        }
+        return sources;
+    }
+
     void Terrain::clearChunks() {
         for (const Mesh &chunk: m_chunks) {
             UnloadMesh(chunk);
@@ -1336,6 +1359,25 @@ namespace gui {
             MemFree(m_material.maps);
             m_material = {};
         }
+    }
+
+    std::vector<Vector3> Terrain::bushes() const {
+        std::vector<Vector3> tops;
+        for (const Instance &instance: m_instances) {
+            const Matrix &place = instance.transform;
+            if (std::ranges::contains(m_kinds[static_cast<std::size_t>(Kind::Bush)], instance.prop)
+                && m_island.inside(place.m12, place.m14) > 0.0f) {
+                const BoundingBox &bounds = m_props[instance.prop].bounds;
+                const Vector3 middle = Vector3Lerp(bounds.min, bounds.max, 0.5f);
+                tops.push_back(Vector3Transform({middle.x, bounds.max.y, middle.z}, place));
+            }
+        }
+        return tops;
+    }
+
+    const LoadedModel &Terrain::rock(const int seed) const {
+        const auto &rocks = m_kinds[static_cast<std::size_t>(Kind::Rock)];
+        return m_props[rocks[static_cast<std::size_t>(seed) % rocks.size()]];
     }
 
     void Terrain::unload() {
