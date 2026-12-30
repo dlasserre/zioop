@@ -32,7 +32,9 @@ namespace core {
             FAILED
         };
 
-        struct Broadcast {};
+        struct Broadcast {
+            const std::string_view status = "OK";
+        };
 
         struct Attack {
             AgentId targetId;

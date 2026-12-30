@@ -105,8 +105,8 @@ namespace network {
             return payload;
         }
 
-        nlohmann::json toJson(const core::Result::Broadcast &) {
-            return {{}};
+        nlohmann::json toJson(const core::Result::Broadcast &broadcast) {
+            return {{"status", broadcast.status}};
         }
 
         nlohmann::json toJson(const core::Result::Hello &hello) {
@@ -271,7 +271,7 @@ namespace network {
 
         nlohmann::json toJson(const core::Event::Damage &damage) {
             return {
-                {"type", "damage"},
+                {"type", "Damage"},
                 {"attackerId", damage.attackerId},
                 {"health", damage.health},
             };
@@ -279,7 +279,7 @@ namespace network {
 
         nlohmann::json toJson(const core::Event::Victory &) {
             return {
-                {"type", "victory"}
+                {"type", "Victory"}
             };
         }
 

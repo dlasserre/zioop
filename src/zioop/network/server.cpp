@@ -158,7 +158,7 @@ namespace network {
         try {
             auto model = request.body.value("model", std::string{});
             if (model.size() > MAX_MODEL_SIZE) {
-                throwError(connection, request, core::Error{core::ErrorCode::GENERIC, ""});
+                throwError(connection, request, core::Error{core::ErrorCode::GENERIC, "Model name too long"});
                 return;
             }
             {
@@ -629,7 +629,7 @@ namespace network {
         const core::ClientId client_id
     ) {
         if (m_game.getAgentClientId(agent_id) != client_id) {
-            return std::unexpected(core::Error{core::ErrorCode::GENERIC, ""});
+            return std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND, std::to_underlying(agent_id)});
         }
 
         return {};
@@ -697,7 +697,6 @@ namespace network {
             std::invoke(handler, this, connection, request);
 
         } catch (const std::exception &e) {
-            // @todo need to be removed.
             throwError(connection, Request{.agent_id = core::AgentId{0}, .client_id = core::ClientId{0}, .body = {}}, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }
