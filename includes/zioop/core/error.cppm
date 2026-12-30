@@ -30,11 +30,6 @@ namespace core {
         COUNT
     };
 
-    struct ErrorEntry {
-        ErrorCode code{};
-        std::string_view reason{};
-    };
-
     constexpr auto ERRORS = std::to_array<std::string_view>({
         "Success",
         "Failed",
