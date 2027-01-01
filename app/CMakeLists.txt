@@ -1,6 +1,3 @@
-# ===========================================================================
-# GUI executable
-# ===========================================================================
 if (ZIOOP_BUILD_GUI)
     add_custom_target(zioop_assets
             COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -35,10 +32,6 @@ if (ZIOOP_BUILD_GUI)
     )
 endif ()
 
-# ===========================================================================
-# SERVER executable
-# ===========================================================================
-
 add_executable(zioop_server
         server_main.cpp
 )
@@ -49,9 +42,6 @@ target_link_libraries(zioop_server
         zioop_flags
 )
 
-# ===========================================================================
-# AI executable
-# ===========================================================================
 if (ZIOOP_BUILD_AI)
     add_executable(zioop_ai
             ai_main.cpp
@@ -64,9 +54,6 @@ if (ZIOOP_BUILD_AI)
     )
 endif ()
 
-# ===========================================================================
-# BOT executable
-# ===========================================================================
 if (ZIOOP_BUILD_GUI)
     add_executable(zioop_bot
             bot_main.cpp

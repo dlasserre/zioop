@@ -19,23 +19,22 @@ namespace gui::render {
     namespace {
         enum class Element { Fire, Storm, Forge, Lantern, Light };
 
-        // One monster that appears or vanishes. Ages are in seconds.
         struct Passage {
             Element element{Element::Light};
             bool birth{false};
-            bool peaceful{false}; // It leaves without a fight.
+            bool peaceful{false};
             float age{};
-            float presence{};     // How much of the body is there.
+            float presence{};
             int level{1};
             float height{};
             Vector3 feet{};
-            Color color{};        // Main color of its sparks.
+            Color color{};
             int seed{};
-            std::vector<Vector3> points{}; // Places on the body, where the sparks come from.
+            std::vector<Vector3> points{};
         };
 
-        constexpr float BoltFall = 0.36f;  // The lightning strikes the ground, and the body forms in it.
-        constexpr float LastSpark = 1.30f; // The storm goes back to the sky.
+        constexpr float BoltFall = 0.36f;
+        constexpr float LastSpark = 1.30f;
 
         std::vector<Vector3> bodyPoints(const FrameView &view, const scene::AgentMotion &motion, const Passage &passage) {
             const auto &body = *motion.body;
@@ -103,7 +102,6 @@ namespace gui::render {
             return passages;
         }
 
-        // A particle only depends on the time since it left: its life goes from 0 to 1, outside of it is not there.
         struct Particle {
             Vector3 origin{};
             float life{-1.0f};
@@ -112,11 +110,9 @@ namespace gui::render {
 
             [[nodiscard]] bool alive() const { return life > 0.0f && life < 1.0f; }
 
-            // It shows quickly, then fades slowly.
             [[nodiscard]] float fade() const { return std::min(life * 7.0f, 1.0f) * (1.0f - life); }
         };
 
-        // Number k of the particles that leave the body one after the other.
         Particle fromBody(const Passage &passage, const int k, const float start, const float end, const float duration) {
             const auto chance = [&](const unsigned number) { return hash01(passage.seed + k, k, number); };
             const float leave = start + (end - start) * chance(977);
@@ -129,7 +125,6 @@ namespace gui::render {
             };
         }
 
-        // A light column, soft on its sides and at its top.
         void drawBeam(const FrameView &view, const Vector3 foot, const float height, const float width, const Color color,
                       const float strength) {
             const Vector3 toEye = Vector3Subtract(view.camera.position, foot);
@@ -151,7 +146,6 @@ namespace gui::render {
             rlSetTexture(0);
         }
 
-        // Smoke and ashes above the burning body.
         void drawSmoke(const FrameView &view, const Passage &passage) {
             if (passage.birth || passage.peaceful || passage.element != Element::Fire) {
                 return;
@@ -181,7 +175,6 @@ namespace gui::render {
         void drawFlames(const FrameView &view, const Passage &passage) {
             const float height = passage.height;
             if (!passage.birth) {
-                // Small flames where the skin burns.
                 const float strength = Wave(passage.age, 0.0f, 0.25f, 0.75f, 1.35f);
                 const int count = std::min(4 + 3 * passage.level, static_cast<int>(passage.points.size()));
                 for (int k = 0; strength > 0.0f && k < count; ++k) {
@@ -192,7 +185,6 @@ namespace gui::render {
                 }
                 return;
             }
-            // A circle of fire opens on the ground, one flame after the other, then closes on the body.
             const int ring = 6 + 3 * passage.level;
             const float opened = 0.17f + 0.055f * static_cast<float>(passage.level);
             const float radius = opened * (1.0f - 0.45f * Ramp(passage.age, 0.35f, 0.85f));
@@ -204,7 +196,6 @@ namespace gui::render {
                 DrawFlame(view, view.terrain.torchFire(), Vector3Add(passage.feet, Around(angle, radius, -0.02f)),
                           {0.0f, length, 0.0f}, length * 0.85f, passage.seed + k, strength);
             }
-            // The column climbs with the body that it creates.
             const float column = Wave(passage.age, 0.28f, 0.50f, 0.95f, 1.40f);
             const int flames = 3 + passage.level;
             for (int k = 0; column > 0.0f && k < flames; ++k) {
@@ -216,7 +207,6 @@ namespace gui::render {
             }
         }
 
-        // Drawn twice: first a deep orange that shows in front of a bright sky, then the light itself.
         void drawEmber(const FrameView &view, const Vector3 position, const float size, const Color color, const float strength,
                        const bool light) {
             DrawGlow(view, position, size, light ? color : Color{235, 85, 10, 255}, light ? strength : 0.6f * strength);
@@ -251,7 +241,6 @@ namespace gui::render {
             }
         }
 
-        // Arcs that jump from one place of the body to another.
         void drawBodyArcs(const Lightning &lightning, const Passage &passage, const int count, const float strength) {
             const int beat = static_cast<int>(passage.age * 14.0f);
             for (int k = 0; strength > 0.0f && k < count; ++k) {
@@ -263,7 +252,6 @@ namespace gui::render {
             }
         }
 
-        // One bolt between the ground and the sky. Its way stays the same, only its small breaks move.
         void drawSkyBolt(const Lightning &lightning, const Passage &passage, const Vector3 foot, const float width,
                          const float strength) {
             constexpr int parts = 6;
@@ -273,7 +261,6 @@ namespace gui::render {
                 const auto jitter = [&](const unsigned number) { return hash01(passage.seed, k, number) - 0.5f; };
                 const float up = reach * static_cast<float>(k) / static_cast<float>(parts);
                 const Vector3 next = Vector3Add(foot, {jitter(1051) * 0.9f, up, jitter(1061) * 0.9f});
-                // The bolt gets lost in the sky.
                 const float left = strength * (1.0f - 0.75f * static_cast<float>(k) / static_cast<float>(parts));
                 lightning.arc(last, next, width, 0.20f, passage.seed + 71 * k, left);
                 lightning.arc(last, next, width * 0.5f, 0.38f, passage.seed + 83 * k, 0.6f * left);
@@ -290,7 +277,6 @@ namespace gui::render {
             const float reach = 0.20f + 0.07f * level;
             const Vector3 ground = Vector3Add(passage.feet, {0.0f, 0.03f, 0.0f});
 
-            // The ground crackles before the strike.
             const float crackle = Wave(passage.age, 0.0f, 0.15f, BoltFall + 0.10f, BoltFall + 0.35f);
             for (int k = 0; k < 3 + 2 * passage.level; ++k) {
                 const float angle = static_cast<float>(k) * 2.4f + std::floor(passage.age * 9.0f) * 0.7f;
@@ -298,7 +284,6 @@ namespace gui::render {
                 lightning.arc(ground, end, 0.012f + 0.003f * level, 0.40f, passage.seed + 43 * k, 0.9f * crackle);
             }
 
-            // It strikes three times: bright, then weaker, then bright again.
             const float since = passage.age - BoltFall;
             const float strike = Ramp(since, 0.0f, 0.02f) * (1.0f - Ramp(since, 0.26f, 0.38f));
             const float flash = strike * (0.72f + 0.28f * std::cos(since * 2.0f * PI / 0.12f));
@@ -308,7 +293,6 @@ namespace gui::render {
                 lightning.glow(heart, 0.7f + 0.35f * level, Lightning::Cold, (0.45f + 0.3f * night) * flash);
                 lightning.glow(ground, 0.25f + 0.12f * level, Lightning::Core, flash);
             }
-            // The shock runs away on the ground.
             const float wide = since / 0.42f;
             if (wide > 0.0f && wide < 1.0f) {
                 constexpr int sides = 12;
@@ -321,7 +305,6 @@ namespace gui::render {
                 }
             }
             drawBodyArcs(lightning, passage, 2 + 2 * passage.level, 0.9f * Wave(passage.age, 0.45f, 0.6f, 1.15f, 1.65f));
-            // Sparks fly to the body from all around.
             for (int k = 0; k < 12 + 12 * passage.level; ++k) {
                 const Particle spark = fromBody(passage, k, BoltFall, 1.0f, 0.5f);
                 if (spark.alive()) {
@@ -341,7 +324,6 @@ namespace gui::render {
             for (int k = 0; k < 20 + 22 * passage.level; ++k) {
                 const Particle spark = fromBody(passage, k, 0.0f, 1.1f, 0.85f);
                 if (spark.alive()) {
-                    // The sky sucks them up: slow at first, then faster and faster.
                     const float up = spark.life * spark.life * (1.0f + 0.35f * level) * (0.7f + 0.6f * spark.random);
                     const Vector3 position = Vector3Add(spark.origin, Around(spark.turn + 5.0f * spark.life, 0.10f * spark.life * (1.0f - spark.life), up));
                     lightning.glow(position, 0.028f, passage.color, 1.9f * spark.fade());
@@ -356,13 +338,11 @@ namespace gui::render {
             }
         }
 
-        // A golem is put together in a cloud of steam, and falls apart in another one.
         void drawForgeSteam(const FrameView &view, const Passage &passage, const float night) {
             const float height = passage.height;
             for (int k = 0; k < 10 + 7 * passage.level; ++k) {
                 const Particle cloud = passage.birth ? fromBody(passage, k, 0.75f, 1.15f, 0.8f) : fromBody(passage, k, 0.0f, 0.9f, 0.9f);
                 if (cloud.alive()) {
-                    // The steam runs away on every side, then climbs.
                     const float far = height * (0.5f + 0.5f * cloud.random) * std::sqrt(cloud.life);
                     const Vector3 position = Vector3Add(cloud.origin, Around(cloud.turn, far, height * 0.7f * cloud.life * cloud.life));
                     DrawSteam(view, position, height * (0.22f + 0.60f * cloud.life), 0.40f * cloud.fade(), night);
@@ -370,7 +350,6 @@ namespace gui::render {
             }
         }
 
-        // Sparks of a grinding wheel: they jump out of the body, fall, and die on the ground.
         void drawForgeSparks(const FrameView &view, const Passage &passage, const float night, const bool light) {
             const float height = passage.height;
             const float end = passage.birth ? 0.95f : 1.0f;
@@ -389,7 +368,6 @@ namespace gui::render {
             if (!light) {
                 return;
             }
-            // The light of the heart that starts, or that goes out.
             const Vector3 heart = Vector3Add(passage.feet, {0.0f, height * 0.55f, 0.0f});
             const float work = passage.birth ? Wave(passage.age, 0.0f, 0.3f, 0.9f, 1.4f) : Wave(passage.age, 0.0f, 0.3f, 0.9f, 1.6f);
             DrawGlow(view, heart, height * 1.2f, {255, 105, 30, 255}, (0.25f + 0.30f * night) * work);
@@ -397,7 +375,6 @@ namespace gui::render {
             DrawGlow(view, heart, height * 1.1f, {255, 205, 130, 255}, 0.8f * flash);
         }
 
-        // The body becomes small paper lanterns that people let go into the sky. At its birth, they come back down.
         void drawSkyLanterns(const FrameView &view, const Passage &passage, const float night, const bool light) {
             const float height = passage.height;
             const auto level = static_cast<float>(passage.level);
@@ -406,7 +383,7 @@ namespace gui::render {
                 if (!lamp.alive()) {
                     continue;
                 }
-                const float away = passage.birth ? 1.0f - lamp.life : lamp.life; // From the body to the sky.
+                const float away = passage.birth ? 1.0f - lamp.life : lamp.life;
                 const float swing = lamp.turn + (passage.birth ? 4.5f : 1.8f) * away;
                 const float radius = (passage.birth ? 0.22f + 0.07f * level : 0.12f + 0.07f * level) * std::pow(away, 0.7f);
                 const float up = (0.55f + 0.28f * level) * (0.45f + 0.75f * lamp.random) * std::pow(away, 1.5f);
@@ -415,7 +392,6 @@ namespace gui::render {
                 const float shine = passage.birth ? std::min(lamp.life * 5.0f, 1.0f) * (1.0f - 0.5f * lamp.life)
                                                   : std::min(lamp.life * 7.0f, 1.0f) * (1.0f - lamp.life * lamp.life);
                 const Color color = k % 4 == 3 ? LanternPink : LanternGold;
-                // Narrow at its foot, round at its top.
                 const std::array points{foot, Vector3Add(foot, {0.0f, size * 0.7f, 0.0f}), Vector3Add(foot, {0.0f, size * 1.5f, 0.0f}),
                                         Vector3Add(foot, {0.0f, size * 1.9f, 0.0f})};
                 std::array widths{size * 0.8f, size * 1.5f, size * 1.7f, size * 0.7f};
@@ -437,7 +413,6 @@ namespace gui::render {
             DrawGlow(view, heart, height * 1.5f, LanternGold, 0.7f * flash);
         }
 
-        // The usual aliens come and go in a beam with the color of their team.
         void drawLight(const FrameView &view, const Passage &passage, const float night) {
             const float beam = passage.birth ? Wave(passage.age, 0.0f, 0.35f, 0.8f, 1.5f)
                                              : Wave(passage.age, 0.0f, 0.4f, 1.0f, 1.8f);
@@ -455,7 +430,6 @@ namespace gui::render {
             }
         }
 
-        // Without a fight, the body turns into a few slow motes.
         void drawPeace(const FrameView &view, const Passage &passage, const float night) {
             const Vector3 heart = Vector3Add(passage.feet, {0.0f, passage.height * 0.5f, 0.0f});
             DrawGlow(view, heart, passage.height * 2.0f, passage.color, (0.12f + 0.20f * night) * Wave(passage.age, 0.0f, 0.6f, 1.1f, 2.0f));

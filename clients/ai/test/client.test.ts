@@ -39,7 +39,6 @@ function rawFrame(type: number, text: string): Buffer {
   return Buffer.concat([header, body]);
 }
 
-/** Without `thinking`, the server predates THINKING: it refuses it with a bare text, like any unknown message. */
 async function fixture(t: TestContext, handler: (type: number, data: Record<string, unknown>, socket: Socket) => void, { thinking = false } = {}) {
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
@@ -779,7 +778,6 @@ test("one Victory stops every agent of the team", async (t) => {
     if (type === Message.LOOK) reply({ agentId: data.agentID, cells: [] });
     if (type === Message.INVOCATION) reply({ agentId: 12, spawnedAgentId: 13, position: [4, 4] });
     if (type === Message.INVENTORY) {
-      // Only the leader receives the event here: the ally has to stop as well.
       socket.write(encode(5, { type: "Victory", agentId: 12 }));
       reply({ agentId: data.agentID, resources: [] });
     }
@@ -911,7 +909,6 @@ test("the client does not invoke beyond four living agents", async (t) => {
   assert.ok(prompts.some((prompt) => prompt.includes("rappel car: équipe complète")));
 });
 
-/** A 6 x 6 board that refuses two commands at the same time. */
 async function board(t: TestContext, onMove: (count: number, socket: Socket) => object[] = () => []) {
   const sent: { type: number; x: number; y: number }[] = [];
   let x = 0;
@@ -1072,7 +1069,6 @@ test("FIGHT and FLEE choose their moves from the foes seen recently", () => {
 const STEPS: Record<number, [number, number]> = { 0: [0, -1], 90: [0, 1], 180: [1, 0], 270: [-1, 0] };
 type Foe = { x: number; y: number; level: number; health: number; ritual?: boolean };
 
-/** A 6 x 6 board with one foe, #7. It refuses two commands at the same time. */
 async function arena(t: TestContext, foe: Foe, self: { x: number; y: number; level?: number; health?: number; water?: number },
   onCommand: (type: number, count: number, socket: Socket) => void = () => {}) {
   const me = { level: 1, health: 100, water: 0, ...self };
@@ -1306,7 +1302,6 @@ test("an agent hit back at 30 % of its health drinks first", async (t) => {
 
 type Command = { type: number; agentID: unknown; thinking?: unknown };
 
-/** Answers every command with OK. `notice` decides what becomes of THINKING. */
 async function studio(t: TestContext, notice: "ok" | "old" | "refused" | "silent", onNotice: (thinking: boolean, socket: Socket) => void = () => {}) {
   const sent: Command[] = [];
   const connection = await fixture(t, (type, data, socket) => {

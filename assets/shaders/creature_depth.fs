@@ -1,4 +1,3 @@
-// Shadow of the creatures: what is gone from the body is gone from its shadow. Put after melt.glsl.
 in vec3 fragRest;
 in float fragFlight;
 in vec3 fragPiece;

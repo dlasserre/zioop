@@ -33,7 +33,6 @@ namespace gui::render {
             }
 
             const auto tier = static_cast<float>(agent.level - 1);
-            // Fire, lightning, steam and lanterns already show the level: only the waves on the ground are left.
             const bool burning = FireLevel(motion->second) > 0;
             const bool stormy = StormLevel(motion->second) > 0;
             const bool forging = ForgeLevel(motion->second) > 0;

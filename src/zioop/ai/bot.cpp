@@ -603,7 +603,6 @@ namespace ai {
             enqueue({agentId, std::move(response)});
 
             while (!stopRequested) {
-                // recv() ne voit pas Ctrl+C : on n'y entre que si des données attendent.
                 fd_set readable;
                 FD_ZERO(&readable);
                 FD_SET(m_socket, &readable);

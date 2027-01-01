@@ -15,19 +15,18 @@ namespace gui {
         bool priority{false};
     };
 
-    // Burnt ground where a monster fell.
     struct GroundMark {
         Vector3 position{};
         float radius{0.5f};
-        float strength{0.0f}; // From 0 to 1: the grass is burnt and short.
-        float heat{0.0f};     // Light that is left in it.
-        bool storm{false};    // Branches of a lightning bolt instead of a round burn.
+        float strength{0.0f};
+        float heat{0.0f};
+        bool storm{false};
     };
 
     class Lighting {
     public:
         static constexpr int MaxMarks = 16;
-        static constexpr int MaxPointLights = 64; // Same number as MAX_POINT_LIGHTS in the shaders.
+        static constexpr int MaxPointLights = 64;
         static constexpr int ShadowMapResolution = 4096;
 
         enum class Pass { Shadow, Color };
@@ -48,10 +47,8 @@ namespace gui {
 
         void setMarks(std::vector<GroundMark> marks);
 
-        // The living ground: middle (x and z), radius, night.
         void setMagic(Vector4 zone);
 
-        // The steps of the monsters, painted in a map. Place: its first corner (x and z) and its size.
         void setTrails(Texture2D map, Vector4 place, float time);
 
         void drawSky(const Camera3D &camera, float time) const;
@@ -64,7 +61,6 @@ namespace gui {
 
         void endColorPass() const;
 
-        // False when nothing of this sphere can appear in the picture of the current pass.
         [[nodiscard]] bool sees(Vector3 center, float radius) const;
 
         [[nodiscard]] bool sees(const BoundingBox &bounds, const Matrix &transform) const;
@@ -81,25 +77,18 @@ namespace gui {
 
         void drawMesh(const Mesh &mesh, const Material &material, const Matrix &transform) const;
 
-        // Between them, the shapes of rlBegin get the same light as the models. They must give their normals.
         void beginShapes() const;
 
         void endShapes() const;
 
-        // Gives the same sun, shadows, lamps and fog to another shader.
         void shareWith(Shader shader) const;
 
-        // Lets the next models move in the wind like the grass; 0 keeps them still.
         void setSway(float amount, float time) const;
 
-        // Lets the next models swim like a fish: phase and width of the stroke, bend of the turn. All 0 to stop.
         void setSwim(Vector3 stroke) const;
 
-        // Lets the next model beat like two wings: angle of the shoulder, curve of the outer part, where this part
-        // begins and height of the shoulder. All 0 to stop.
         void setFlap(Vector4 wings) const;
 
-        // 1 removes the shiny highlight of the next models, 0 brings it back.
         void setMatte(float amount) const;
 
         void setGlow(Vector3 color) const;
@@ -125,7 +114,6 @@ namespace gui {
 
         void lookThrough(const Matrix &viewProjection);
 
-        // Keeps the lamps that light something in the picture.
         void chooseLights(std::vector<PointLight> &lights, const Camera3D &camera);
 
         Shader m_lit{};
@@ -138,7 +126,7 @@ namespace gui {
         Pass m_pass{Pass::Color};
         DayCycle::Environment m_environment{};
         Matrix m_lightViewProjection{};
-        std::array<Vector4, 4> m_sides{}; // Left, right, bottom and top planes of the current picture.
+        std::array<Vector4, 4> m_sides{};
         Vector3 m_viewPosition{};
         std::vector<PointLight> m_lights;
         std::vector<GroundMark> m_marks;

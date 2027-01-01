@@ -3,7 +3,6 @@ import { Socket } from "node:net";
 export const Message = { HELLO: 0, MOVE: 1, LOOK: 2, TAKE: 3, ATTACK: 5, BROADCAST: 6, INVENTORY: 7, RITUAL: 8, DISCONNECT: 9, INVOCATION: 12, GIVE: 13, HEAL: 14, THINKING: 16 } as const;
 export const Response = { OK: 0, KO: 1, EVENT: 5 } as const;
 export const Direction = { NORTH: 0, SOUTH: 90, EAST: 180, WEST: 270 } as const;
-/** core::ErrorCode values that the client tells apart. */
 export const ErrorCode = { CELL_FULL: 21, CELL_OUT_OF_MATRIX: 25 } as const;
 export type GameReply = { ok: boolean; data: unknown; errorCode?: number };
 const MAX_PAYLOAD = 1024 * 1024;
@@ -139,7 +138,6 @@ export class GameConnection {
     const requestId = this.nextRequestId++;
     const frame = encode(type, { ...payload, requestId });
     return new Promise<GameReply>((resolve, reject) => {
-      // A timeout closes the connection: replaying a TAKE/RITUAL could apply it twice.
       const timeout = setTimeout(() => this.fail(new Error("Game response timed out; command outcome is unknown")), timeoutMs);
       const abort = () => this.fail(new Error("Game command cancelled"));
       this.pending.set(requestId, { resolve, reject, cleanup: () => {
@@ -151,13 +149,11 @@ export class GameConnection {
     });
   }
 
-  /** A cosmetic message: neither a refusal nor silence fails the connection. True when the server accepts it in time. */
   notify(type: number, payload: Record<string, unknown>, timeoutMs: number): Promise<boolean> {
     if (!this.connected || this.failure) return Promise.resolve(false);
     const requestId = this.nextRequestId++;
     return new Promise((resolve) => {
       const timeout = setTimeout(() => resolve(false), timeoutMs);
-      // Kept after the timeout: a late reply must not be taken for the reply of a command.
       this.notices.set(requestId, (accepted) => {
         clearTimeout(timeout);
         resolve(accepted);
@@ -166,15 +162,12 @@ export class GameConnection {
     });
   }
 
-  /** The server requires `reason`, a free text that it writes in its log. */
   close(reason = "Client stopped"): void {
     if (this.connected && !this.failure) this.socket.write(encode(Message.DISCONNECT, { reason }));
     this.fail(new Error("Game connection stopped"));
   }
 
   private claimNotice(type: number, requestId: number | undefined): ((accepted: boolean) => void) | undefined {
-    // A server that does not know a notice refuses it with a bare text. It reads frames in order, so this text is for
-    // the oldest notice, unless the server has already answered one with its requestId.
     const id = requestId ?? (type === Response.KO && !this.noticeEchoed ? this.notices.keys().next().value : undefined);
     if (id === undefined) return undefined;
     const notice = this.notices.get(id);

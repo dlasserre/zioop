@@ -18,12 +18,10 @@ namespace gui {
     }
 
     Water::Water() {
-        // GLSL has no #include: the text shared by both shaders is simply put in front of each one.
         const std::string shared = "#version 330\n" + readShader("water_waves.glsl");
         const std::string vertex = shared + readShader("water.vs");
         const std::string fragment = shared + readShader("water.fs");
         m_shader = LoadShaderFromMemory(vertex.c_str(), fragment.c_str());
-        // When the compilation fails, raylib gives back its default shader, which knows nothing about waves.
         m_timeLoc = GetShaderLocation(m_shader, "time");
         if (!IsShaderValid(m_shader) || m_timeLoc < 0) {
             throw std::runtime_error("Unable to load the water shader");

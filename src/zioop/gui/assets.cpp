@@ -48,16 +48,15 @@ namespace gui {
         return {std::istreambuf_iterator<char>(file), {}};
     }
 
-    // Smooths the textures embedded in a model: sharp up close, no shimmering far away.
     void smoothTextures(const Model &model) {
         for (int i = 0; i < model.materialCount; ++i) {
             Texture2D &texture = model.materials[i].maps[MATERIAL_MAP_DIFFUSE].texture;
             if (texture.width <= 1 || texture.mipmaps > 1) {
-                continue; // Untextured materials share raylib's 1x1 white texture.
+                continue;
             }
             GenTextureMipmaps(&texture);
             SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
-            SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X); // Only adds to the filter above.
+            SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X);
         }
     }
 

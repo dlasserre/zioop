@@ -7,13 +7,12 @@
 import std;
 
 namespace gui {
-    // The floating rock that carries the arena, and the small islands around it.
     class Island {
     public:
         using Heights = std::function<float(float, float)>;
 
         struct Islet {
-            Vector3 position; // Middle of its top.
+            Vector3 position;
             float radius;
             unsigned seed;
         };
@@ -27,27 +26,20 @@ namespace gui {
 
         void unload();
 
-        // Draws the outline of the island around a board.
         void settle(std::size_t width, std::size_t height);
 
-        // Traces the brook from the pond to the edge.
         void pour(Vector2 from, float level);
 
-        // The bed of the brook dug in the ground.
         [[nodiscard]] float shape(float x, float z, float natural) const;
 
-        // Distance to the middle of the brook.
         [[nodiscard]] float brook(float x, float z) const { return streamAt(x, z).distance; }
 
-        [[nodiscard]] const std::vector<Vector3> &stream() const { return m_stream; } // Points of its surface.
+        [[nodiscard]] const std::vector<Vector3> &stream() const { return m_stream; }
 
-        // From the middle of the board to the edge.
         [[nodiscard]] float reach(float angle) const;
 
-        // Distance to the edge: negative in the void.
         [[nodiscard]] float inside(float x, float z) const;
 
-        // The same point, brought back on the edge when it is in the void.
         [[nodiscard]] Vector2 hold(float x, float z) const;
 
         void build(const Heights &ground);
@@ -62,7 +54,6 @@ namespace gui {
 
         [[nodiscard]] const std::vector<Islet> &islets() const { return m_islets; }
 
-        // Height of the top of a small island, "x" and "z" from its middle.
         [[nodiscard]] static float topOf(const Islet &islet, float x, float z);
 
         [[nodiscard]] static float edgeOf(const Islet &islet, float angle);
@@ -71,14 +62,13 @@ namespace gui {
         struct Near {
             float distance;
             float level;
-            float along; // Length since the pond.
+            float along;
         };
 
         [[nodiscard]] Near streamAt(float x, float z) const;
 
         void buildWater();
 
-        // A hanging rock under an outline.
         void hang(Vector3 middle, float depth, int columns, int rows, unsigned seed,
                   const std::function<float(float)> &outline, const Heights &top);
 
@@ -89,8 +79,8 @@ namespace gui {
         std::vector<Vector3> m_stream;
         struct {
             Vector2 min, max;
-        } m_banks{}; // Box around the brook.
-        Vector2 m_out{}; // Direction of the water when it leaves the island.
+        } m_banks{};
+        Vector2 m_out{};
         Mesh m_water{};
         Shader m_waterShader{};
         Texture2D m_puff{};

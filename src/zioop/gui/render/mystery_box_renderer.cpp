@@ -15,10 +15,9 @@ namespace gui::render {
     using Box = scene::MysteryBox;
     using Clip = Box::Clip;
 
-    static constexpr float FramesPerSecond = 1000.0f / 17.0f; // raylib reads the clips every 17 ms.
+    static constexpr float FramesPerSecond = 1000.0f / 17.0f;
     static constexpr float BlendDuration = 0.25f;
 
-    // Moments of the clips when the light bursts.
     static constexpr float BuiltAt = 1.85f;
     static constexpr float OpenedAt = 0.78f;
     static constexpr float ClosedAt = 1.10f;
@@ -38,7 +37,6 @@ namespace gui::render {
         {{255, 170, 50, 255}, {255, 236, 190, 255}, 14, 34, 1.2f}
     }};
 
-    // The light of a gift says what it is: apple, cake, meat, magic water.
     static constexpr std::array<Color, 4> GiftColors{{
         {255, 92, 70, 255}, {255, 150, 200, 255}, {255, 140, 60, 255}, {80, 175, 255, 255}
     }};
@@ -60,7 +58,6 @@ namespace gui::render {
     }
 
     static Matrix Place(const FrameView &view, const Box &box) {
-        // The runes lie flat: they rest on the highest bump of the cell.
         float ground = view.terrain.heightAt(box.cell.x, box.cell.y);
         for (int i = 0; i < 12; ++i) {
             const Vector3 around = Around(static_cast<float>(i) * PI / 6.0f, 0.38f, 0.0f);
@@ -87,7 +84,6 @@ namespace gui::render {
         view.creatures.setPose(mystery.body.get(), pose);
     }
 
-    // Needs the pose of this box.
     static Vector3 CoreOf(const FrameView &view, const Box &box, const Matrix &world) {
         const auto &mystery = view.assets.mysteryBox(box.rarity);
         const Model &model = mystery.body.get().model;
@@ -95,7 +91,6 @@ namespace gui::render {
         return Vector3Transform(Vector3Transform(rest, model.meshes[0].boneMatrices[mystery.core]), world);
     }
 
-    // From 0, hidden in the ground, to 1.
     static float Awake(const Box &box) {
         return box.clip == Clip::Spawn ? Ramp(box.age, 0.3f, 1.8f) : box.clip == Clip::Despawn ? 1.0f - Ramp(box.age, 0.2f, 1.2f) : 1.0f;
     }
@@ -110,7 +105,6 @@ namespace gui::render {
         }
     }
 
-    // Seconds since the burst of light of this clip, negative before.
     static float SinceBurst(const Box &box) {
         switch (box.clip) {
             case Clip::Spawn: return box.age - BuiltAt;
@@ -121,7 +115,6 @@ namespace gui::render {
         }
     }
 
-    // Full at once, then it dies quickly.
     static float Flash(const float since, const float speed = 5.0f) {
         return since < 0.0f ? 0.0f : std::exp(-since * speed);
     }
@@ -130,12 +123,10 @@ namespace gui::render {
         return Wave(age, 0.12f, 0.40f, 1.05f, 1.20f);
     }
 
-    // The clip carries the first gift out of the box. Its last part leads to the monster, wherever it stands now.
     static Vector3 GiftPlace(const FrameView &view, const Box &box, const Matrix &world, const std::size_t gift, const float age) {
         const auto &animation = AnimationOf(view, box, Clip::Give);
         const int bone = view.assets.mysteryBox(box.rarity).gift;
         const auto at = [&](const float time) {
-            // Between two pictures of the clip, for a smooth trail.
             const float frame = std::clamp(time * FramesPerSecond, 0.0f, static_cast<float>(animation.frameCount - 1));
             const int first = static_cast<int>(frame), second = std::min(first + 1, animation.frameCount - 1);
             return Vector3Transform(Vector3Lerp(animation.framePoses[first][bone].translation,
@@ -149,7 +140,6 @@ namespace gui::render {
             place = Vector3Add(place, Vector3Scale(Vector3Subtract(hands, at(CaughtAt)), Ramp(age, 0.45f, CaughtAt)));
         }
         if (box.gifts.size() > 1) {
-            // They fan out in the air instead of following each other on one line.
             const float side = std::sin(static_cast<float>(gift) * 2.4f + 0.6f) * 0.15f * Wave(age, 0.42f, 0.7f, 0.7f, CaughtAt);
             const float angle = box.facing * DEG2RAD;
             place = Vector3Add(place, {std::cos(angle) * side, 0.0f, -std::sin(angle) * side});
@@ -184,7 +174,6 @@ namespace gui::render {
         }
     }
 
-    // A straight beam that faces the eye and fades from one end to the other.
     static void DrawBeam(const FrameView &view, const Vector3 from, const Vector3 to, const float widthFrom, const float widthTo,
                          const Color color, const float strengthFrom, const float strengthTo) {
         const Vector3 along = Vector3Subtract(to, from);
@@ -205,7 +194,6 @@ namespace gui::render {
         rlSetTexture(0);
     }
 
-    // A column of light. It fades upwards and on its sides, so that it never looks like a tube.
     static void DrawColumn(const FrameView &view, const Vector3 base, const float radiusLow, const float radiusHigh, const float height,
                            const Color color, const float strengthLow, const float strengthHigh) {
         constexpr int steps = 28;
@@ -218,7 +206,7 @@ namespace gui::render {
             rlColor4ub(shade.r, shade.g, shade.b, shade.a);
             rlVertex3f(point.x, point.y, point.z);
         };
-        rlSetTexture(rlGetTextureIdDefault()); // 0 would keep the texture of the last beam.
+        rlSetTexture(rlGetTextureIdDefault());
         rlBegin(RL_QUADS);
         for (int step = 0; step < steps; ++step) {
             corner(step, false);
@@ -229,7 +217,6 @@ namespace gui::render {
         rlEnd();
     }
 
-    // Sparks thrown from one point, that fall again.
     static void DrawBurst(const FrameView &view, const Vector3 middle, const int count, const float reach, const float rise,
                           const float since, const float duration, const unsigned seed, const Color color, const Color pale) {
         if (since < 0.0f || since >= duration) {
@@ -258,7 +245,6 @@ namespace gui::render {
         DrawGroundRing(view, ground, 0.15f + reach * slow, 0.05f + 0.16f * slow, Fade(color, std::clamp(strength * (1.0f - life) * (1.0f - life), 0.0f, 1.0f)));
     }
 
-    // Dust of light that climbs around the box, or falls back into it.
     static void DrawDust(const FrameView &view, const Vector3 base, const int count, const float speed, const float low, const float high,
                          const float radiusLow, const float radiusHigh, const unsigned seed, const Color color, const Color pale, const float strength) {
         if (strength <= 0.01f) {
@@ -289,7 +275,6 @@ namespace gui::render {
     static void DrawIdleLight(const FrameView &view, const Box &box, const Vector3 ground, const Vector3 core, const float strength) {
         const auto &[color, pale, rays, sparks, force] = Styles[box.rarity];
         const float breath = 0.8f + 0.2f * std::sin(view.elapsed * 2.4f + box.cell.x);
-        // What holds the box in the air: a cone of light between the crystal and the runes.
         DrawColumn(view, ground, 0.37f, 0.14f, core.y - ground.y, color, 0.26f * strength * breath * force, 0.05f * strength);
         const float beat = view.elapsed * 0.45f + box.cell.x * 0.37f;
         const float wave = beat - std::floor(beat);
@@ -344,7 +329,6 @@ namespace gui::render {
                 DrawBand(view, trail, widths, Fade(color, 0.7f));
                 DrawGlow(view, trail[0], 0.34f, color, 0.6f * size);
             }
-            // The monster catches it.
             const float since = age - CaughtAt;
             if (since >= 0.0f && since < 0.7f) {
                 const Vector3 hands = GiftPlace(view, box, world, i, CaughtAt);
@@ -367,7 +351,7 @@ namespace gui::render {
             const Vector3 ground = GroundOf(world);
             SetPose(view, box);
             const Vector3 core = CoreOf(view, box, world);
-            const float eye = 0.72f + 0.28f * night; // A bright sky burns quickly.
+            const float eye = 0.72f + 0.28f * night;
 
             if (box.clip == Clip::Spawn) {
                 DrawSpawnLight(view, box, ground, core);
@@ -377,7 +361,6 @@ namespace gui::render {
                 DrawIdleLight(view, box, ground, core, calm * eye);
             }
             if (box.clip == Clip::Open) {
-                // The light leaks through the cracks while the lid holds.
                 const float leak = Wave(box.age, 0.08f, 0.6f, OpenedAt, 0.95f);
                 for (int k = 0; k < 9 && leak > 0.0f; ++k) {
                     const float flicker = hash01(k, static_cast<int>(view.elapsed * 14.0f), 173);

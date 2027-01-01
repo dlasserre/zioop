@@ -10,7 +10,7 @@ namespace gui {
     namespace {
         struct Breed {
             const char *file;
-            Color light; // At night.
+            Color light;
         };
 
         constexpr std::array BREEDS{
@@ -19,7 +19,7 @@ namespace gui {
             Breed{"butterflies/Butterfly_Monarch.glb", {255, 150, 50, 255}}
         };
 
-        constexpr int BUTTERFLIES = 20; // In each cloud.
+        constexpr int BUTTERFLIES = 20;
         constexpr float BUTTERFLY_SIZE = 0.075f;
 
         constexpr Color GOLDEN{255, 190, 80, 255};
@@ -28,7 +28,6 @@ namespace gui {
 
         Vector2 flat(const Vector3 place) { return {place.x, place.z}; }
 
-        // A small bright heart in a soft halo. From far away it stays a bright point.
         void drawPoint(const Camera3D &camera, const Texture2D glow, const Vector3 place, const float size,
                        const Color color, const float light) {
             const float seen = std::max(size, Vector3Distance(camera.position, place) * 0.0036f);
@@ -61,7 +60,6 @@ namespace gui {
         m_clouds.clear();
         m_butterflies.clear();
 
-        // One quarter of the board, beside the paths.
         m_zone = {0.76f * w - 0.5f, 0.26f * h - 0.5f};
         m_zoneRadius = 0.27f * std::min(w, h);
 
@@ -79,7 +77,6 @@ namespace gui {
             const float angle = roll(0.0f, 2.0f * PI), far = m_zoneRadius * std::sqrt(roll(0.0f, 1.0f));
             hang({m_zone.x + far * std::cos(angle), m_zone.y + far * std::sin(angle)}, 1.3f, true);
         }
-        // The others hang in small groups, on the board and around it.
         for (int group = 0; group < 44; ++group) {
             const Vector2 middle{roll(-4.0f, w + 3.0f), roll(-4.0f, h + 3.0f)};
             for (int i = 0; i < 9; ++i) {
@@ -87,7 +84,6 @@ namespace gui {
             }
         }
 
-        // The bushes closest to three places: beside the zone, then along the side of the first view.
         std::vector<Vector3> bushes = terrain.bushes();
         const std::array wanted{Vector2{w + 0.6f, m_zone.y}, Vector2{0.7f * w, h + 0.6f}, Vector2{0.1f * w, h + 0.6f}};
         for (std::size_t i = 0; i < wanted.size() && !bushes.empty(); ++i) {
@@ -130,7 +126,6 @@ namespace gui {
         }
     }
 
-    // Each one turns above the bush on its own way.
     Vector3 Ambience::placeOf(const Butterfly &butterfly, const float time) const {
         const Vector3 &middle = m_clouds[butterfly.cloud].middle;
         const float s = butterfly.seed;
@@ -175,7 +170,6 @@ namespace gui {
                 mote.home.y + 0.06f * std::sin(m_time * 0.40f + s * 2.0f),
                 mote.home.z + 0.07f * std::cos(m_time * 0.27f + s * 1.7f)
             };
-            // It lights up and dies slowly, not with the others.
             const float breath = 0.5f + 0.5f * std::sin(m_time * (0.5f + 0.006f * s) + s * 5.0f);
             const float light = (0.12f + 0.88f * breath * breath) * (mote.magic ? 1.0f : 0.85f);
             const Color color = !mote.magic ? GOLDEN : std::fmod(s, 1.0f) < 0.35f ? MAGIC_VIOLET : MAGIC_BLUE;

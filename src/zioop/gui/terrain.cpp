@@ -22,17 +22,16 @@ namespace gui {
         constexpr int RESOLUTION = 8;
         constexpr float SHADOW_REACH = 7.0f;
 
-        // Dense meadow around the arena, made of tufts and of shorter grass between them.
         constexpr int GRASS_PATCH = 2;
         constexpr int TUFTS_PER_CELL = 30;
         constexpr int BLADES_PER_TUFT = 26;
         constexpr int SHORT_BLADES_PER_CELL = 900;
         constexpr float GRASS_HEIGHT = 0.21f;
-        constexpr float LAWN_LENGTH = 0.17f; // The grass of the arena is kept short, so that nothing hides in it.
-        constexpr int LAWN_BLADES_PER_CELL = 2200; // Added to the short grass, inside the arena only.
-        constexpr float LAWN_LIGHT = 1.75f; // Short grass lets more light through.
+        constexpr float LAWN_LENGTH = 0.17f;
+        constexpr int LAWN_BLADES_PER_CELL = 2200;
+        constexpr float LAWN_LIGHT = 1.75f;
 
-        constexpr float PATH_WIDTH = 0.21f; // Half of it, in cells.
+        constexpr float PATH_WIDTH = 0.21f;
         constexpr float MEDALLION_RADIUS = 0.50f;
 
         constexpr Vector2 CELL_SPOTS[8] = {
@@ -94,14 +93,12 @@ namespace gui {
             return dx * dx + dz * dz < 3.2f * 3.2f;
         }
 
-        // Earth trodden and burnt around the campfire: 1 at the stones, 0 in the meadow.
         float hearthAt(const float x, const float z) {
             const float distance = std::hypot(x - CampfirePosition.x, z - CampfirePosition.z);
             const float edge = 0.55f + 0.25f * valueNoise(x * 3.1f + 20.0f, z * 3.1f + 20.0f);
             return smooth(Clamp((edge - distance) / 0.35f + 0.5f, 0.0f, 1.0f));
         }
 
-        // A film of fire: 64 pictures in one texture, see flame.fs.
         Texture2D loadFire(const std::string_view name) {
             const auto path = assetPath("fire/" + std::string(name));
             Texture2D fire = LoadTexture(path.c_str());
@@ -198,7 +195,6 @@ namespace gui {
     }
 
     float Terrain::heightAt(const float x, const float z) const {
-        // The ground bends down a little at the edge of the island.
         const float bend = m_island.inside(x, z);
         return m_island.shape(x, z, m_pond.shape(x, z, naturalHeightAt(x, z)))
                - (bend < 0.7f ? 0.20f * smooth(Clamp(1.0f - bend / 0.7f, 0.0f, 1.0f)) : 0.0f);
@@ -207,7 +203,6 @@ namespace gui {
     float Terrain::naturalHeightAt(const float x, const float z) const {
         float noise = fbm(x * 0.15f, z * 0.15f);
         if (hasFountain()) {
-            // The ground was levelled for the medallion and the fountain.
             const Vector2 center = arenaCenter();
             const float distance = std::hypot(x - center.x, z - center.y);
             if (distance < 1.3f) {
@@ -227,7 +222,6 @@ namespace gui {
         return Vector3Normalize({-dhdx, 1.0f, -dhdz});
     }
 
-    // Always a corner between four cells: nobody ever stands there. On an odd board, it is half a cell away from the exact middle.
     Vector2 Terrain::arenaCenter() const {
         const auto middle = [](const std::size_t cells) { return static_cast<float>(cells / 2) - 0.5f + (cells % 2 == 1 ? 1.0f : 0.0f); };
         return {middle(m_width), middle(m_height)};
@@ -238,16 +232,14 @@ namespace gui {
     }
 
     std::optional<scene::Obstacle> Terrain::obstacle() const {
-        constexpr float monster = 0.20f; // Half of its width.
+        constexpr float monster = 0.20f;
         return hasFountain() ? std::optional(scene::Obstacle{arenaCenter(), Fountain::RADIUS + monster}) : std::nullopt;
     }
 
-    // Room enough for the circle of old stones.
     bool Terrain::hasCircle() const {
         return std::min(m_width, m_height) >= 7;
     }
 
-    // Distance between a path and the straight line it follows. The paths go from the center to the four sides.
     float Terrain::pathLine(const int side, const float along) const {
         const float phase = static_cast<float>(side) * 37.0f;
         const float far = smooth(Clamp((along - 1.9f) / 1.6f, 0.0f, 1.0f));
@@ -255,7 +247,6 @@ namespace gui {
                       + 0.15f * std::sin(along * 1.25f + phase));
     }
 
-    // 1 on a path of trodden earth, 0 beside it.
     float Terrain::pathAt(const float x, const float z) const {
         const Vector2 center = arenaCenter();
         const float dx = x - center.x, dz = z - center.y;
@@ -279,12 +270,10 @@ namespace gui {
         return path;
     }
 
-    // Short grass inside the arena: worn on the paths and around the harvest spots.
     float Terrain::lawnAt(const float x, const float z) const {
         const float distance = std::hypot(x - std::round(x), z - std::round(z));
         const float wear = 0.14f + 0.18f * valueNoise(x * 2.3f + 90.0f, z * 2.3f + 90.0f);
         const float worn = outsideDistance(x, z) > 0.0f ? 0.0f : 0.7f * smooth(Clamp((wear - distance) / 0.14f + 0.5f, 0.0f, 1.0f));
-        // No blade under the props: it would poke through the water or the slabs.
         const float bare = outsideDistance(x, z) > 0.0f ? 0.0f : smooth(Clamp((0.17f - distance) / 0.06f, 0.0f, 1.0f));
         const float thin = 0.3f * smooth(Clamp((fbm(x * 0.8f + 140.0f, z * 0.8f + 140.0f) - 0.55f) / 0.2f, 0.0f, 1.0f));
         return (1.0f - pathAt(x, z)) * (1.0f - worn) * (1.0f - thin) * (1.0f - bare);
@@ -349,7 +338,6 @@ namespace gui {
                 const float meadow = meadowAt(x, z, bare);
 
                 const Vector3 dirt{235.0f, 240.0f, 220.0f};
-                // Dark green under the meadow, like the shade at the foot of the blades.
                 const Vector3 meadowShade{58.0f, 112.0f, 40.0f}, lawnShade{112.0f, 200.0f, 66.0f};
                 const Vector3 grass = Vector3Lerp(lawnShade, meadowShade, Clamp(outsideDistance(x, z) / 1.2f, 0.0f, 1.0f));
                 const Vector3 damp{120.0f, 250.0f, 200.0f};
@@ -368,7 +356,7 @@ namespace gui {
             for (int i = 0; i < quadsX; ++i) {
                 const float quadX = originX + (static_cast<float>(i) + 0.5f) * step, quadZ = originZ + (static_cast<float>(j) + 0.5f) * step;
                 if (m_island.inside(quadX, quadZ) < -2.0f * step) {
-                    continue; // In the void.
+                    continue;
                 }
                 const auto a = static_cast<unsigned short>(j * vx + i);
                 const auto b = static_cast<unsigned short>(a + 1);
@@ -475,7 +463,6 @@ namespace gui {
             m_grass.plant(blades, islet.position, islet.radius * 1.5f);
         }
 
-        // Loose stones around the big island and under it.
         const Vector2 center = arenaCenter();
         const Vector3 fall = m_island.stream().back();
         for (int i = 0; i < 70; ++i) {
@@ -484,7 +471,7 @@ namespace gui {
             const float far = m_island.reach(angle) + 2.5f + 6.0f * hash01(i, 3, 1041) - 9.0f * down * down;
             const Vector2 spot{center.x + std::cos(angle) * far, center.y + std::sin(angle) * far};
             if (Vector2Distance(spot, {fall.x, fall.z}) < 7.0f) {
-                continue; // Not in the waterfall.
+                continue;
             }
             const float size = hash01(i, 4, 1041);
             const Matrix rotation = MatrixRotateXYZ({(hash01(i, 5, 1041) - 0.5f) * 0.9f, hash01(i, 6, 1041) * 6.0f, (hash01(i, 7, 1041) - 0.5f) * 0.9f});
@@ -496,12 +483,12 @@ namespace gui {
     void Terrain::growGrass(const int cx0, const int cz0) {
         struct Ground {
             float height;
-            Vector2 slope; // Horizontal part of the normal.
+            Vector2 slope;
             float meadow;
             float tall;
             float dry;
-            float room; // 0 against a rock, 1 in the open.
-            float length; // Short in the arena, 1 in the meadow.
+            float room;
+            float length;
         };
         struct Tuft {
             Vector2 center;
@@ -512,7 +499,6 @@ namespace gui {
             float warmth;
         };
 
-        // The ground is sampled on the same grid as the terrain mesh, so the blades sit exactly on it.
         constexpr int quads = GRASS_PATCH * RESOLUTION;
         constexpr int side = quads + 1;
         const float originX = static_cast<float>(cx0) - 0.5f;
@@ -545,7 +531,6 @@ namespace gui {
             return;
         }
 
-        // Only the obstacles close to this patch matter for its blades.
         const Vector2 middle{originX + GRASS_PATCH * 0.5f, originZ + GRASS_PATCH * 0.5f};
         std::vector<Footprint> obstacles;
         for (const auto &footprint: m_footprints) {
@@ -564,11 +549,10 @@ namespace gui {
             std::min(static_cast<float>(GRASS_PATCH), static_cast<float>(m_height) + MARGIN - 0.5f - originZ)
         };
 
-        // Chooses a free spot, or nothing where the ground is bare or taken by a rock.
         const auto pick = [&]() -> std::optional<std::pair<Vector2, Ground>> {
             const Vector2 local{random() * GRASS_PATCH, random() * GRASS_PATCH};
             if (local.x > limit.x || local.y > limit.y) {
-                return std::nullopt; // The last patches are wider than the ground that is left.
+                return std::nullopt;
             }
             const float u = local.x * RESOLUTION, v = local.y * RESOLUTION;
             const int i = std::min(static_cast<int>(u), quads - 1);
@@ -633,7 +617,6 @@ namespace gui {
             }
         }
 
-        // One blade of every tuft at a time: a far patch drawn with half of its blades still has all its tufts.
         std::vector<Blade> blades;
         blades.reserve(GRASS_PATCH * GRASS_PATCH * (TUFTS_PER_CELL * BLADES_PER_TUFT + SHORT_BLADES_PER_CELL
                                                      + (lawn ? LAWN_BLADES_PER_CELL : 0)));
@@ -650,7 +633,6 @@ namespace gui {
                 Blade blade{
                     .root = {tuft.center.x + offset.x, tuft.ground.height - drop - 0.006f, tuft.center.y + offset.y},
                     .height = tuft.height * (0.65f + 0.5f * random()) * (1.1f - 0.3f * out),
-                    // The outer blades fall outward, the ones in the middle stand up.
                     .angle = random() < 0.75f ? around + (random() - 0.5f) * 1.2f : tuft.angle + random() - 0.5f,
                     .bend = 0.12f + 0.45f * out * random() + 0.25f * random(),
                     .width = (0.0032f + 0.0028f * random()) * Lerp(0.70f, 1.0f, tuft.ground.length),
@@ -662,7 +644,7 @@ namespace gui {
                 const float roll = random();
                 const bool open = tuft.ground.room > 0.8f && tuft.ground.length > 0.6f;
                 if (roll < 0.03f + 0.09f * tuft.ground.dry) {
-                    blade.tone = shade({140.0f, 126.0f, 70.0f}, 0.8f + 0.3f * random()); // Dry blade.
+                    blade.tone = shade({140.0f, 126.0f, 70.0f}, 0.8f + 0.3f * random());
                 } else if (open && roll > 0.985f - 0.02f * tuft.ground.dry) {
                     blade.height = tuft.height * (1.35f + 0.35f * random());
                     blade.bend = 0.12f + 0.2f * random();
@@ -683,7 +665,7 @@ namespace gui {
                 }
                 const auto &[spot, ground] = *found;
                 if (k >= GRASS_PATCH * GRASS_PATCH * SHORT_BLADES_PER_CELL / BLADES_PER_TUFT && ground.length > 0.5f) {
-                    continue; // The extra blades are for the lawn.
+                    continue;
                 }
                 Blade blade{
                     .root = {spot.x, ground.height - 0.006f, spot.y},
@@ -696,7 +678,6 @@ namespace gui {
                     .tone = greenAt(ground.dry * 0.8f + (random() - 0.5f) * 0.4f, (0.75f + 0.2f * random()) * Lerp(LAWN_LIGHT, 1.0f, ground.length))
                 };
 
-                // Small wild flowers grow in colonies, one color per colony.
                 const float colony = valueNoise(spot.x * 0.7f + 610.0f, spot.y * 0.7f + 610.0f);
                 if (ground.room > 0.7f && colony > 0.62f && random() < Lerp(0.014f, 0.035f, ground.length)) {
                     const float family = valueNoise(spot.x * 0.25f + 820.0f, spot.y * 0.25f + 820.0f) + (random() - 0.5f) * 0.12f;
@@ -704,7 +685,7 @@ namespace gui {
                     blade.bend = 0.1f + 0.2f * random();
                     blade.width = 0.0022f;
                     blade.tone.a = Blade::Leaf;
-                    blades.push_back(blade); // The stem.
+                    blades.push_back(blade);
                     blade.width = 0.011f + 0.006f * random();
                     blade.tone = family < 0.42f ? Color{238, 206, 74, 255}
                                  : family < 0.58f ? Color{240, 238, 228, 255}
@@ -842,7 +823,7 @@ namespace gui {
                                || kind == Kind::Medallion;
         const float room = m_island.inside(center.x, center.y);
         if (room < (kind == Kind::Tree || kind == Kind::Birch || kind == Kind::Pine ? 1.0f : halfWidth + 0.15f)) {
-            return false; // Too close to the void.
+            return false;
         }
         if (!structure && blocked(center, footprint)) {
             return false;
@@ -852,12 +833,10 @@ namespace gui {
         }
 
         const bool paving = kind == Kind::Slab || kind == Kind::Medallion;
-        // Old paving has sunk into the earth, so the monsters walk on it and not in it.
         const float ground = heightAt(position.x, position.z)
                              - (kind == Kind::Medallion ? 0.007f : paving ? 0.004f : 0.0f);
         Matrix rotation = MatrixRotateY(angle);
         if (kind == Kind::Rock || kind == Kind::Deco || paving) {
-            // Lay rocks and logs flat on the slope, otherwise one side hangs in the air.
             constexpr Vector3 up{0.0f, 1.0f, 0.0f};
             const Quaternion tilt = QuaternionFromVector3ToVector3(up, normalAt(position.x, position.z));
             rotation = MatrixMultiply(rotation, QuaternionToMatrix(tilt));
@@ -884,7 +863,7 @@ namespace gui {
 
         constexpr float gap = 0.2f;
         constexpr float targetLength = 0.5f;
-        constexpr float modelLength = 2.43f; // From one post to the next: the rails go a little further.
+        constexpr float modelLength = 2.43f;
 
         const float minX = -0.5f - gap;
         const float minZ = -0.5f - gap;
@@ -898,7 +877,6 @@ namespace gui {
             const float scale = segment / modelLength;
             const Vector3 direction = Vector3Normalize(Vector3Subtract(to, from));
 
-            // One post at the start of every segment. The last rails end on the first post of the next side.
             for (int i = 0; i < count; ++i) {
                 const Vector3 post = Vector3Add(from, Vector3Scale(direction, static_cast<float>(i) * segment));
                 const float roll = hash01(static_cast<int>(post.x * 10.0f), static_cast<int>(post.z * 10.0f), 409);
@@ -968,7 +946,6 @@ namespace gui {
         scatterGround();
     }
 
-    // The medallion and its circle of old stones, then flagstones along the paths. Only decoration.
     void Terrain::layArena() {
         const Vector2 center = arenaCenter();
         const auto &slabs = m_kinds[static_cast<std::size_t>(Kind::Slab)];
@@ -983,7 +960,6 @@ namespace gui {
             m_fountain.place({center.x, heightAt(center.x, center.y), center.y});
         }
         if (hasCircle()) {
-            // The stones stand on the borders of the cells, away from the monsters, and leave the paths open.
             for (int i = 0; i < 8; ++i) {
                 const float sideX = (i & 1) != 0 ? 1.0f : -1.0f;
                 const float sideZ = (i & 2) != 0 ? 1.0f : -1.0f;
@@ -1005,7 +981,7 @@ namespace gui {
                     break;
                 }
                 if (hash01(i, side, 962) > 0.72f) {
-                    continue; // Lost under the earth long ago.
+                    continue;
                 }
                 const float across = pathLine(side, along) + 0.12f * (hash01(i, side, 963) - 0.5f);
                 const Vector2 spot = side < 2
@@ -1019,7 +995,6 @@ namespace gui {
             }
         }
 
-        // A few lone ones, forgotten in the grass.
         for (int z = 0; z < static_cast<int>(m_height); ++z) {
             for (int x = 0; x < static_cast<int>(m_width); ++x) {
                 if (hash01(x, z, 971) > 0.16f) {
@@ -1035,7 +1010,6 @@ namespace gui {
         }
     }
 
-    // Rocks and bushes on the shore, then nothing else may grow in the water or on the cliff.
     void Terrain::surroundPond() {
         int seed = 0;
         for (const auto &[position, height, angle, bush]: m_pond.surroundings()) {
@@ -1080,11 +1054,9 @@ namespace gui {
                     continue;
                 }
 
-                // Leave the campfire in a clearing; the ground pass fills it with flowers.
                 if (inCampClearing(jitter.x, jitter.z)) {
                     continue;
                 }
-                // The pond must stay in sight: only low plants between the water and the arena.
                 const bool view = m_pond.hides({jitter.x, jitter.z});
                 const float roll = hash01(x, z, 7);
                 if (view && (roll < 0.36f || roll > 0.50f)) {
@@ -1136,7 +1108,7 @@ namespace gui {
                     };
                     if (inside && (pathAt(position.x, position.z) > 0.1f
                                    || std::hypot(position.x - fx, position.z - fz) < 0.38f)) {
-                        continue; // Nothing on the paths nor on the harvest spots.
+                        continue;
                     }
                     const float flowerChance = clearing ? 0.85f : (inside ? 0.45f : 0.2f);
                     const bool flower = hash01(x, z, seed + 3) < flowerChance;
@@ -1202,7 +1174,6 @@ namespace gui {
     void Terrain::drawShadowCasters(const Lighting &lighting, const float time) const {
         for (const auto &instance: m_instances) {
             if (instance.castsShadow) {
-                // The light models are enough for a shadow.
                 drawInstance(lighting, instance, time, std::numeric_limits<float>::max());
             }
         }
@@ -1222,7 +1193,6 @@ namespace gui {
     }
 
     void Terrain::drawFlames(const Camera3D &camera, const float time) const {
-        // Flames stand upright, and lean toward the camera when it looks down on them.
         const Vector3 forward = Vector3Normalize(Vector3Subtract(camera.target, camera.position));
         const Vector3 right = Vector3Normalize(Vector3CrossProduct(forward, camera.up));
         const Vector3 cameraUp = Vector3CrossProduct(right, forward);
@@ -1231,7 +1201,6 @@ namespace gui {
         beginFlames(time);
 
         const auto drawFire = [&](const Texture2D &fire, const Vector3 foot, const Vector2 size, const int seed) {
-            // Every flame starts elsewhere in the film, one in two is mirrored.
             const bool mirrored = hash01(seed, 0, 823) < 0.5f;
             const float width = static_cast<float>(fire.width);
             const Rectangle source{
@@ -1249,7 +1218,6 @@ namespace gui {
                 drawFire(m_torchFire, flame.foot, {0.38f, 0.42f}, seed);
                 continue;
             }
-            // A tall fire inside the logs, and a small one licking the front of them.
             drawFire(m_campFire, flame.foot, {0.88f, 1.0f}, seed);
             drawFire(m_campFire, Vector3Add(flame.foot, Vector3Scale(towardCamera, 0.13f)), {0.56f, 0.56f}, seed + 1);
         }
@@ -1280,7 +1248,6 @@ namespace gui {
             const float seed = static_cast<float>(i);
             const float pulse = flicker(time, seed);
 
-            // The halo is a flat picture: brought closer to the camera, it no longer cuts the ground in a straight line.
             const Vector3 toCamera = Vector3Subtract(camera.position, flame.position);
             const float distance = std::max(Vector3Length(toCamera), 0.001f);
             const float forward = std::min(flame.size * 1.7f / distance, 0.6f);
@@ -1331,7 +1298,6 @@ namespace gui {
         if (hasFountain()) {
             sources.push_back({Kind::Fountain, {middle.x, 0.5f, middle.y}});
         }
-        // Four places along the brook are enough to hear all of it.
         const auto &stream = m_island.stream();
         for (std::size_t i = 1; i <= 4 && !stream.empty(); ++i) {
             sources.push_back({Kind::Brook, stream[(stream.size() - 1) * i / 4]});

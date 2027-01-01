@@ -27,7 +27,6 @@ namespace gui::assets {
         return range;
     }
 
-    // Size: the longest side of the monster, in cells.
     static void GroundMesh(ModelRender &mesh, const float targetSize) {
         const bool modelReady = IsModelValid(mesh.model);
 
@@ -51,7 +50,6 @@ namespace gui::assets {
             UpdateModelAnimation(mesh.model, mesh.animations[restPose], 0);
             range = PoseHeightRange(mesh.model);
             if (mesh.detailed) {
-                // The graphics card starts from the resting shape, not from this pose.
                 for (const Mesh &part: std::span{mesh.model.meshes, static_cast<std::size_t>(mesh.model.meshCount)}) {
                     const int bytes = part.vertexCount * 3 * static_cast<int>(sizeof(float));
                     UpdateMeshBuffer(part, SHADER_LOC_VERTEX_POSITION, part.vertices, bytes, 0);
@@ -74,7 +72,6 @@ namespace gui::assets {
             return -1;
         }
 
-        // The fallback is only tried when no valid clip has the wanted name.
         for (const std::string_view wanted: {name, fallback}) {
             if (wanted.empty()) {
                 continue;
@@ -103,7 +100,6 @@ namespace gui::assets {
         return it == bones.end() ? -1 : static_cast<int>(it - bones.begin());
     }
 
-    // All the fire points, or none of them.
     static FireSockets FindFire(const Model &model) {
         const auto find = [&](const std::string_view name) { return FindBone(model, name); };
         FireSockets fire;
@@ -122,7 +118,6 @@ namespace gui::assets {
         return fire;
     }
 
-    // All the bolt points, or none of them.
     static BoltSockets FindBolt(const Model &model) {
         const auto find = [&](const std::string_view name) { return FindBone(model, name); };
         BoltSockets bolt;
@@ -138,7 +133,6 @@ namespace gui::assets {
         return bolt;
     }
 
-    // All the forge points, or none of them.
     static ForgeSockets FindForge(const Model &model) {
         const auto find = [&](const std::string_view name) { return FindBone(model, name); };
         ForgeSockets forge{
@@ -151,7 +145,6 @@ namespace gui::assets {
         return forge;
     }
 
-    // The flame and the mouth, or nothing. The other lights depend on the level.
     static LampSockets FindLamp(const Model &model) {
         const auto find = [&](const std::string_view name) { return FindBone(model, name); };
         LampSockets lamp{.flame = find("lamp_flame"), .tip = find("flamme2")};
@@ -171,7 +164,7 @@ namespace gui::assets {
         if (texture.width > 1 && texture.mipmaps <= 1) {
             GenTextureMipmaps(&texture);
             SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
-            SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X); // Only adds to the filter above.
+            SetTextureFilter(texture, TEXTURE_FILTER_ANISOTROPIC_8X);
         }
     }
 
@@ -321,7 +314,7 @@ namespace gui::assets {
 
         struct CreatureFile {
             std::string_view aiModel;
-            std::size_t level; // First level with this look: the levels of one AI go up.
+            std::size_t level;
             std::string_view path;
             float size;
         };
@@ -357,7 +350,7 @@ namespace gui::assets {
             if (!body) {
                 return std::unexpected(std::move(body).error());
             }
-            body->height /= body->scale; // The model is already at the size of the cell.
+            body->height /= body->scale;
             body->scale = 1.0f;
             body->baseY = 0.0f;
 
@@ -397,8 +390,6 @@ namespace gui::assets {
         return library;
     }
 
-    // The family of an AI, from the first letters of its name. The models of OpenAI have several names.
-    // The C++ bot of the project gives no name. All the others are lanterns.
     static std::string_view FindFamily(const std::string_view aiModel) {
         if (aiModel.empty()) {
             return "bot";

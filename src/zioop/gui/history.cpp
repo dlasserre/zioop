@@ -35,12 +35,12 @@ namespace gui {
 
     void AgentHistory::merge(HistoryBatch batch) {
         if (batch.agentId != m_agent) {
-            return; // Late answer: another agent has been selected since.
+            return;
         }
         if (batch.since == 0) {
             m_actions.clear();
         } else if (batch.since != lastId()) {
-            return; // Answers a request made before a clear: it would leave a hole.
+            return;
         }
         for (auto &action: batch.actions) {
             if (action.id > lastId()) {

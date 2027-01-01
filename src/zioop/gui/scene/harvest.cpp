@@ -6,17 +6,15 @@ import zioop.core.types;
 
 namespace gui::scene {
     namespace {
-        // On a tie the rare resources win, otherwise the arena would be an orchard.
         constexpr std::array<int, HarvestSpot::Types> ByRarity{
             std::to_underlying(core::Type::MEAT), std::to_underlying(core::Type::MAGIC_WATER),
             std::to_underlying(core::Type::CAKE), std::to_underlying(core::Type::APPLE)
         };
 
-        // The kind that suits the cell best. A spot changes only for a good reason.
         int chooseKind(const int current, const std::array<std::size_t, HarvestSpot::Types> &counts) {
             const int best = *std::ranges::max_element(ByRarity, {}, [&](const int type) { return counts[type]; });
             if (counts[best] == 0) {
-                return current; // Nothing left: the empty spot waits for the next one.
+                return current;
             }
             if (current < 0 || counts[current] == 0 || counts[best] >= counts[current] + 2) {
                 return best;
@@ -72,7 +70,6 @@ namespace gui::scene {
             }
         }
 
-        // The monsters that have just taken something, cell by cell.
         std::unordered_map<std::size_t, std::vector<std::size_t>> takers;
         for (const auto &[id, agent]: next.agents) {
             const auto before = previous.agents.find(id);
@@ -99,7 +96,6 @@ namespace gui::scene {
                     remove(spot.items[type], shown - wanted, hands);
                 }
             }
-            // Picking never changes the furniture: an empty apple tree stays an apple tree.
             if (grown) {
                 spot.wantedKind = chooseKind(spot.wantedKind, counts[cell]);
             }
@@ -111,7 +107,6 @@ namespace gui::scene {
 
     void Harvest::update(const float deltaTime) {
         for (auto &spot: m_spots) {
-            // A spot sinks into the ground before another kind comes out.
             if (spot.kind != spot.wantedKind) {
                 spot.growth = spot.kind < 0 ? 0.0f : std::max(0.0f, spot.growth - deltaTime * 2.0f);
                 if (spot.growth <= 0.0f) {

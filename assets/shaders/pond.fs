@@ -1,7 +1,6 @@
-// Surface of the pond. fragTexCoord: depth of the water, distance to the shore.
-uniform sampler2D texture0; // The picture drawn before the water.
-uniform vec4 frame;         // Foot of the cliff, then sine and cosine of its angle.
-uniform vec3 impacts[2];    // Where the fall hits the water, and its strength.
+uniform sampler2D texture0;
+uniform vec4 frame;
+uniform vec3 impacts[2];
 
 vec2 toLocal(vec2 p)
 {
@@ -11,7 +10,6 @@ vec2 toLocal(vec2 p)
 
 float heightAt(vec2 p, float calm)
 {
-    // A light breeze: noise sliding in three directions never repeats itself.
     float h = noise(p * 3.1 + vec2(0.55, 0.21) * time) * 0.030
             + noise(p * 6.7 + vec2(-0.62, 0.70) * time) * 0.012
             + noise(p * 15.0 + vec2(0.9, -1.3) * time) * 0.0026;
@@ -37,7 +35,6 @@ void main()
     float distance = length(toEye);
     vec3 view = toEye / distance;
 
-    // The waves flatten out far away, where they would only flicker.
     float calm = smoothstep(-0.02, 0.25, shore) * 0.75 + 0.25;
     float e = 0.012 + distance * 0.0012;
     float h = heightAt(p, calm);
@@ -45,7 +42,6 @@ void main()
     vec2 world = vec2(slope.x * frame.w + slope.y * frame.z, -slope.x * frame.z + slope.y * frame.w);
     vec3 normal = normalize(vec3(-world.x, 1.0, -world.y));
 
-    // What lies below, shifted by the waves.
     vec2 screen = vec2(textureSize(texture0, 0));
     vec2 uv = gl_FragCoord.xy / screen;
     vec2 bend = normal.xz * clamp(depth, 0.0, 0.5) * 0.20 / distance;
@@ -55,7 +51,6 @@ void main()
     float day = clamp(keyDirection.y * 1.5 + 0.2, 0.0, 1.0);
     vec3 light = skyAmbient * 1.1 + keyColor * 0.30 * day * lit + lamps(vec3(0.0, 1.0, 0.0));
 
-    // What is reflected: the sky, or the cliff and its waterfall.
     vec3 bounce = reflect(-view, normal);
     bounce.y = abs(bounce.y);
     vec3 sky = mix(fogColor * 0.9 + skyAmbient * 0.25, skyAmbient * 1.6, smoothstep(0.0, 0.7, bounce.y));
@@ -75,7 +70,6 @@ void main()
     mirror *= smoothstep(-0.01, 0.07, depth);
     vec3 color = mix(below, sky, mirror);
 
-    // Sparkles of the sun, and of the torches.
     vec3 halfway = normalize(keyDirection + view);
     color += keyColor * lit * (pow(max(dot(normal, halfway), 0.0), 420.0) * 3.0 + pow(max(dot(normal, halfway), 0.0), 60.0) * 0.03);
     for (int i = 0; i < min(pointCount, MAX_POINT_LIGHTS); i++) {
@@ -85,7 +79,6 @@ void main()
         color += pointColor[i] * fade * fade * pow(max(dot(normal, normalize(toLight / away + view)), 0.0), 220.0) * 0.8;
     }
 
-    // Foam: white water around the falls, carried outward and torn into threads.
     float foam = 0.0;
     for (int i = 0; i < 2; i++) {
         vec2 q = p - impacts[i].xy;
@@ -101,14 +94,11 @@ void main()
         foam = max(foam, smoothstep(0.50, 0.74, threads + amount * 0.44 - 0.10) * smoothstep(0.0, 0.25, amount));
         foam = max(foam, smoothstep(0.24, 0.04, r / max(impacts[i].z + 0.2, 0.3)) * (0.55 + 0.6 * threads));
     }
-    // A thin line that comes and goes along the shore.
     float line = shore - 0.018 - 0.014 * sin(time * 0.9 + cloud(p * 2.0) * 9.0);
     foam = max(foam, 0.28 * smoothstep(0.016, 0.0, abs(line)) * smoothstep(0.40, 0.65, cloud(p * 11.0 + time * 0.1)));
-    // Bubbles: the foam is never flat.
     float bubbles = noise(p * 38.0 - time * 0.8) * 0.5 + noise(p * 85.0 + time) * 0.5;
     vec3 white = vec3(0.70, 0.79, 0.81) * (0.60 + 0.55 * bubbles) * (light + keyColor * 0.22 * day * lit);
     color = mix(color, white, clamp(foam, 0.0, 1.0) * 0.92);
 
-    // The fog is already in the picture seen through the water: only what the surface adds is veiled.
     finalColor = finish(color, 1.0);
 }

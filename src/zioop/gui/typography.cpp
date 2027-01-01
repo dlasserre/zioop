@@ -73,7 +73,6 @@ namespace gui {
 
     void Typography::drawShadowed(const std::string &text, const Vector2 position, const int size, const Color color,
                                   const Weight weight) const {
-        // Contour sombre : le texte reste lisible sur le ciel clair comme sur le feuillage.
         const Color outline{24, 18, 34, static_cast<unsigned char>(color.a * 0.75f)};
         for (const Vector2 offset: {Vector2{-1, 0}, {1, 0}, {0, -1}, {0, 1}, {-1, 1}, {1, 1}, {0, 2}}) {
             draw(text, {position.x + offset.x, position.y + offset.y}, size, outline, weight);

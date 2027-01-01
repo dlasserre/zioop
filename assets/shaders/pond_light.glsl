@@ -1,4 +1,3 @@
-// Shared by the pond and the waterfall. The version line is added by the program.
 #define MAX_POINT_LIGHTS 64
 
 in vec3 fragPosition;
@@ -56,7 +55,6 @@ vec3 tonemap(vec3 color)
     return clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
 }
 
-// The tone curve backwards: gives back the light of a pixel that is already on screen.
 vec3 untone(vec3 color)
 {
     vec3 y = min(toLinear(color), vec3(0.985));

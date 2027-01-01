@@ -9,11 +9,11 @@ namespace gui::scene {
     constexpr float FrameDuration = 1.0f / 60.0f;
     constexpr float BlendDuration = 0.12f;
     constexpr float TurnSpeed = 14.0f;
-    constexpr float EvolutionRise = 0.44f; // Time from the level up to the top of the jump.
+    constexpr float EvolutionRise = 0.44f;
     constexpr float EvolutionFade = 0.60f;
     constexpr float GrowthSpeed = 7.0f;
-    constexpr float ThoughtDelay = 0.35f;   // A shorter thought is not shown: it would only blink.
-    constexpr float ThoughtMinimum = 0.9f;  // Once shown, it stays long enough to be seen.
+    constexpr float ThoughtDelay = 0.35f;
+    constexpr float ThoughtMinimum = 0.9f;
     constexpr float ThoughtFade = 0.2f;
 
     Vector3 LookVector(const int direction) {
@@ -78,7 +78,6 @@ namespace gui::scene {
         motion.evolutionLight = 1.0f;
         motion.growth = motion.body->height / motion.evolution->height;
         motion.body = std::exchange(motion.evolution, nullptr);
-        // The same movement can be shorter with the new body.
         const auto keepInside = [&](const int animation, int &frame) {
             if (animation >= 0) {
                 frame = std::min(frame, motion.body->animations[animation].frameCount - 1);
@@ -92,7 +91,6 @@ namespace gui::scene {
         const float strength = 0.04f + 0.012f * static_cast<float>(std::min<std::size_t>(blow.level, 4));
         motion.push = {blow.direction.x * strength, 0.0f, blow.direction.z * strength};
         motion.pushTime = 0.0f;
-        // Too many marks would hide the skin: the oldest one makes room.
         const auto open = std::ranges::find_if(motion.wounds, [](const Wound &wound) { return wound.closing < 0.0f; });
         if (motion.wounds.size() >= Wound::Most) {
             motion.wounds.erase(motion.wounds.begin());
@@ -125,7 +123,6 @@ namespace gui::scene {
         motion.thoughtTime = shown ? motion.thoughtTime + deltaTime : 0.0f;
         const float step = deltaTime / ThoughtFade;
         motion.thought = std::clamp(motion.thought + (shown ? step : -step), 0.0f, 1.0f);
-        // A message or a ritual takes the place at once: the bubble fades back after it.
         motion.quiet = motion.speaking || motion.ritual ? 0.0f : std::min(1.0f, motion.quiet + step);
     }
 
@@ -164,7 +161,6 @@ namespace gui::scene {
             motion.from.y + (motion.target.y - motion.from.y) * t,
             motion.from.z + (motion.target.z - motion.from.z) * t
         };
-        // Thrown back at once, then it slowly comes back to its place.
         constexpr float PushPeak = 0.07f;
         motion.pushTime += deltaTime;
         const float push = motion.pushTime / PushPeak * std::exp(1.0f - motion.pushTime / PushPeak);
@@ -217,12 +213,10 @@ namespace gui::scene {
         if (t >= 1.0f || lengthSqr <= 0.0f) {
             return;
         }
-        // Closest point of the straight way: far enough, there is nothing to avoid.
         const float nearest = std::clamp(-(from.x * step.x + from.y * step.y) / lengthSqr, 0.0f, 1.0f);
         if (std::hypot(from.x + step.x * nearest, from.y + step.y * nearest) >= obstacle.radius) {
             return;
         }
-        // Turns around the center, by the shorter side, instead of crossing it.
         const float start = std::atan2(from.y, from.x);
         const float angle = start + std::remainder(std::atan2(to.y, to.x) - start, 2.0f * PI) * t;
         const Vector2 straight = relative(motion.current);
@@ -233,7 +227,6 @@ namespace gui::scene {
 
     void AdvanceCorpse(Corpse &corpse, const float deltaTime) {
         corpse.age += deltaTime;
-        // Once the blow has landed, the monster stops where it stands: only the effect goes on.
         if (corpse.peaceful || corpse.age < 0.0f) {
             AdvanceMotion(corpse.motion, deltaTime);
         }
@@ -244,7 +237,6 @@ namespace gui::scene {
         return corpse.age >= (corpse.peaceful ? LeaveDuration : leavesMark ? MarkDuration : DeathDuration);
     }
 
-    // Slow at both ends.
     static float Progress(const float time, const float from, const float to) {
         const float t = std::clamp((time - from) / (to - from), 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);

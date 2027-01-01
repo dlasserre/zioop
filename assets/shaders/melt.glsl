@@ -1,9 +1,7 @@
-// How a creature appears and vanishes. Shared by creature.vs, creature.fs and creature_depth.fs.
-// Everything is measured on the resting shape, so the pattern stays on the skin while the body moves.
-uniform float presence;   // 1: the body is whole, 0: nothing is left of it.
-uniform float rise;       // 1: it comes from the feet to the head, 0: from everywhere at once.
-uniform float shards;     // 1: it breaks into shards, 0: it burns away.
-uniform float restHeight; // Height of the resting shape.
+uniform float presence;
+uniform float rise;
+uniform float shards;
+uniform float restHeight;
 
 const float BURN_EDGE = 0.10;
 
@@ -26,7 +24,6 @@ float meltNoise(vec3 p)
     return mix(mix(near.x, near.y, t.x), mix(near.z, near.w, t.x), t.y);
 }
 
-// How far a point is from the edge of the burning holes. Below 0, it is gone.
 float burnMargin(vec3 rest)
 {
     vec3 p = rest / restHeight + 20.0;
@@ -38,7 +35,7 @@ float burnMargin(vec3 rest)
 struct Shard {
     vec3 middle;
     vec3 random;
-    float border; // Distance to the next shard, 0 on the crack.
+    float border;
 };
 
 Shard findShard(vec3 rest)
@@ -71,13 +68,11 @@ Shard findShard(vec3 rest)
     return shard;
 }
 
-// From 0, still in its place, to 1, gone. Each shard leaves at its own time.
 float shardFlight(Shard shard)
 {
     return clamp((1.0 - presence - shard.random.x * 0.55) / 0.45, 0.0, 1.0);
 }
 
-// "crack" is not 0 on a triangle between two shards. Once they fly, it would be stretched, so it is not drawn.
 bool isGone(vec3 rest, float flight, vec3 crack)
 {
     if (shards > 0.5) {

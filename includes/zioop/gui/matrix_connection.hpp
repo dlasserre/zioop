@@ -35,8 +35,6 @@ namespace gui {
 
         MatrixSnapshot request();
 
-        // Actions of an agent after the given number. A refusal by the server is an error in the result,
-        // not an exception: the connection stays usable for the matrix.
         std::expected<HistoryBatch, std::string> requestHistory(std::size_t agentId, std::size_t since);
 
     private:

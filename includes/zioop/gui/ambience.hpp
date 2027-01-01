@@ -9,8 +9,6 @@
 import std;
 
 namespace gui {
-    // The mood of the place: lights that float in the air, butterflies above some bushes,
-    // and a part of the board where the plants shine at night.
     class Ambience {
     public:
         Ambience() = default;
@@ -18,33 +16,28 @@ namespace gui {
         Ambience &operator=(const Ambience &) = delete;
         ~Ambience() = default;
 
-        // Needs an OpenGL context.
         void load();
 
         void unload();
 
-        // Chooses the places, on a new ground.
         void settle(const Terrain &terrain, std::size_t width, std::size_t height);
 
         void update(float time, float night);
 
         void collectLights(std::vector<PointLight> &lights) const;
 
-        // To call before the ground is drawn.
         void prepare(Lighting &lighting) const;
 
-        // The butterflies, for the shadows and for the picture.
         void draw(const Lighting &lighting, const Camera3D &camera) const;
 
         void drawGlow(const Camera3D &camera, Texture2D glow) const;
 
     private:
-        // A light that hangs in the air, almost still.
         struct Mote {
             Vector3 home;
             float seed;
             float size;
-            bool magic; // Blue or violet, in the zone. The others are golden.
+            bool magic;
         };
 
         struct Cloud {

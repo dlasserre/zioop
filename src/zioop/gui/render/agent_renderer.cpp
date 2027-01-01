@@ -13,7 +13,6 @@ import std;
 
 
 namespace gui::render {
-    // The fire inside a monster beats slowly, and grows before it is spat out. The lightning trembles.
     static float EmberStrength(const scene::AgentMotion &motion, const float time) {
         if (const int lantern = LanternLevel(motion); lantern > 0) {
             const float beat = 0.88f + 0.12f * std::sin(time * 2.1f);
@@ -35,7 +34,6 @@ namespace gui::render {
         return 0.55f * static_cast<float>(level - 1) * beat + (0.8f + 0.25f * static_cast<float>(level)) * FireCharge(motion);
     }
 
-    // Fire burns the skin away, lightning and iron break into shards.
     static Melt BodyMelt(const scene::AgentMotion &motion, const float presence, const bool gentle) {
         const bool storm = StormLevel(motion) > 0;
         const bool forge = ForgeLevel(motion) > 0;
@@ -66,7 +64,6 @@ namespace gui::render {
             const float light = motion.evolutionLight * motion.evolutionLight * 5.0f;
             glow = {glow.x + light, glow.y + 0.85f * light, glow.z + 0.5f * light};
         }
-        // A short flash where the blow lands, with the color of the weapon.
         if (!motion.wounds.empty()) {
             const scene::Wound &last = motion.wounds.back();
             const Vector3 color = last.weapon == scene::Weapon::Lightning ? Vector3{0.3f, 1.0f, 1.2f}
@@ -78,7 +75,6 @@ namespace gui::render {
         return glow;
     }
 
-    // The usual aliens come and go in a beam: a thin bright line that takes the shape of the body.
     static void DrawBeamedBody(const FrameView &view, const scene::AgentMotion &motion, const Vector3 feet,
                                const Vector3 aura, const Vector3 beam, const float presence, const Color tint) {
         if (presence <= 0.0f) {
@@ -160,7 +156,6 @@ namespace gui::render {
             }
             const Vector3 feet = view.corpseFeet(corpse);
             const Color color = TeamColor(corpse.teamId);
-            // The life of the monster goes out while it vanishes.
             const float life = corpse.peaceful ? presence : std::clamp(1.0f - corpse.age / 0.6f, 0.0f, 1.0f);
             const Vector3 glow = Vector3Scale(BodyGlow(motion, corpse.id, view.elapsed), life);
 
@@ -207,12 +202,10 @@ namespace gui::render {
             const float life = corpse.peaceful ? presence : std::clamp(1.0f - corpse.age / 0.6f, 0.0f, 1.0f);
             add(corpse.id, corpse.motion, view.corpseFeet(corpse), presence, life, corpse.peaceful);
         }
-        // From far to near: a bell shows through another one.
         std::ranges::sort(bells, std::ranges::greater{}, [&](const Bell &bell) {
             return Vector3DistanceSqr(view.camera.position, bell.feet);
         });
         for (const Bell &bell: bells) {
-            // The pose is shared by all the monsters of the same kind: it is set again for each of them.
             view.creatures.setPose(*bell.motion->body, FrameView::agentPose(*bell.motion));
             view.creatures.drawGlass(view.lighting, *bell.motion->body, BodyTransform(*bell.motion, bell.feet), bell.glow, bell.ember, bell.melt);
         }

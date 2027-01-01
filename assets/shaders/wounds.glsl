@@ -1,28 +1,25 @@
-// Marks of the blows on the skin. Put after melt.glsl, before creature.fs.
-// They are painted on the resting shape, so they stay on the skin while the body moves.
 #define MAX_WOUNDS 6
 
 uniform int woundCount;
-uniform vec2 woundNeck; // No mark above it, to keep the face clean: height, softness.
-uniform vec4 woundPlace[MAX_WOUNDS]; // Middle on the resting shape, size.
-uniform vec4 woundAxis[MAX_WOUNDS];  // Where the blow came from, kind: 0 claws, 1 fire, 2 lightning, 3 iron, 4 light.
-uniform vec4 woundState[MAX_WOUNDS]; // How open it is, heat, chance, light of the healing.
+uniform vec2 woundNeck;
+uniform vec4 woundPlace[MAX_WOUNDS];
+uniform vec4 woundAxis[MAX_WOUNDS];
+uniform vec4 woundState[MAX_WOUNDS];
 
 struct Skin {
     vec3 albedo;
     vec3 normal;
     float roughness;
-    float open;     // 0 in the hollows.
+    float open;
     float metallic;
-    vec3 light;     // What shines by itself.
+    vec3 light;
 };
 
-// One mark, seen from the front, at one point.
 struct Mark {
-    float height; // Below 0: carved in the skin.
-    float deep;   // Inside of the mark.
-    float edge;   // Skin around it.
-    float glow;   // Where the heat stays.
+    float height;
+    float deep;
+    float edge;
+    float glow;
 };
 
 float woundNoise(vec2 p, float chance)
@@ -30,7 +27,6 @@ float woundNoise(vec2 p, float chance)
     return meltNoise(vec3(p, 0.0) + vec3(40.0 + 7.0 * chance, 40.0, 40.0 + 31.0 * chance));
 }
 
-// Three or four curved cuts, one for each claw. They start wide and end like a needle.
 Mark claws(vec2 p, float open, float chance)
 {
     Mark mark = Mark(0.0, 0.0, 0.0, 0.0);
@@ -56,7 +52,6 @@ Mark claws(vec2 p, float open, float chance)
     return mark;
 }
 
-// Burnt skin that split while it dried: black plates, embers in the cracks.
 Mark burn(vec2 p, float open, float chance)
 {
     float r = length(p) + (woundNoise(p * 2.2, chance) - 0.5) * 0.65 + (woundNoise(p * 6.0, chance) - 0.5) * 0.22;
@@ -86,12 +81,11 @@ Mark burn(vec2 p, float open, float chance)
     mark.height = inside * (-0.030 * crack + 0.014 * plate) + 0.020 * smoothstep(limit - 0.22, limit - 0.04, r) * (1.0 - smoothstep(limit - 0.04, limit + 0.12, r));
     mark.deep = inside;
     mark.edge = 1.0 - smoothstep(limit - 0.05, limit + 0.32, r);
-    float ember = smoothstep(0.38, 0.66, woundNoise(p * 2.6 + 5.0, chance)); // Some cracks are already cold.
+    float ember = smoothstep(0.38, 0.66, woundNoise(p * 2.6 + 5.0, chance));
     mark.glow = inside * crack * (0.06 + 0.94 * ember) * smoothstep(0.0, 0.5, limit - r + 0.25);
     return mark;
 }
 
-// The lightning runs under the skin: a few broken lines that split in two, like bare branches.
 Mark roots(vec2 p, float open, float chance)
 {
     const float COUNT = 6.0;
@@ -102,7 +96,6 @@ Mark roots(vec2 p, float open, float chance)
     vec3 random = meltHash(vec3(number, 5.0, 50.0 * chance));
     float reach = open * (0.55 + 0.45 * random.x);
 
-    // The line changes its direction at each step, never in between.
     float stride = r * 7.0;
     float before = meltHash(vec3(floor(stride), number, 60.0 * chance)).y - 0.5;
     float after = meltHash(vec3(floor(stride) + 1.0, number, 60.0 * chance)).y - 0.5;
@@ -130,12 +123,11 @@ Mark roots(vec2 p, float open, float chance)
     return mark;
 }
 
-// A hot fist of iron: four knuckles printed in the skin, and short cracks all around.
 Mark dent(vec2 p, float open, float chance)
 {
     float turn = 1.1 * (chance - 0.5);
     p = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * p;
-    float nearest = 9.0; // Distance to the closest knuckle, below 0 inside.
+    float nearest = 9.0;
     for (int k = 0; k < 4; k++) {
         float away = float(k) - 1.5;
         vec3 random = meltHash(vec3(float(k), 7.0, 50.0 * chance));
@@ -144,7 +136,7 @@ Mark dent(vec2 p, float open, float chance)
         nearest = min(nearest, 0.15 * (length(q) - 1.0));
     }
     nearest += 0.050 * (woundNoise(p * 6.0, chance) - 0.5);
-    float print = 1.0 - smoothstep(-0.110, 0.010, nearest); // Round like a bowl.
+    float print = 1.0 - smoothstep(-0.110, 0.010, nearest);
     float rim = smoothstep(0.0, 0.025, nearest) * (1.0 - smoothstep(0.025, 0.085, nearest));
 
     float r = length(p * vec2(0.85, 1.25));
@@ -159,17 +151,16 @@ Mark dent(vec2 p, float open, float chance)
     mark.height = open * (-0.085 * print + 0.030 * rim - 0.022 * crack);
     mark.deep = open * max(crack, 0.80 * print);
     mark.edge = open * (1.0 - smoothstep(0.02, 0.42, nearest));
-    float ember = smoothstep(0.42, 0.62, woundNoise(p * 5.0 + 3.0, chance)); // The iron does not burn evenly.
+    float ember = smoothstep(0.42, 0.62, woundNoise(p * 5.0 + 3.0, chance));
     mark.glow = open * max(0.8 * crack, ember * smoothstep(-0.075, -0.025, nearest) * (1.0 - smoothstep(-0.020, 0.012, nearest)));
     return mark;
 }
 
-// A flower of light printed in the skin: five petals, each one with a vein that still shines.
 Mark flower(vec2 p, float open, float chance)
 {
     float r = length(p);
     float place = atan(p.y, p.x) / 6.28318 * 5.0 + chance;
-    float across = fract(place) - 0.5; // From one side of a petal to the other.
+    float across = fract(place) - 0.5;
     float number = mod(floor(place), 5.0);
     float reach = open * (0.82 + 0.20 * meltHash(vec3(number, 11.0, 50.0 * chance)).x);
     float limit = reach * (0.30 + 0.70 * pow(max(cos(across * 3.14159), 0.0), 0.65));
@@ -221,7 +212,6 @@ void paintWounds(inout Skin skin, vec3 rest, vec3 position, float metal)
         vec3 offset = (rest - woundPlace[i].xyz) / size;
         vec3 axis = woundAxis[i].xyz;
         float depth = dot(offset, axis);
-        // Not on the back, nor on an arm in front of the body.
         float seen = smoothstep(0.05, 0.35, dot(restNormal, axis)) * smoothstep(-1.2, -0.8, depth) * below;
         if (seen <= 0.0 || dot(offset, offset) - depth * depth > 1.7) {
             continue;
@@ -233,13 +223,12 @@ void paintWounds(inout Skin skin, vec3 rest, vec3 position, float metal)
         float heat = woundState[i].y;
         Mark mark = markAt(p, i);
 
-        // Slope of the mark, turned into a new direction for the light.
         const float STEP = 0.012;
         vec2 slope = vec2(markAt(p + vec2(STEP, 0.0), i).height, markAt(p + vec2(0.0, STEP), i).height) - mark.height;
         slope *= seen / STEP;
         float slopeX = dot(slope, vec2(dot(restX, right), dot(restX, up)));
         float slopeY = dot(slope, vec2(dot(restY, right), dot(restY, up)));
-        float scale = length(placeX) / max(length(restX), 1e-9); // From the resting shape to the world.
+        float scale = length(placeX) / max(length(restX), 1e-9);
         skin.normal = normalize(abs(area) * skin.normal - sign(area) * scale * (slopeX * towardX + slopeY * towardY));
 
         float deep = mark.deep * seen;
@@ -253,7 +242,6 @@ void paintWounds(inout Skin skin, vec3 rest, vec3 position, float metal)
             skin.metallic = mix(skin.metallic, metal, deep);
             skin.open *= 1.0 - 0.45 * deep * (1.0 - metal);
         } else if (kind < 1.5) {
-            // Heated metal keeps the colours of the fire: straw, purple, then blue.
             vec3 tint = mix(vec3(0.62, 0.36, 0.10), mix(vec3(0.30, 0.08, 0.30), vec3(0.06, 0.13, 0.36), smoothstep(0.45, 0.8, mark.edge)), smoothstep(0.1, 0.5, mark.edge));
             vec3 around = mix(tone * vec3(0.62, 0.30, 0.20), tint, metal);
             vec3 inside = mix(vec3(0.010, 0.008, 0.007), vec3(0.022, 0.018, 0.016), metal);
@@ -280,7 +268,6 @@ void paintWounds(inout Skin skin, vec3 rest, vec3 position, float metal)
             vec3 around = mix(tone * vec3(0.55, 0.30, 0.42), tone * 0.62, metal);
             vec3 inside = mix(vec3(0.10, 0.012, 0.020), vec3(0.05, 0.040, 0.036), metal);
             skin.albedo = mix(mix(tone, around, 0.85 * edge), inside, deep);
-            // The paint is gone where the metal was folded.
             float rim = smoothstep(0.012, 0.026, mark.height) * seen * metal;
             skin.albedo = mix(skin.albedo, vec3(0.70, 0.68, 0.65), 0.8 * rim);
             skin.metallic = mix(skin.metallic, 1.0, rim);

@@ -48,7 +48,6 @@ namespace gui {
             };
         }
 
-        // What the agent looks like now: a monster that evolves keeps its old body until the top of its jump.
         [[nodiscard]] const assets::ModelRender &agentBody(std::size_t id, const AgentView &agent) const {
             const auto motion = scene.motions().find(id);
             return motion == scene.motions().end() ? assets.agent(agent.model, agent.level) : *motion->second.body;

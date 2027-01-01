@@ -12,19 +12,18 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr float Leave = 0.24f; // In seconds, inside the attack movement: the lights fly away,
-        constexpr float Land = 0.40f;  // then reach the target.
+        constexpr float Leave = 0.24f;
+        constexpr float Land = 0.40f;
         constexpr Color White{255, 240, 205, 255};
-        constexpr Color Warm{255, 125, 35, 255}; // Halos: deeper than the light, so the flame keeps its colour.
-        constexpr Color Deep{225, 45, 125, 255}; // Drawn under the light: it shows in front of a bright sky.
+        constexpr Color Warm{255, 125, 35, 255};
+        constexpr Color Deep{225, 45, 125, 255};
 
-        // What changes from one level to the next. Sizes are for a monster one unit tall.
         struct Lamp {
-            float halo;    // Around the flame.
-            int fireflies; // They turn around the bell.
-            int lights;    // They fly to the target.
-            float size;    // Of these lights, in cells.
-            float reach;   // Length of the blow without a target, in cells.
+            float halo;
+            int fireflies;
+            int lights;
+            float size;
+            float reach;
         };
 
         constexpr std::array<Lamp, 4> levels{{
@@ -42,21 +41,20 @@ namespace gui::render {
         struct Jellyfish {
             Vector3 feet{};
             Vector3 flame{};
-            Vector3 tip{}; // Top of the flame.
+            Vector3 tip{};
             std::vector<Vector3> hands{};
             std::vector<Vector3> drops{};
             Vector3 target{};
             float height{};
             Lamp lamp{};
-            float strength{1.0f}; // How much of its light it has.
-            float time{-1.0f};    // Since the start of the attack, below 0 when there is none.
+            float strength{1.0f};
+            float time{-1.0f};
             float charge{};
             int seed{};
 
             [[nodiscard]] float chance(const int k, const unsigned number) const { return hash01(seed + k * 31, k, number); }
         };
 
-        // Puts the lights of a monster in the world, for the pose of this picture.
         void place(const FrameView &view, Jellyfish &jelly, const scene::AgentMotion &motion) {
             const auto &sockets = motion.body->lamp;
             const std::vector<Vector3> bones = BonePlaces(view, motion, jelly.feet);
@@ -67,7 +65,6 @@ namespace gui::render {
             std::ranges::transform(sockets.drops, std::back_inserter(jelly.drops), at);
         }
 
-        // Fireflies live around the bell. Each one follows its own slow curve.
         void drawFireflies(const FrameView &view, const Jellyfish &jelly) {
             for (int k = 0; k < jelly.lamp.fireflies; ++k) {
                 const float clock = view.elapsed * (0.35f + 0.30f * jelly.chance(k, 1487)) + 40.0f * jelly.chance(k, 1489);
@@ -94,7 +91,6 @@ namespace gui::render {
             for (const Vector3 &drop: jelly.drops) {
                 DrawGlow(view, drop, jelly.height * 0.15f, Warm, 1.6f * shine + 0.4f * jelly.charge);
             }
-            // The light gathers in the flame before the blow.
             for (int k = 0; jelly.charge > 0.0f && k < 6 + 2 * jelly.lamp.lights; ++k) {
                 const float life = (jelly.time - 0.12f * jelly.chance(k, 1511)) / 0.15f;
                 if (life > 0.0f && life < 1.0f) {
@@ -105,7 +101,6 @@ namespace gui::render {
             }
         }
 
-        // Lights leave the flame, the hands and the pearls. Each one draws a curve in the air, then they all land together.
         void drawFlight(const FrameView &view, const Jellyfish &jelly, const bool light) {
             if (jelly.time < Leave || jelly.time > Land + 0.20f) {
                 return;
@@ -126,7 +121,6 @@ namespace gui::render {
                 const Vector3 way = Vector3Subtract(jelly.target, from);
                 const float far = Vector3Length(way);
                 const Vector3 side = Vector3Normalize({way.z, 0.0f, -way.x});
-                // Two pulls bend the way: out of the bell first, then back on the target.
                 const Vector3 bend = Vector3Add(Vector3Scale(side, far * 1.5f * (jelly.chance(k, 1553) - 0.5f)),
                                                 {0.0f, far * (0.05f + 0.75f * jelly.chance(k, 1559)), 0.0f});
                 std::vector<Vector3> points;
@@ -156,7 +150,6 @@ namespace gui::render {
         if (!motion.body || motion.body->lamp.mouth < 0) {
             return 0;
         }
-        // The new level only shows once the new body is there.
         const int level = static_cast<int>(motion.level) - (motion.evolution ? 1 : 0);
         return std::clamp(level, 1, static_cast<int>(levels.size()));
     }
@@ -181,7 +174,6 @@ namespace gui::render {
 
     void DrawLantern(const FrameView &view, const float night) {
         std::vector<Jellyfish> jellies;
-        // Strength: how much of its light a monster has. It comes after the body, and dies before it.
         const auto add = [&](const std::size_t id, const scene::AgentMotion &motion, const Vector3 feet, const float strength) {
             if (LanternLevel(motion) == 0 || strength <= 0.0f) {
                 return;

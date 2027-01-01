@@ -13,15 +13,14 @@ namespace gui {
     namespace {
         constexpr int ANGLES = 1440;
         constexpr float TURN = 2.0f * PI;
-        constexpr float WIDTH = 0.44f; // Half of the brook.
-        constexpr float SPEED = 0.95f, GRAVITY = 5.0f, FALLING = 2.7f; // Of the water, in cells and seconds.
+        constexpr float WIDTH = 0.44f;
+        constexpr float SPEED = 0.95f, GRAVITY = 5.0f, FALLING = 2.7f;
 
         float smooth(const float t) {
             const float x = Clamp(t, 0.0f, 1.0f);
             return x * x * (3.0f - 2.0f * x);
         }
 
-        // Smooth random value between -1 and 1.
         float noise(const Vector3 p, const unsigned seed) {
             const float fx = std::floor(p.x), fy = std::floor(p.y), fz = std::floor(p.z);
             const int x = static_cast<int>(fx), y = static_cast<int>(fy) * 7919, z = static_cast<int>(fz);
@@ -42,7 +41,6 @@ namespace gui {
             return sum;
         }
 
-        // Sharp crests, like split stone: 0 in the cracks, 1 on the edges.
         float split(Vector3 p, const int octaves, const unsigned seed) {
             float sum = 0.0f, weight = 0.55f;
             for (int i = 0; i < octaves; ++i, weight *= 0.45f, p = Vector3Scale(p, 2.17f)) {
@@ -83,7 +81,7 @@ namespace gui {
     void Island::unload() {
         clear();
         if (m_shader.id != 0) {
-            UnloadMaterial(m_material); // With its shader and its textures.
+            UnloadMaterial(m_material);
             m_shader = {};
             UnloadShader(m_waterShader);
             UnloadTexture(m_puff);
@@ -111,7 +109,6 @@ namespace gui {
         for (int i = 0; i < ANGLES; ++i) {
             const float angle = static_cast<float>(i) / ANGLES * TURN;
             const Vector2 way{std::cos(angle), std::sin(angle)};
-            // Bays and headlands, then small notches.
             const float margin = std::min(11.5f, 9.6f + 2.6f * cloudy({way.x * 2.1f + 9.0f, 0.5f, way.y * 2.1f + 9.0f}, 2, 311)
                                  + 1.0f * cloudy({way.x * 9.0f + 40.0f, 0.5f, way.y * 9.0f + 40.0f}, 3, 331));
             float near = 0.0f, far = half.x + half.y + 20.0f;
@@ -167,7 +164,7 @@ namespace gui {
             if (bend < bends) {
                 const Vector2 *point = path.data() + bend;
                 p = Vector2Add(from, GetSplinePointCatmullRom(point[0], point[1], point[2], point[3], t));
-            } else { // The edge is still far: straight on.
+            } else {
                 p = {m_stream.back().x + m_out.x * 0.05f, m_stream.back().z + m_out.y * 0.05f};
             }
             if (inside(p.x, p.y) < 0.02f && m_stream.size() > 1) {
@@ -189,7 +186,7 @@ namespace gui {
         Near near{1000.0f, 0.0f, 0.0f};
         constexpr float margin = 3.0f;
         if (x < m_banks.min.x - margin || x > m_banks.max.x + margin || z < m_banks.min.y - margin || z > m_banks.max.y + margin) {
-            return near; // Far from the water.
+            return near;
         }
         float along = 0.0f;
         for (std::size_t i = 0; i < m_stream.size(); i += 2) {
@@ -215,7 +212,6 @@ namespace gui {
         return Lerp(std::min(natural, dug), dug, smooth((along - 0.8f) / 1.0f));
     }
 
-    // The current of the brook, just over its water, then three sheets that fall in the void. See fall.fs for the coordinates.
     void Island::buildWater() {
         constexpr int across = 9, drops = 90, sheets = 3;
         const int brook = static_cast<int>(m_stream.size());
@@ -299,16 +295,16 @@ namespace gui {
                       const std::function<float(float)> &outline, const Heights &top) {
         struct Point {
             Vector3 position, normal;
-            Vector2 under; // Depth under the edge, and distance back from it.
-            float open;    // 0 at the bottom of a crack.
+            Vector2 under;
+            float open;
         };
         const std::size_t width = static_cast<std::size_t>(columns);
         std::vector<Point> points(width * static_cast<std::size_t>(rows));
-        const float size = std::min(depth / 9.0f, 1.0f); // The small rocks have small details.
+        const float size = std::min(depth / 9.0f, 1.0f);
 
         std::vector<int> all(width);
         std::ranges::iota(all, 0);
-        std::for_each(std::execution::par, all.begin(), all.end(), [&](const int i) { // Each column on its own.
+        std::for_each(std::execution::par, all.begin(), all.end(), [&](const int i) {
             const float angle = static_cast<float>(i) / static_cast<float>(columns) * TURN;
             const Vector2 way{std::cos(angle), std::sin(angle)};
             const float edge = outline(angle);
@@ -316,19 +312,17 @@ namespace gui {
             for (int j = 0; j < rows; ++j) {
                 Point &point = points[static_cast<std::size_t>(j) * width + static_cast<std::size_t>(i)];
                 if (j < 2) {
-                    // Hidden under the grass: closes the gap.
                     const float r = edge - (j == 0 ? 0.35f : 0.06f);
                     const Vector2 at{middle.x + way.x * r, middle.z + way.y * r};
                     point = {{at.x, top(at.x, at.y) - (j == 0 ? 0.10f : 0.03f), at.y}, {}, {0.0f, 0.0f}, 1.0f};
                     continue;
                 }
                 const float t = static_cast<float>(j - 1) / static_cast<float>(rows - 2);
-                const float u = std::pow(t, 1.25f); // More points near the edge.
+                const float u = std::pow(t, 1.25f);
                 const float shape = std::pow(1.0f - std::pow(u, 1.35f), 0.74f);
                 const Vector3 flat{way.x * edge * shape, -u * depth, way.y * edge * shape};
                 const Vector3 p = Vector3Scale(flat, 1.0f / size);
 
-                // Hanging peaks, tall buttresses, ledges, then cracks.
                 const float started = smooth(u * depth / size / 1.6f);
                 const float peak = std::pow(1.0f - std::abs(noise({p.x * 0.17f + 3.0f, 0.5f, p.z * 0.17f + 3.0f}, seed)), 2.2f);
                 const float buttress = split({p.x * 0.42f, p.y * 0.10f, p.z * 0.42f}, 3, seed + 3);
@@ -337,12 +331,11 @@ namespace gui {
                 const float lump = cloudy({p.x * 0.22f, p.y * 0.22f, p.z * 0.22f}, 2, seed + 13);
 
                 const float out = size * (started * (1.7f * lump + 1.9f * (buttress - 0.30f) - 0.9f * (ledge - 0.24f)) + (0.25f + 0.75f * started) * 0.62f * (crack - 0.26f))
-                                  - 0.55f * size * smooth(u * depth / size / 0.5f); // Undercut: the grass leans over the void.
-                // Behind the falling water, the cliff stays back.
+                                  - 0.55f * size * smooth(u * depth / size / 0.5f);
                 const float near = std::hypot(middle.x + way.x * edge - m_stream.back().x, middle.z + way.y * edge - m_stream.back().z);
                 const float push = Lerp(std::min(out, -0.35f), out, smooth((near - 0.7f) / 1.8f));
                 const Vector3 away = Vector3Normalize({way.x, -0.15f - 1.6f * u * u, way.y});
-                const float keep = smooth((1.0f - u) * 12.0f); // All the columns meet at the tip.
+                const float keep = smooth((1.0f - u) * 12.0f);
                 const float sink = u * (0.25f + 1.05f * peak) + 0.04f * started * (crack - 0.26f);
                 point.position = {
                     middle.x + flat.x + away.x * push * keep, lip - 0.07f - depth * sink + away.y * push * keep, middle.z + flat.z + away.z * push * keep
@@ -365,7 +358,6 @@ namespace gui {
             at(i, rows - 1).normal = {0.0f, -1.0f, 0.0f};
         }
 
-        // Cut in slices: the indices of a mesh only have 16 bits.
         constexpr int slice = 128;
         for (int first = 0; first < columns; first += slice) {
             const int wide = slice + 1;
@@ -419,7 +411,6 @@ namespace gui {
         rlEnableDepthMask();
     }
 
-    // The fall turns to mist before it reaches the clouds.
     void Island::drawMist(const Camera3D &camera, const float time, const float night) const {
         const Vector3 lip = m_stream.back();
         BeginBlendMode(BLEND_ALPHA);

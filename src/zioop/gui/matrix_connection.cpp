@@ -139,7 +139,6 @@ namespace gui {
             });
         }
 
-        // An older server does not send any box.
         const auto &data = matrix.at("data");
         if (const auto boxes = data.find("boxes"); boxes != data.end()) {
             if (!boxes->is_array()) {
@@ -172,7 +171,6 @@ namespace gui {
         return snapshot;
     }
 
-    // To be replaced by Protocol::MessageType::GET_HISTORY once the server declares it.
     static constexpr auto GET_HISTORY = static_cast<network::Protocol::MessageType>(15);
 
     template<typename T>

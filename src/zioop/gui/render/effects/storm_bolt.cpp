@@ -13,17 +13,16 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr float StrikeStart = 0.27f; // In seconds, inside the attack movement.
+        constexpr float StrikeStart = 0.27f;
         constexpr float StrikeEnd = 0.54f;
 
-        // What changes from one level to the next.
         struct Voltage {
-            float halo;   // Glow around each bulb, for a monster one unit tall.
-            float arcs;   // Share of the time with an arc between the bulbs.
-            int crystals; // Arcs that run on the back.
+            float halo;
+            float arcs;
+            int crystals;
             int sparks;
-            float reach;  // Length of the strike without a target, in cells.
-            float width;  // Width of the strike, in cells.
+            float reach;
+            float width;
             int branches;
         };
 
@@ -44,7 +43,6 @@ namespace gui::render {
             return attacking ? static_cast<float>(motion.frame) / 60.0f + motion.animationTimer : -1.0f;
         }
 
-        // The bolt points of one monster, placed in the world for the pose of this picture.
         struct BoltPoints {
             std::array<Vector3, assets::BoltSockets::Back> back{};
             std::array<Vector3, 2> antenna{};
@@ -72,13 +70,12 @@ namespace gui::render {
             BoltPoints points;
             Voltage voltage;
             Vector3 target{};
-            float time{-1.0f}; // Since the start of the attack, below 0 when there is none.
+            float time{-1.0f};
             float charge{};
             float strike{};
             int seed{};
         };
 
-        // Bulbs, sparks and small arcs of a monster that stands or walks.
         void drawBody(const FrameView &view, const Lightning &lightning, const Charged &monster, const float night) {
             const auto &[points, voltage, target, time, charge, strike, seed] = monster;
             const float height = points.height;
@@ -97,7 +94,6 @@ namespace gui::render {
             }
             for (int k = 0; k < voltage.crystals; ++k) {
                 if (hash01(beat, k, 929) < 0.45f + charge) {
-                    // Along the back, then from the last crystal to the tail.
                     const auto next = static_cast<std::size_t>(k) + 1;
                     const Vector3 end = next < points.back.size() ? points.back[next] : points.tail;
                     lightning.arc(points.back[next - 1], end, width * 0.8f, 0.5f, seed + 31 * k, 0.8f);
@@ -118,15 +114,13 @@ namespace gui::render {
             }
         }
 
-        // The strike: both antennae meet in front of the mouth, then the bolt runs to the target.
         void drawStrike(const Lightning &lightning, const Charged &monster, const float night) {
             const auto &[points, voltage, target, time, charge, strike, seed] = monster;
             const Vector3 way = Vector3Subtract(target, points.mouth);
             const Vector3 meeting = Vector3Add(points.mouth, Vector3Scale(way, 0.12f));
             const float width = voltage.width;
-            const float run = ramp(time, StrikeStart, StrikeStart + 0.05f); // The bolt needs an instant to get there.
+            const float run = ramp(time, StrikeStart, StrikeStart + 0.05f);
             const Vector3 head = Vector3Lerp(meeting, target, run);
-            // It strikes three times: bright, then weaker, then bright again.
             const float flash = strike * (0.72f + 0.28f * std::cos((time - StrikeStart) * 2.0f * PI / 0.09f));
 
             for (int k = 0; k < 2; ++k) {
@@ -145,7 +139,6 @@ namespace gui::render {
                 lightning.arc(foot, end, width * 0.5f, 0.35f, seed + 503 * (k + 1), 0.6f * strike);
             }
 
-            // The blow: a flash, short arcs that hold the target, and sparks thrown all around.
             const float blow = run * strike;
             lightning.glow(target, width * 13.0f, Lightning::Cold, (0.35f + 0.25f * night) * blow);
             lightning.glow(target, width * 5.0f, Lightning::Core, 0.8f * flash * run);
@@ -172,7 +165,6 @@ namespace gui::render {
         if (!motion.body || motion.body->bolt.mouth < 0) {
             return 0;
         }
-        // The new level only shows once the new body is there.
         const int level = static_cast<int>(motion.level) - (motion.evolution ? 1 : 0);
         return std::clamp(level, 1, static_cast<int>(levels.size()));
     }
@@ -198,12 +190,10 @@ namespace gui::render {
 
     void DrawStorm(const FrameView &view, const float night) {
         std::vector<Charged> monsters;
-        // Strength: how much of its lightning a monster has. It comes after the body, and dies before it.
         const auto add = [&](const std::size_t id, const scene::AgentMotion &motion, const Vector3 feet, const float strength) {
             if (StormLevel(motion) == 0 || strength <= 0.0f) {
                 return;
             }
-            // The pose is shared by all the monsters of the same kind: it is set again for each of them.
             view.creatures.setPose(*motion.body, FrameView::agentPose(motion));
             Voltage voltage = levels[static_cast<std::size_t>(StormLevel(motion) - 1)];
             voltage.halo *= strength;

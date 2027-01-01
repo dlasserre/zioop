@@ -5,8 +5,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runtimeEnvironment } from "./brain.js";
 
-// Dedicated Codex home (clients/ai/.codex): the ChatGPT login survives between games
-// without inheriting the settings, plugins and MCP servers of the personal ~/.codex.
 export const CHATGPT_HOME = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".codex");
 
 function codexLogin(args: string[], home: string, stdio: "inherit" | "ignore"): boolean {

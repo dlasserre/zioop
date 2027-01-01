@@ -24,10 +24,8 @@ namespace gui {
         Terrain &operator=(const Terrain &) = delete;
         ~Terrain() = default;
 
-        // Calls "loaded" after each file.
         void loadProps(const std::function<void()> &loaded);
 
-        // True when it builds a new ground.
         bool ensure(std::size_t width, std::size_t height, Texture2D texture);
 
         [[nodiscard]] float heightAt(float x, float z) const;
@@ -38,8 +36,6 @@ namespace gui {
 
         void drawGlow(const Camera3D &camera, float time, float night) const;
 
-        // The filmed fire, also used by the monsters. Between beginFlames and endFlames, the red of the color
-        // is the start in the film, the green the brightness and the blue what is left of the flame.
         void beginFlames(float time) const;
 
         void endFlames() const;
@@ -54,18 +50,14 @@ namespace gui {
 
         void collectLights(std::vector<PointLight> &lights, float time, float night) const;
 
-        // The water and the fires, for the ears.
         [[nodiscard]] std::vector<audio::SoundSource> soundSources() const;
 
-        // The top of each bush of the island.
         [[nodiscard]] std::vector<Vector3> bushes() const;
 
-        // One of the rocks of the landscape.
         [[nodiscard]] const LoadedModel &rock(int seed) const;
 
         void unload();
 
-        // The fountain, that the monsters must walk around.
         [[nodiscard]] std::optional<scene::Obstacle> obstacle() const;
 
     private:
@@ -81,7 +73,7 @@ namespace gui {
 
         struct Flame {
             Vector3 position;
-            Vector3 foot; // Bottom center of the filmed flame.
+            Vector3 foot;
             bool torch;
             float size;
             float lightRadius;
@@ -104,7 +96,6 @@ namespace gui {
 
         void layArena();
 
-        // The meadow, the trees and the loose stones of the small islands.
         void dressIslets();
 
         bool place(Kind kind, float roll, Vector3 position, float height, float angle);
@@ -121,7 +112,7 @@ namespace gui {
 
         [[nodiscard]] Mesh buildIslet(const Island::Islet &islet) const;
         [[nodiscard]] Mesh buildChunk(int cx0, int cz0, int cellsX, int cellsZ) const;
-        [[nodiscard]] float naturalHeightAt(float x, float z) const; // Before the pond is dug.
+        [[nodiscard]] float naturalHeightAt(float x, float z) const;
         [[nodiscard]] float outsideDistance(float x, float z) const;
         [[nodiscard]] Vector3 normalAt(float x, float z) const;
         [[nodiscard]] float meadowAt(float x, float z, float bare) const;

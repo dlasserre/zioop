@@ -8,13 +8,12 @@ import std;
 namespace gui {
     struct LoadedModel {
         Model model{};
-        Model far{}; // Same model with fewer triangles, from the "far" folder. Often empty.
+        Model far{};
         std::vector<float> emissive;
         BoundingBox bounds{};
         ModelAnimation *animations{nullptr};
         int animationCount{0};
 
-        // The model to draw at this distance from the camera, in cells.
         [[nodiscard]] const Model &at(const float distance) const {
             constexpr float farDistance = 6.0f;
             return far.meshCount > 0 && distance > farDistance ? far : model;

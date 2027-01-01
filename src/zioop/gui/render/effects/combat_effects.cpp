@@ -20,7 +20,7 @@ namespace gui::render {
 
         struct WeaponLook {
             Color color;
-            Color deep; // Drawn under the light: it shows in front of a bright sky.
+            Color deep;
         };
 
         WeaponLook lookOf(const Weapon weapon) {
@@ -34,17 +34,16 @@ namespace gui::render {
             return {{255, 95, 80, 255}, {175, 8, 14, 255}};
         }
 
-        // One blow that has landed.
         struct Impact {
             Weapon weapon{};
             float level{1.0f};
             float age{};
             float height{};
             Vector3 feet{};
-            Vector3 heart{};     // Where it hits the body, a little closer to the eye.
+            Vector3 heart{};
             Vector3 direction{};
             int seed{};
-            std::vector<Vector3> points{}; // Places on the body, empty once it is dead.
+            std::vector<Vector3> points{};
 
             [[nodiscard]] float chance(const int k, const unsigned number) const { return hash01(seed + k * 31, k, number); }
         };
@@ -81,14 +80,12 @@ namespace gui::render {
             return impacts;
         }
 
-        // Right and up, as the eye sees them.
         std::pair<Vector3, Vector3> screenAxes(const FrameView &view) {
             const Vector3 forward = Vector3Normalize(Vector3Subtract(view.camera.target, view.camera.position));
             const Vector3 right = Vector3Normalize(Vector3CrossProduct(forward, view.camera.up));
             return {right, Vector3CrossProduct(right, forward)};
         }
 
-        // The feet dig into the ground: many small puffs run away close to it. Only with BLEND_ALPHA_PREMULTIPLY.
         void drawDust(const FrameView &view, const Impact &impact, const float night) {
             const int puffs = 34 + 14 * static_cast<int>(impact.level);
             for (int k = 0; k < puffs; ++k) {
@@ -109,7 +106,6 @@ namespace gui::render {
             }
         }
 
-        // A small stone with eight faces, each one with its own light.
         void drawClod(const Vector3 middle, const float size, const float spin, const Color color) {
             const Vector3 right = Vector3Scale({std::cos(spin), 0.35f * std::sin(spin * 1.3f), std::sin(spin)}, size);
             const Vector3 front = Vector3Scale(Vector3Normalize(Vector3CrossProduct(right, {0.3f, 1.0f, 0.1f})), size * 0.75f);
@@ -122,7 +118,7 @@ namespace gui::render {
                 const float sun = std::max(0.0f, Vector3DotProduct(out, {0.45f, 0.80f, 0.40f}));
                 const Color tone = ColorBrightness(color, -0.55f + 0.75f * sun);
                 rlColor4ub(tone.r, tone.g, tone.b, tone.a);
-                const bool turned = sides[0] * sides[1] * sides[2] < 0.0f; // Each face shows its outside.
+                const bool turned = sides[0] * sides[1] * sides[2] < 0.0f;
                 for (const std::size_t k: turned ? std::array<std::size_t, 3>{0, 2, 1} : std::array<std::size_t, 3>{0, 1, 2}) {
                     const Vector3 point = Vector3Add(middle, offsets[k]);
                     rlVertex3f(point.x, point.y, point.z);
@@ -131,7 +127,6 @@ namespace gui::render {
             rlEnd();
         }
 
-        // Clods of earth and blades of grass jump, then fall back.
         void drawClods(const FrameView &view, const Impact &impact, const float night) {
             const float fade = 1.0f - Ramp(impact.age, 0.75f, 1.05f);
             const int clods = 16 + 8 * static_cast<int>(impact.level);
@@ -155,7 +150,6 @@ namespace gui::render {
             }
         }
 
-        // A thin circle of light runs on the ground.
         void drawShock(const FrameView &view, const Impact &impact, const bool light) {
             const float wide = impact.age / 0.34f;
             if (wide >= 1.0f) {
@@ -169,7 +163,6 @@ namespace gui::render {
             }
         }
 
-        // A star with long thin points, for an instant.
         void drawFlash(const FrameView &view, const Impact &impact, const bool light) {
             const float shine = 1.0f - Ramp(impact.age, 0.02f, 0.17f);
             if (shine <= 0.0f) {
@@ -194,7 +187,6 @@ namespace gui::render {
             }
         }
 
-        // Three claws go through the air: each one draws a thin crescent.
         void drawSlashes(const FrameView &view, const Impact &impact, const bool light) {
             const float drawn = Ramp(impact.age, -0.03f, 0.09f);
             const float shine = 1.0f - Ramp(impact.age, 0.12f, 0.34f);
@@ -212,7 +204,7 @@ namespace gui::render {
                 std::vector<Vector3> points;
                 std::vector<float> widths;
                 for (int k = 0; k <= steps; ++k) {
-                    const float t = static_cast<float>(k) / steps * drawn; // The end of the line follows the claw.
+                    const float t = static_cast<float>(k) / steps * drawn;
                     const float along = 1.0f - 2.0f * t;
                     const float x = side * (along * 0.62f + away * 0.26f);
                     const float y = along * 0.80f - away * 0.13f;
@@ -229,7 +221,6 @@ namespace gui::render {
             }
         }
 
-        // Small splinters torn off by the claws.
         void drawSplinters(const FrameView &view, const Impact &impact) {
             const auto [right, up] = screenAxes(view);
             for (int k = 0; k < 10 + 5 * static_cast<int>(impact.level); ++k) {
@@ -246,7 +237,6 @@ namespace gui::render {
             }
         }
 
-        // Place number k where the body still burns or crackles.
         std::optional<Vector3> sore(const Impact &impact, const int k) {
             if (impact.points.empty()) {
                 return {};
@@ -262,7 +252,6 @@ namespace gui::render {
             return {};
         }
 
-        // Fire still licks the skin for a moment. Only between beginFlames and endFlames.
         void drawLickingFlames(const FrameView &view, const Impact &impact) {
             for (int k = 0; k < 3 + static_cast<int>(impact.level); ++k) {
                 const float strength = Wave(impact.age, 0.02f, 0.18f, 0.5f + 0.4f * impact.chance(k, 1321), 1.0f + 0.5f * impact.chance(k, 1327));
@@ -275,7 +264,6 @@ namespace gui::render {
             }
         }
 
-        // What remains of the storm jumps from one place of the body to another.
         void drawLeftArcs(const Lightning &lightning, const Impact &impact) {
             const float strength = Wave(impact.age, 0.0f, 0.05f, 0.45f, 1.15f);
             const int beat = static_cast<int>(impact.age * 13.0f);
@@ -287,7 +275,6 @@ namespace gui::render {
             }
         }
 
-        // The hot dent smokes.
         void drawDentSteam(const FrameView &view, const Impact &impact, const float night) {
             for (int k = 0; k < 9; ++k) {
                 const float life = (impact.age - 0.12f - 0.09f * static_cast<float>(k)) / 0.7f;
@@ -299,7 +286,6 @@ namespace gui::render {
             }
         }
 
-        // A thin petal of light: a clear middle and a bright edge, seen from both sides.
         void drawPetal(const std::vector<Vector3> &points, const std::vector<float> &widths, const float angle, const Color color) {
             constexpr std::array<float, 7> across{-1.0f, -0.93f, -0.82f, 0.0f, 0.82f, 0.93f, 1.0f};
             constexpr std::array<float, 7> light{0.0f, 1.0f, 0.34f, 0.16f, 0.34f, 1.0f, 0.0f};
@@ -320,7 +306,6 @@ namespace gui::render {
             rlEnd();
         }
 
-        // A big flower of light opens around the victim: pink petals outside, golden ones inside.
         void drawBloom(const FrameView &view, const Impact &impact, const bool light) {
             const float open = Ramp(impact.age, 0.0f, 0.26f);
             const float shine = 1.0f - Ramp(impact.age, 0.38f, 0.90f);
@@ -339,7 +324,6 @@ namespace gui::render {
                     std::vector<float> widths;
                     for (int step = 0; step <= steps; ++step) {
                         const float t = static_cast<float>(step) / steps;
-                        // Closed, a petal stands up. Open, it leans outside and its tip bends down.
                         const float lean = (inner ? 0.62f : 1.0f) * open;
                         const float far = size * (0.18f + lean * 0.75f * std::pow(t, 0.8f));
                         const float up = size * (inner ? 1.0f : 0.72f) * (0.35f + 0.65f * open) * std::sin(t * (1.45f + 0.55f * lean));
@@ -348,7 +332,6 @@ namespace gui::render {
                     }
                     drawPetal(points, widths, angle, light ? Fade(color, 0.85f * shine) : Fade(lookOf(impact.weapon).deep, 0.75f * shine));
                     if (light) {
-                        // The vein in the middle.
                         std::ranges::for_each(widths, [](float &width) { width *= 0.09f; });
                         DrawBand(view, points, widths, Fade(color, 0.8f * shine));
                     }
@@ -356,7 +339,6 @@ namespace gui::render {
             }
         }
 
-        // Golden pollen leaves the flower and climbs slowly.
         void drawPollen(const FrameView &view, const Impact &impact) {
             for (int k = 0; k < 16 + 12 * static_cast<int>(impact.level); ++k) {
                 const float life = (impact.age - 0.03f - 0.25f * impact.chance(k, 1571)) / (0.6f + 0.6f * impact.chance(k, 1579));
@@ -373,7 +355,6 @@ namespace gui::render {
             }
         }
 
-        // One monster that drinks magic water.
         struct Bath {
             float age{};
             float height{};
@@ -402,11 +383,10 @@ namespace gui::render {
             return baths;
         }
 
-        // Two ribbons of water climb around the body.
         void drawRibbons(const FrameView &view, const Bath &bath, const bool light) {
             constexpr int steps = 40;
-            const float head = Ramp(bath.age, 0.05f, 1.05f);       // They climb,
-            const float tail = Ramp(bath.age, 0.70f, 1.65f);       // then leave by the top.
+            const float head = Ramp(bath.age, 0.05f, 1.05f);
+            const float tail = Ramp(bath.age, 0.70f, 1.65f);
             if (tail >= head) {
                 return;
             }
@@ -433,7 +413,6 @@ namespace gui::render {
         }
 
         void drawBath(const FrameView &view, const Bath &bath, const float night) {
-            // The water spreads on the ground in three circles.
             for (int k = 0; k < 3; ++k) {
                 const float wide = (bath.age - 0.22f * static_cast<float>(k)) / 0.9f;
                 if (wide > 0.0f && wide < 1.0f) {
@@ -442,7 +421,6 @@ namespace gui::render {
             }
             const Vector3 heart = Vector3Add(bath.feet, {0.0f, bath.height * 0.5f, 0.0f});
             DrawGlow(view, heart, bath.height * 2.0f, Water, (0.10f + 0.20f * night) * Wave(bath.age, 0.1f, 0.7f, 1.2f, 1.9f));
-            // Drops: a round body and a small bright point.
             for (int k = 0; k < 34; ++k) {
                 const auto chance = [&](const unsigned number) { return hash01(bath.seed + k, k, number); };
                 const float life = (bath.age - 0.95f * chance(1367)) / (0.55f + 0.4f * chance(1373));
@@ -456,7 +434,6 @@ namespace gui::render {
                 DrawGlow(view, place, 0.034f, Water, shine);
                 DrawGlow(view, place, 0.013f, Foam, shine);
             }
-            // The body is well again: it twinkles.
             const auto [right, up] = screenAxes(view);
             for (int k = 0; k < 7; ++k) {
                 const auto chance = [&](const unsigned number) { return hash01(bath.seed + 60 + k, k, number); };
@@ -477,7 +454,6 @@ namespace gui::render {
             }
         }
 
-        // A straight line of light that lies on the ground.
         void drawGroundLine(const FrameView &view, const Vector3 from, const Vector3 to, const float width, const Color color) {
             const Vector3 side = Vector3Scale(Vector3Normalize({to.z - from.z, 0.0f, from.x - to.x}), width * 0.5f);
             constexpr int steps = 6;
@@ -500,7 +476,6 @@ namespace gui::render {
             rlSetTexture(0);
         }
 
-        // The circle where a monster calls another one: two rings, a star that turns, and signs around it.
         void drawCircle(const FrameView &view, const Vector3 feet, const float radius, const float turn, const float shine, const Color color) {
             if (shine <= 0.0f) {
                 return;
@@ -519,7 +494,6 @@ namespace gui::render {
                 drawGroundLine(view, at(angle, 0.74f), at(other, 0.74f), 0.040f, bright);
                 drawGroundLine(view, at(angle, 0.74f), at(other, 0.74f), 0.013f, white);
             }
-            // Each sign is made of three short strokes, never the same.
             constexpr int signs = 12;
             for (int k = 0; k < signs; ++k) {
                 const float angle = -0.6f * turn + static_cast<float>(k) * 2.0f * PI / signs;
@@ -532,7 +506,6 @@ namespace gui::render {
             }
         }
 
-        // The light that flies to the place of the new monster.
         void drawComet(const FrameView &view, const Vector3 from, const Vector3 to, const float flight, const Color color, const bool light) {
             constexpr int steps = 26;
             const float high = 0.45f + 0.16f * Vector3Distance(from, to);
@@ -562,7 +535,6 @@ namespace gui::render {
                 DrawGlow(view, points.back(), 0.26f, color, 0.9f);
                 DrawGlow(view, points.back(), 0.09f, WHITE, 1.0f);
             }
-            // Sparks fall from its trail.
             for (int k = 0; k < 40; ++k) {
                 const float leave = hash01(k, 3, 1447);
                 const float life = (flight - leave) / 0.7f;
@@ -589,7 +561,6 @@ namespace gui::render {
                        shine * open * (1.0f - Ramp(call.age, 0.95f, 1.6f)), color);
             const Vector3 top = Vector3Add(feet, {0.0f, height * 1.25f, 0.0f});
             if (light) {
-                // The light gathers above the head.
                 const float ready = Wave(call.age, 0.05f, scene::Call::Leave - 0.02f, scene::Call::Leave, scene::Call::Leave + 0.10f);
                 DrawGlow(view, top, 0.30f * ready, color, ready);
                 DrawGlow(view, top, 0.10f * ready, WHITE, ready);
@@ -619,7 +590,6 @@ namespace gui::render {
         if (impacts.empty() && baths.empty() && calls.empty()) {
             return;
         }
-        // Everything that shines is drawn twice: a deep color that shows by day, then the light itself.
         const auto drawShining = [&](const bool light) {
             const Lightning lightning(view, light);
             for (const Impact &impact: impacts) {

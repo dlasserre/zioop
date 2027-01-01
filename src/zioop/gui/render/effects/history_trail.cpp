@@ -13,7 +13,6 @@ namespace gui::render {
         constexpr std::size_t MAX_CELLS = 24;
         constexpr float DOT_SPACING = 0.2f;
 
-        // Drawn over the grass, the trees and the agents: the path must stay readable.
         class OverlayScope {
         public:
             OverlayScope() {
@@ -37,7 +36,6 @@ namespace gui::render {
             return {x, view.terrain.heightAt(x, z) + 0.05f, z};
         }
 
-        // The last cells visited, oldest first.
         std::vector<Vector2> VisitedCells(const std::span<const ActionView> path) {
             std::vector<Vector2> cells;
             for (const auto &action: path | std::views::reverse) {
@@ -98,7 +96,7 @@ namespace gui::render {
         for (std::size_t i = 1; i < cells.size(); ++i) {
             const float distance = Vector2Distance(cells[i - 1], cells[i]);
             if (distance > zioop::CELL_SIZE * 1.5f) {
-                continue; // Not a step: the agent went through an edge of the map.
+                continue;
             }
             const int count = std::max(1, static_cast<int>(std::round(distance / DOT_SPACING)));
             const float strength = 0.5f + 0.5f * static_cast<float>(i) / static_cast<float>(cells.size() - 1);

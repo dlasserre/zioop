@@ -53,7 +53,6 @@ target_link_libraries(zioop_network
         zioop_flags
 )
 
-# Windows sockets
 if(WIN32)
     target_link_libraries(zioop_network PRIVATE ws2_32)
 endif()

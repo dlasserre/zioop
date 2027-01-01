@@ -36,7 +36,7 @@ namespace network {
                 case std::to_underlying(core::Type::CAKE):
                 case std::to_underlying(core::Type::MEAT):
                 case std::to_underlying(core::Type::MAGIC_WATER):
-                    return static_cast<core::Type>(value); // NOLINT(cppcoreguidelines-narrowing-conversions)
+                    return static_cast<core::Type>(value);
                 default:
                     return std::nullopt;
             }

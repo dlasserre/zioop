@@ -11,18 +11,16 @@ import std;
 
 namespace gui {
     namespace {
-        // Local frame: the foot of the cliff is at the origin, the pond is in front of it, toward +z.
         constexpr float ANGLE = 80.0f * DEG2RAD;
         constexpr float MODEL_SCALE = 0.1f;
-        constexpr float WATERLINE = 0.3f; // Of the cliff model, in cells: the waterfall was computed for this level.
+        constexpr float WATERLINE = 0.3f;
         constexpr Vector2 CENTER{0.1f, 1.80f};
         constexpr Vector2 HALF{2.75f, 2.05f};
         constexpr float BANK = 1.6f;
         constexpr float HILL = 2.72f;
-        constexpr float STREAM_STEP = 22.0f; // Points of the brook in a cell, about.
-        constexpr float REACH = 11.0f; // Beyond this distance, the ground is left alone.
+        constexpr float STREAM_STEP = 22.0f;
+        constexpr float REACH = 11.0f;
 
-        // Where the carps swim, in the local frame: far enough from the wreck, its masts, the chest and the shore.
         struct Loop {
             Vector2 center, half, uneven;
             float depth, speed;
@@ -33,7 +31,6 @@ namespace gui {
             {{1.24f, 2.10f}, {0.72f, 0.84f}, {-0.11f, 0.03f}, 0.23f, -0.31f}
         }};
 
-        // Where the water falls in the pond, and how strongly.
         constexpr std::array<Vector3, 2> IMPACTS{{{-0.10f, 0.49f, 1.0f}, {0.51f, 0.68f, 0.35f}}};
 
         float smooth(const float t) {
@@ -48,7 +45,6 @@ namespace gui {
                         Lerp(hash01(x0, z0 + 1, seed), hash01(x0 + 1, z0 + 1, seed), tx), tz);
         }
 
-        // A grid over the pond, in world space. "point" fills the position, the normal and the two texture coordinates.
         template<typename Point>
         Mesh grid(const Vector2 low, const Vector2 high, const float step, const Point &point) {
             const int nx = static_cast<int>(std::ceil((high.x - low.x) / step)) + 1;
@@ -167,7 +163,6 @@ namespace gui {
     }
 
     float Pond::hillAt(const Vector2 local) const {
-        // Wide on the sides, steep in front, where the cliff hides it.
         const float flank = smooth((std::abs(local.x) - 1.6f) / 1.7f);
         const float side = std::max(std::abs(local.x) - 1.7f, 0.0f) * 0.40f;
         const float front = std::max(local.y + 1.2f + 1.0f * flank, 0.0f) * Lerp(1.0f, 0.48f, flank);
@@ -175,7 +170,6 @@ namespace gui {
         return smooth(1.0f - std::hypot(side, front + back) / 1.15f);
     }
 
-    // 1 in the bed of the brook that feeds the waterfall.
     float Pond::brookAt(const Vector2 local) const {
         if (local.y > -0.9f || local.y < -2.75f) {
             return 0.0f;
@@ -190,7 +184,6 @@ namespace gui {
 
     void Pond::settle(const std::size_t, const std::size_t height, const Heights &natural) {
         m_origin = {-6.0f, static_cast<float>(height - 1) * 0.5f + 0.6f};
-        // The surface is level with the lowest point of the bank.
         m_level = std::numeric_limits<float>::max();
         for (int i = 0; i <= 24; ++i) {
             const float angle = PI * static_cast<float>(i) / 24.0f;
@@ -207,7 +200,6 @@ namespace gui {
         const float shore = shoreAt(local);
         float height = natural;
         if (shore <= 0.0f) {
-            // A shallow shelf, then the deep part.
             height = m_level - 0.12f * smooth(-shore / 0.3f) - 0.68f * smooth((-shore - 0.2f) / 1.0f)
                      + 0.05f * (noise(x * 2.1f, z * 2.1f, 47) - 0.5f);
         } else if (shore < BANK) {
@@ -267,7 +259,6 @@ namespace gui {
         const Vector2 low{CENTER.x - HALF.x - 0.75f, CENTER.y - HALF.y - 0.4f};
         const Vector2 high{CENTER.x + HALF.x + 0.75f, CENTER.y + HALF.y + 0.75f};
 
-        // The bed goes a little up the bank, where it slips under the grass with an uneven edge.
         const auto shoreOf = [&](const Vector2 p, const float half) { return std::min(shoreAt(toLocal(p.x, p.y)), brook(p.x, p.y) - half); };
         const auto pebbles = [&](const Vector2 at) {
             constexpr float e = 0.05f;
@@ -286,7 +277,6 @@ namespace gui {
         m_bed[0] = grid(low, high, 0.05f, [&](const float x, const float z) { return pebbles(toWorld(x, z)); });
         m_surface[0] = grid(low, high, 0.09f, [&](const float x, const float z) { return water(toWorld(x, z), m_level); });
 
-        // A ribbon along the brook, a little wider than its water. "along" counts the points of the stream.
         const auto beside = [&](const float along, const float side) {
             const float last = static_cast<float>(stream.size() - 1), place = std::min(along * STREAM_STEP, last);
             const auto point = [&](const float i) { return stream[static_cast<std::size_t>(Clamp(i, 0.0f, last))]; };
@@ -318,8 +308,7 @@ namespace gui {
         int seed = 0;
         const auto random = [&seed] { return hash01(seed++, 11, 977); };
 
-        // Water lilies, in rafts along the shore, away from the falling water.
-        std::vector<Vector3> taken; // Local position and radius.
+        std::vector<Vector3> taken;
         for (int i = 0; i < 1400 && taken.size() < 62; ++i) {
             const float x = Lerp(low.x, high.x, random()), z = Lerp(low.y, high.y, random());
             const int kind = static_cast<int>(random() * 3.0f);
@@ -339,14 +328,12 @@ namespace gui {
             taken.push_back({x, z, radius});
             m_floating.push_back({static_cast<Item>(static_cast<int>(Item::PadLarge) + kind), afloat(x, z, 0.008f), scale, turn, phase});
             if (taken.size() % 5 == 2) {
-                // The flower stands in the notch of a leaf.
                 const auto flower = static_cast<Item>(static_cast<int>(Item::LotusPink) + static_cast<int>(taken.size() / 5) % 3);
                 const Vector2 p = {m_floating.back().position.x + std::cos(turn) * radius * 0.8f, m_floating.back().position.z - std::sin(turn) * radius * 0.8f};
                 m_floating.push_back({flower, {p.x, m_level + 0.004f, p.y}, 0.115f, turn, phase});
             }
         }
 
-        // Reeds on both sides, never in front of the wreck.
         for (const float degrees: {-14.0f, -3.0f, 9.0f, 21.0f, 36.0f, 128.0f, 143.0f, 155.0f, 168.0f, 181.0f, 193.0f}) {
             const float angle = (degrees + 5.0f * (random() - 0.5f)) * DEG2RAD;
             float reach = 0.4f;
@@ -359,7 +346,6 @@ namespace gui {
                                afloat(x, z, -0.02f), (front ? 0.045f : 0.062f) + 0.02f * random(), random() * 2.0f * PI, 0.0f});
         }
 
-        // Rocks: a broken line on the shore, a few under water, and the spring at the top.
         for (int i = 0; i < 46; ++i) {
             const float angle = (static_cast<float>(i) + random()) / 46.0f * 2.0f * PI;
             const float reach = 0.90f + 0.20f * random();
@@ -377,7 +363,6 @@ namespace gui {
         for (const Vector2 p: {Vector2{0.02f, -2.72f}, {0.52f, -2.70f}, {0.27f, -2.95f}, {-0.22f, -2.3f}, {0.62f, -2.25f}}) {
             m_surroundings.push_back({on(p.x, p.y), 0.24f + 0.16f * random(), random() * 2.0f * PI});
         }
-        // The flanks of the cliff melt into the hill behind boulders and bushes.
         for (const Vector3 p: {Vector3{-3.35f, -0.35f, 0.42f}, {3.30f, -0.40f, 0.40f}, {-4.0f, 0.1f, 0.26f}, {3.85f, 0.0f, 0.28f},
                                {-0.35f, 0.12f, 0.42f}, {-0.85f, 0.18f, 0.40f}, {0.15f, 0.02f, 0.40f}}) {
             m_surroundings.push_back({on(p.x, p.y), p.z, random() * 2.0f * PI});
@@ -394,7 +379,6 @@ namespace gui {
                               MatrixTranslate(placed.position.x, placed.position.y, placed.position.z));
     }
 
-    // The carps wander along slow loops, two on each one, always half a turn apart.
     std::array<Pond::Fish, 6> Pond::fishAt(const float time) const {
         std::array<Fish, 6> fish{};
         for (std::size_t i = 0; i < fish.size(); ++i) {
@@ -410,11 +394,9 @@ namespace gui {
             const Vector2 from = Vector2Subtract(here, before), to = Vector2Subtract(next, here);
             const float height = m_level - loop.depth + 0.015f * std::sin(time * 0.6f + n);
             const float scale = 0.075f + 0.01f * static_cast<float>(i % 3);
-            // The head of the model points toward +z.
             fish[i].body = {static_cast<Item>(static_cast<int>(Item::KoiA) + static_cast<int>(i % 4)),
                             {here.x, height, here.y}, scale, std::atan2(to.x, to.y), 0.0f};
 
-            // The body follows the curve of the path. Strong strokes, then a glide.
             const float turn = std::atan2(to.x * from.y - to.y * from.x, Vector2DotProduct(from, to));
             const float bend = 0.5f * scale * turn / std::max(Vector2Length(to), 0.0001f);
             fish[i].stroke = {time * (5.0f + 0.4f * n) + n * 2.0f, 0.024f + 0.012f * std::sin(time * 0.7f + n * 1.7f), bend};
@@ -428,7 +410,6 @@ namespace gui {
         if (!lighting.sees(model.bounds, transform)) {
             return;
         }
-        // The cliff and the wreck are large: their light version would show at the usual distance.
         const bool large = placed.item == Item::Cliff || placed.item == Item::Wreck;
         lighting.drawModel(model.at(large && distance < 22.0f ? 0.0f : distance), transform);
     }
@@ -457,7 +438,6 @@ namespace gui {
         }
     }
 
-    // Copies the picture drawn so far: the surface shows it again, bent by the waves.
     void Pond::copyScene() const {
         const int width = GetRenderWidth(), height = GetRenderHeight();
         if (m_scene.texture.width != width || m_scene.texture.height != height) {
@@ -468,7 +448,7 @@ namespace gui {
             SetTextureFilter(m_scene.texture, TEXTURE_FILTER_BILINEAR);
             SetTextureWrap(m_scene.texture, TEXTURE_WRAP_CLAMP);
         }
-        constexpr int colorBuffer = 0x4000; // GL_COLOR_BUFFER_BIT
+        constexpr int colorBuffer = 0x4000;
         rlDrawRenderBatchActive();
         const unsigned int target = rlGetActiveFramebuffer();
         rlBindFramebuffer(RL_READ_FRAMEBUFFER, target);
@@ -533,7 +513,6 @@ namespace gui {
             }
             drawSurface(lighting, time);
             for (Placed placed: m_floating) {
-                // Everything on the water rocks a little.
                 placed.position.y += 0.004f * std::sin(time * 1.3f + placed.phase);
                 placed.angle += 0.05f * std::sin(time * 0.35f + placed.phase);
                 drawItem(lighting, placed, away(placed));
@@ -574,7 +553,6 @@ namespace gui {
                 const Vector3 toward = Vector3Normalize(Vector3Subtract(camera.position, at));
                 DrawBillboard(camera, m_puff, Vector3Add(at, Vector3Scale(toward, 0.18f)), (0.28f + 0.62f * life) * reach, tint(0.22f * std::sin(PI * life)));
             }
-            // Drops thrown by the fall.
             for (int i = 0; i < static_cast<int>(70.0f * reach); ++i, ++seed) {
                 const float clock = time * (1.3f + 0.7f * hash01(seed, 1, 73)) + hash01(seed, 2, 73);
                 const float life = clock - std::floor(clock);

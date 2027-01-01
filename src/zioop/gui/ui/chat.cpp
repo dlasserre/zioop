@@ -66,10 +66,10 @@ namespace gui::ui {
             }
             entry.lines = type.wrap(entry.message, TEXT_SIZE, TEXT_WIDTH, entry.message.size(), Weight::Medium);
             if (entry.lines.empty()) {
-                entry.lines.emplace_back("..."); // Only spaces were said.
+                entry.lines.emplace_back("...");
             }
             if (m_offset > 0.0f) {
-                m_offset += entry.height() + GAP; // The message being read does not move.
+                m_offset += entry.height() + GAP;
             }
         }
 
@@ -136,7 +136,7 @@ namespace gui::ui {
         const float threadBottom = screenBottom - BOTTOM_MARGIN + 10.0f;
         DrawLineEx({thread, threadTop}, {thread, threadBottom}, 3.4f, Color{0, 0, 0, 136});
         DrawLineEx({thread, threadTop}, {thread, threadBottom}, 1.7f, Gold);
-        if (m_offset > 0.0f) { // Newer messages are below.
+        if (m_offset > 0.0f) {
             DrawLineEx({thread - 6, threadBottom - 6}, {thread, threadBottom}, 2.0f, Gold);
             DrawLineEx({thread, threadBottom}, {thread + 6, threadBottom - 6}, 2.0f, Gold);
         }

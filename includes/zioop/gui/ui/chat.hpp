@@ -12,7 +12,6 @@ import std;
 namespace gui::ui {
     inline constexpr float ChatPanelWidth = 340.0f;
 
-    // What the monsters said, threaded on a gold line at the right of the screen.
     class ChatPanel {
     public:
         void record(const MatrixSnapshot &previous, const MatrixSnapshot &next);
@@ -21,12 +20,10 @@ namespace gui::ui {
 
         [[nodiscard]] bool visible() const { return m_visible; }
 
-        // Scrolls with the wheel. Returns true when the wheel was used here.
         bool update(const Typography &typography, Vector2 mouse, float wheel);
 
         void draw(const Typography &typography, const ModelRoster &roster) const;
 
-        // The part of the screen that has messages: the scene stays reachable above them.
         [[nodiscard]] bool contains(Vector2 point) const;
 
     private:
@@ -36,7 +33,7 @@ namespace gui::ui {
             std::string message{};
             double at{};
             bool live{true};
-            std::vector<std::string> lines{}; // Filled the first time the panel is shown.
+            std::vector<std::string> lines{};
 
             [[nodiscard]] float height() const;
         };

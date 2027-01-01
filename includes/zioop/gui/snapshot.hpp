@@ -59,7 +59,7 @@ namespace gui {
         std::size_t y{};
         std::size_t rarity{};
         std::optional<std::size_t> openedBy{};
-        std::vector<InventoryItem> content; // What the server gave, empty while the box is closed.
+        std::vector<InventoryItem> content;
     };
 
     struct MatrixSnapshot {

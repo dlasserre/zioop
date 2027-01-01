@@ -12,20 +12,19 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr float StrikeStart = 0.27f; // In seconds, inside the attack movement.
+        constexpr float StrikeStart = 0.27f;
         constexpr float StrikeEnd = 0.54f;
-        constexpr float Gravity = 2.6f;      // In cells: the sparks are small, they fall slowly.
+        constexpr float Gravity = 2.6f;
         constexpr Color Hot{255, 130, 40, 255};
         constexpr Color White{255, 225, 170, 255};
 
-        // What changes from one level to the next. Sizes are for a golem one unit tall.
         struct Furnace {
-            int puffs;    // Clouds above each chimney.
-            float puff;   // Size of a cloud.
-            float halo;   // Glow in front of the heart.
-            int embers;   // They fly out of the chimneys.
-            float reach;  // Length of the blow without a target, in cells.
-            float blow;   // Size of the flash on the target, in cells.
+            int puffs;
+            float puff;
+            float halo;
+            int embers;
+            float reach;
+            float blow;
             int sparks;
         };
 
@@ -49,21 +48,20 @@ namespace gui::render {
         struct Golem {
             std::array<Vector3, 2> steam{};
             Vector3 heart{};
-            Vector3 fist{}; // The right one: it strikes.
+            Vector3 fist{};
             Vector3 mouth{};
             Vector3 forward{};
             Vector3 target{};
             float height{};
-            float walk{};       // 1 while it walks: the steam stays behind.
+            float walk{};
             Furnace furnace{};
-            float strength{1.0f}; // How much of its fire it has.
-            float time{-1.0f};  // Since the start of the attack, below 0 when there is none.
+            float strength{1.0f};
+            float time{-1.0f};
             float charge{};
             float strike{};
             int seed{};
         };
 
-        // Puts the forge points of a golem in the world, for the pose of this picture.
         void place(Golem &golem, const scene::AgentMotion &motion, Vector3 feet) {
             const auto &body = *motion.body;
             feet.y += body.baseY * motion.growth;
@@ -81,7 +79,6 @@ namespace gui::render {
             golem.forward = {std::sin(motion.facing * DEG2RAD), 0.0f, std::cos(motion.facing * DEG2RAD)};
         }
 
-        // Every cloud leaves at its own time: its place only depends on the time since then.
         void drawSteam(const FrameView &view, const Golem &golem, const float night) {
             const auto &furnace = golem.furnace;
             const Vector3 drift = Vector3Scale(golem.forward, -0.9f * golem.walk);
@@ -101,7 +98,6 @@ namespace gui::render {
                     const float size = golem.height * furnace.puff * (1.0f + 2.2f * life) * (0.85f + 0.5f * jitter(2));
                     DrawSteam(view, cloud, size, golem.strength * 0.45f * std::min(life * 8.0f, 1.0f) * (1.0f - life), night);
                 }
-                // The blow empties the boiler: a jet that shoots up, then opens.
                 for (int k = 0; golem.time >= 0.0f && k < 6 + 2 * furnace.puffs; ++k) {
                     const float life = (golem.time - StrikeStart + 0.05f - 0.014f * static_cast<float>(k)) / 0.40f;
                     if (life <= 0.0f || life >= 1.0f) {
@@ -116,7 +112,6 @@ namespace gui::render {
             }
         }
 
-        // The dust and the steam that the blow pushes away on the ground.
         void drawShock(const FrameView &view, const Golem &golem, const float night) {
             const float life = (golem.time - StrikeStart) / 0.45f;
             if (life <= 0.0f || life >= 1.0f) {
@@ -162,7 +157,6 @@ namespace gui::render {
             if (since <= 0.0f) {
                 return;
             }
-            // Hot metal flies from the fist to the target, then bounces everywhere.
             const Vector3 way = Vector3Subtract(golem.target, golem.fist);
             for (int k = 0; k < furnace.sparks; ++k) {
                 const auto jitter = [&](const int number) { return hash01(golem.seed + k, number, 1109) - 0.5f; };
@@ -187,14 +181,13 @@ namespace gui::render {
                 }
             }
             const float flash = golem.strike * (1.0f - ramp(since, 0.03f, 0.20f));
-            const Vector3 middle = Vector3Add(golem.target, {0.0f, 0.4f * furnace.blow, 0.0f}); // Not cut by the ground.
+            const Vector3 middle = Vector3Add(golem.target, {0.0f, 0.4f * furnace.blow, 0.0f});
             glow(middle, furnace.blow * 2.2f, Hot, (0.45f + 0.25f * night) * golem.strike);
             glow(middle, furnace.blow * 1.5f, White, flash);
         }
     }
 
     void DrawSteam(const FrameView &view, const Vector3 position, const float size, const float strength, const float night) {
-        // The glow already fades to black on its side: the colour must fade the same way.
         const Vector3 color = Vector3Scale(Vector3Lerp({0.95f, 0.96f, 0.98f}, {0.36f, 0.40f, 0.48f}, night), strength);
         DrawBillboard(view.camera, view.assets.glow(), position, size, ColorFromNormalized({color.x, color.y, color.z, strength}));
     }
@@ -204,7 +197,6 @@ namespace gui::render {
         const float shine = std::clamp(strength, 0.0f, 1.0f);
         const Vector3 half = Vector3Scale(speed, 0.020f);
         const Vector3 side = Vector3Normalize(Vector3CrossProduct(half, Vector3Subtract(view.camera.position, position)));
-        // The round glow, stretched along the way: thin at both ends.
         const auto streak = [&](const float size, const Color color) {
             const Vector3 across = Vector3Scale(side, width * size);
             const auto corner = [&](const float u, const float v) {
@@ -234,7 +226,6 @@ namespace gui::render {
         if (!motion.body || motion.body->forge.mouth < 0) {
             return 0;
         }
-        // The new level only shows once the new body is there.
         const int level = static_cast<int>(motion.level) - (motion.evolution ? 1 : 0);
         return std::clamp(level, 1, static_cast<int>(levels.size()));
     }
@@ -260,12 +251,10 @@ namespace gui::render {
 
     void DrawForge(const FrameView &view, const float night) {
         std::vector<Golem> golems;
-        // Strength: how much of its fire a golem has. It comes after the body, and dies before it.
         const auto add = [&](const std::size_t id, const scene::AgentMotion &motion, const Vector3 feet, const float strength) {
             if (ForgeLevel(motion) == 0 || strength <= 0.0f) {
                 return;
             }
-            // The pose is shared by all the monsters of the same kind: it is set again for each of them.
             view.creatures.setPose(*motion.body, FrameView::agentPose(motion));
             Golem golem{
                 .target = ForgeTarget(view, motion),

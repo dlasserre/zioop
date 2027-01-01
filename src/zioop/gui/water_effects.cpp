@@ -21,7 +21,6 @@ namespace gui {
     Shader loadWaterShader(const std::string_view fragment) {
         const std::string shared = "#version 330\n" + readShader("pond_light.glsl");
         const Shader shader = LoadShaderFromMemory(readShader("pond.vs").c_str(), (shared + readShader(fragment)).c_str());
-        // When the compilation fails, raylib gives back its default shader, which knows nothing about time.
         if (!IsShaderValid(shader) || GetShaderLocation(shader, "time") < 0) {
             throw std::runtime_error(std::format("Unable to load the shader {}", fragment));
         }

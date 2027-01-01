@@ -59,7 +59,6 @@ namespace gui::ui {
                 DrawRing({x + 1.0f, y}, 7.4f, 9.0f, -50.0f, 50.0f, 16, color);
             }
         };
-        // A dark edge all around keeps it readable on the white clouds.
         for (const float x: {-1.0f, 0.0f, 1.0f}) {
             for (const float y: {-1.0f, 0.0f, 1.0f}) {
                 drawSpeaker(x, y, Color{24, 22, 36, 255});

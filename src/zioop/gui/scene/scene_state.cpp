@@ -4,7 +4,6 @@ import std;
 
 
 namespace gui::scene {
-    // How long each blow needs to reach its target, in seconds.
     static float ArrivalOf(const Weapon weapon) {
         switch (weapon) {
             case Weapon::Fire: return 0.44f;
@@ -24,7 +23,6 @@ namespace gui::scene {
                                                : Weapon::Claws;
     }
 
-    // The way from one place to another, on the ground.
     static Vector3 Along(const Vector3 from, const Vector3 to) {
         const float dx = to.x - from.x, dz = to.z - from.z;
         const float length = std::hypot(dx, dz);
@@ -43,7 +41,6 @@ namespace gui::scene {
                 continue;
             }
             const AgentMotion &attacker = m_motions.at(attackerId);
-            // Several monsters can hit the same one: each blow gets its part of the lost life.
             int levels = 0, stronger = 0;
             for (const auto &[otherId, otherTarget]: attacks) {
                 if (otherTarget == targetId) {
@@ -82,7 +79,7 @@ namespace gui::scene {
                 continue;
             }
             m_calls.push_back({.callerId = callerId, .bornId = *found, .teamId = team});
-            m_motions.at(*found).age = -Call::Land; // It waits for the light.
+            m_motions.at(*found).age = -Call::Land;
             born.erase(found);
         }
     }
@@ -121,7 +118,6 @@ namespace gui::scene {
                 motion.current = agent.position;
                 motion.actionCount = agent.actionCount;
                 motion.attackCount = agent.attackCount;
-                // The monsters of a board that was just opened are already there.
                 motion.age = sameBoard ? 0.0f : BirthDuration;
                 if (sameBoard) {
                     born.push_back(id);

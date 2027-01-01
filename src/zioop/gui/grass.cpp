@@ -12,17 +12,14 @@ namespace gui {
     namespace {
         constexpr int MAX_SEGMENTS = 8;
 
-        // Close blades are smooth curves; far ones need only a few triangles.
         int segmentsAt(const float distance) {
             return distance < 2.0f ? MAX_SEGMENTS : distance < 5.0f ? 5 : distance < 9.0f ? 4 : distance < 18.0f ? 3 : 2;
         }
 
-        // Share of the blades that is still drawn at this distance.
         float densityAt(const float distance) {
             return Clamp(1.1f - (distance - 5.0f) / 24.0f, 0.25f, 1.0f);
         }
 
-        // Tells which patches are in the picture, so that the others cost nothing.
         class View {
         public:
             explicit View(const Camera3D &camera)
@@ -44,7 +41,6 @@ namespace gui {
                        && std::abs(Vector3DotProduct(toCenter, m_up)) < depth * m_slopeY + radius * m_reachY;
             }
 
-            // Size of one pixel, one meter away from the camera.
             [[nodiscard]] float pixelSize() const {
                 return 2.0f * m_slopeY / static_cast<float>(std::max(GetRenderHeight(), 1));
             }
@@ -65,7 +61,6 @@ namespace gui {
         const std::string shared = "#version 330\n" + readText("shaders/marks.glsl");
         m_shader = LoadShaderFromMemory((shared + readText("shaders/grass.vs")).c_str(),
                                         (shared + readText("shaders/grass.fs")).c_str());
-        // When the compilation fails, raylib gives back its default shader, which knows nothing about marks.
         if (GetShaderLocation(m_shader, "markCount") < 0) {
             throw std::runtime_error("Unable to load the shader of the grass");
         }
@@ -75,7 +70,6 @@ namespace gui {
         m_segmentsLoc = GetShaderLocation(m_shader, "segments");
         m_thickeningLoc = GetShaderLocation(m_shader, "thickening");
 
-        // Two triangles per segment, shared by all the blades.
         std::array<unsigned short, MAX_SEGMENTS * 6> strip{};
         for (int segment = 0; segment < MAX_SEGMENTS; ++segment) {
             int i = segment * 6;
@@ -97,7 +91,6 @@ namespace gui {
         rlEnableVertexArray(patch.vertexArray);
         patch.buffer = rlLoadVertexBuffer(blades.data(), static_cast<int>(blades.size_bytes()), false);
 
-        // The locations match the "layout" lines of grass.vs. A divisor of 1 means one value per blade.
         const auto attribute = [](const unsigned location, const int count, const int type, const std::size_t offset) {
             rlSetVertexAttribute(location, count, type, type == RL_UNSIGNED_BYTE, sizeof(Blade), static_cast<int>(offset));
             rlEnableVertexAttribute(location);
@@ -138,7 +131,6 @@ namespace gui {
             const int segments = segmentsAt(distance);
             const float density = densityAt(distance);
 
-            // Fewer but wider blades cover the ground just as well.
             const float thickening = std::pow(density, -0.7f);
             const auto rows = static_cast<float>(segments);
             rlSetUniform(m_segmentsLoc, &rows, RL_SHADER_UNIFORM_FLOAT, 1);

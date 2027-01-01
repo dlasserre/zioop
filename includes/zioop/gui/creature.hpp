@@ -9,25 +9,21 @@
 import std;
 
 namespace gui {
-    // One moment of a movement. While it changes, the pose is a mix of the old movement and the new one.
     struct Pose {
         int animation{-1};
         int frame{0};
         int previousAnimation{-1};
         int previousFrame{0};
-        float previousShare{0.0f}; // From 1, only the old movement, to 0, only the new one.
+        float previousShare{0.0f};
     };
 
-    // How much of a body is there: it appears when it is born, and vanishes when it dies.
     struct Melt {
-        float presence{1.0f}; // 1: whole, 0: nothing is left.
-        float rise{0.0f};     // 1: it comes from the feet to the head, 0: from everywhere at once.
-        bool shards{false};   // It breaks into shards instead of burning away.
-        Vector3 edge{};       // Light of the holes and of the cracks.
+        float presence{1.0f};
+        float rise{0.0f};
+        bool shards{false};
+        Vector3 edge{};
     };
 
-    // Draws the detailed monsters. Their skin is moved by the graphics card, and their pictures give
-    // the relief of the scales, the shine of the eyes and the spots that glow.
     class CreatureShader {
     public:
         CreatureShader();
@@ -38,7 +34,6 @@ namespace gui {
 
         CreatureShader &operator=(const CreatureShader &) = delete;
 
-        // Once per picture, before the first creature.
         void prepare(const Lighting &lighting) const;
 
         void setPose(const assets::ModelRender &body, const Pose &pose) const;
@@ -53,7 +48,6 @@ namespace gui {
             std::span<const scene::Wound> wounds = {}
         ) const;
 
-        // The see-through parts, like the bell of a lantern. After everything solid, from far to near.
         void drawGlass(
             const Lighting &lighting,
             const assets::ModelRender &body,

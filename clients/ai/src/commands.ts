@@ -4,7 +4,6 @@ import {cellAfter, HEAL_POINTS, INVOCATION_COSTS,MAX_TEAM, OBJECTIVES, type Obje
 export const ACTIONS = ["MOVE", "LOOK", "TAKE", "ATTACK", "INVENTORY", "RITUAL", "HEAL", "INVOCATION", "GIVE", "BROADCAST", "STOP"] as const;
 export type Action = typeof ACTIONS[number];
 export const MAX_PLAN = 8;
-/** Hits dealt by one FIGHT with an empty plan before the AI is called back. */
 export const MAX_HITS = 20;
 export const MAX_BROADCAST = 255;
 export const MAX_MEMORY = 200;
@@ -105,7 +104,6 @@ export function parseDecision(text: string): Decision {
     const value = object(JSON.parse(text));
     const known = OBJECTIVES.find((name) => name === value.objective);
     const objective = known ?? "NONE";
-    // With an objective, an empty plan means "carry on"; with an explicit NONE, it means "wait".
     if (!Array.isArray(value.plan) || (value.plan.length === 0 && !known)) throw new Error("plan must contain at least one action");
     const plan = value.plan.slice(0, MAX_PLAN).map(validateStep);
     const memory = typeof value.memory === "string" ? value.memory.slice(0, MAX_MEMORY) : "";
@@ -116,15 +114,10 @@ export function parseDecision(text: string): Decision {
 type Cell = { x: number; y: number };
 const ON_THE_CELL = new Set<Action>(["TAKE", "ATTACK", "GIVE", "LOOK"]);
 
-/**
- * The AI wrote its plan for the cell it was shown. If the agent has moved since, go straight to the cell
- * the first moves lead to, instead of replaying them from the wrong place.
- */
 export function rebase(plan: Step[], from: Cell, now: Cell): Step[] {
     if (from.x === now.x && from.y === now.y) return plan;
     let first = 0;
     while (first < plan.length && plan[first]!.action !== "MOVE" && !ON_THE_CELL.has(plan[first]!.action)) ++first;
-    // An ATTACK does not call the agent back to a cell that its target has probably left too.
     if (first === plan.length || plan[first]!.action === "ATTACK") return plan;
     let goal = from;
     let rest = first;
@@ -135,7 +128,6 @@ export function rebase(plan: Step[], from: Cell, now: Cell): Step[] {
         ...plan.slice(rest)];
 }
 
-/** FIGHT and FLEE choose the moves and the hits: from another cell, only the rest of the plan still makes sense. */
 export function anywhere(plan: Step[]): Step[] {
     return plan.filter(({action}) => action !== "MOVE" && !ON_THE_CELL.has(action));
 }

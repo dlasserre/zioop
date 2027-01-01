@@ -89,12 +89,10 @@ namespace network {
                 while (m_running) {
                     const auto result = Protocol::decode(m_receiveBuffer);
                     if (result.status == Protocol::DecodeResult::Status::INVALID) {
-                        // core::warn("Invalid payload received");
                         m_running = false;
                         break;
                     }
                     if (result.status == Protocol::DecodeResult::Status::INCOMPLETE) {
-                        // core::warn("Incomplete payload received");
                         break;
                     }
                     try {

@@ -33,8 +33,6 @@ namespace {
     constexpr std::uint64_t RequestLifetime = 40;
     constexpr int RallyDistance = 4;
 
-    // Copies des règles du serveur : requirementsAgentInvocation et World::attackRefusal.
-    // LevelProtects : true si un agent ne peut pas frapper un niveau supérieur au sien.
     constexpr std::array<std::size_t, 4> InvocationCost{16, 8, 4, 0};
     constexpr bool LevelProtects = false;
 
@@ -101,7 +99,6 @@ std::size_t Claude::livingAgents() const {
                                                           [this](const std::size_t id) { return !isDead(id); }));
 }
 
-// Un renfort par niveau : l'équipe vise un agent de plus que le plus haut niveau atteint, jusqu'à MaxTeamSize.
 bool Claude::teamIncomplete() const {
     int highest = 1;
     for (const auto &[id, ally]: m_memory) {
@@ -113,7 +110,6 @@ bool Claude::teamIncomplete() const {
     return livingAgents() + m_pendingInvocations < target;
 }
 
-// Ce que l'agent cherche à réunir : le prochain rituel et, tant que l'équipe n'est pas au complet, un renfort.
 Claude::Counts Claude::needs(const Memory &memory) const {
     auto needed = requirements(memory);
     if (teamIncomplete()) {
@@ -471,7 +467,6 @@ void Claude::rememberAttack(Memory &memory, const Decision &previous, const bool
     const auto target = previous.parameters.value("targetId", std::size_t{0});
     const auto self = previous.parameters.value("agentID", std::size_t{0});
 
-    // Le champ "killed" porte un AttackStatus numérique, et un refus arrive aussi en réponse OK.
     using Status = core::Result::AttackStatus;
     const auto status = static_cast<Status>(payload.value("killed", -1));
 
@@ -610,7 +605,6 @@ void Claude::rememberGive(Memory &memory, const Decision &previous, const bool o
     const auto targetId = previous.parameters.value("target", std::size_t{0});
     const int type = previous.parameters.value("type", -1);
 
-    // Un don refusé arrive aussi en réponse OK, avec un GiveStatus différent de GIVEN.
     if (!ok || payload.value("status", -1) != std::to_underlying(core::Result::GiveStatus::GIVEN)) {
         memory.nextGive = memory.clock + GiveBackoff;
         std::println(std::cerr, "[{}] Don refuse : {}", self, payload.value("message", std::string{}));
@@ -657,8 +651,6 @@ void Claude::rememberInvocation(Memory &memory, const Decision &previous, const 
     }
 }
 
-// Un adversaire plus fort ne s'attaque qu'à plusieurs : la règle du serveur doit le permettre et le niveau de
-// l'agent, ajouté à ceux des alliés sur la case, atteindre le sien.
 bool Claude::canStrike(const Memory &memory, const Enemy &enemy) const {
     if (enemy.level <= memory.level) {
         return true;
@@ -681,7 +673,6 @@ std::optional<std::size_t> Claude::enemyToStrike(const Memory &memory) const {
         return std::nullopt;
     }
 
-    // La plus blessée d'abord, pour que l'équipe frappe la même cible.
     std::optional<std::size_t> best;
     int bestHealth = (std::numeric_limits<int>::max)();
     for (const auto &[id, enemy]: memory.enemies) {
@@ -699,7 +690,6 @@ std::optional<std::size_t> Claude::enemyToStrike(const Memory &memory) const {
     return best;
 }
 
-// Un allié proche qui partage sa case avec un ennemi : le rejoindre pour frapper à plusieurs.
 std::optional<Claude::Point> Claude::allyFighting(const Memory &memory) const {
     if (!memory.position) {
         return std::nullopt;

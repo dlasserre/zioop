@@ -22,7 +22,6 @@ namespace gui {
 
         Shader loadShader(const std::string &vertex, const std::string &fragment, const char *name) {
             const Shader shader = LoadShaderFromMemory(vertex.c_str(), fragment.c_str());
-            // When the compilation fails, raylib gives back its default shader, which knows nothing about bones.
             if (!IsShaderValid(shader) || shader.locs[SHADER_LOC_BONE_MATRICES] < 0) {
                 throw std::runtime_error(std::format("Unable to load the {} shader of the creatures", name));
             }
@@ -55,7 +54,6 @@ namespace gui {
     }
 
     CreatureShader::CreatureShader() {
-        // GLSL has no #include: the shared texts are simply put in front of each shader.
         const std::string version = "#version 330\n";
         const std::string melt = readShader("melt.glsl");
         const std::string vertex = version + readShader("skin.glsl") + melt + readShader("creature.vs");
@@ -102,7 +100,6 @@ namespace gui {
         set(locations.height, height);
     }
 
-    // The place of each mark only depends on its seed: somewhere on the chest or on the belly.
     void CreatureShader::setWounds(const assets::ModelRender &body, const std::span<const scene::Wound> wounds) const {
         const int count = static_cast<int>(std::min(wounds.size(), scene::Wound::Most));
         SetShaderValue(m_skin, m_woundCountLoc, &count, SHADER_UNIFORM_INT);
@@ -124,7 +121,6 @@ namespace gui {
             const scene::Wound &wound = wounds[i];
             const auto chance = [&](const unsigned number) { return hash01(wound.seed, 7, number); };
             const float level = static_cast<float>(std::clamp<std::size_t>(wound.level, 1, 4));
-            // The blow comes from the front, more or less from the side.
             const float turn = (chance(1153) - 0.5f) * 2.0f;
             const Vector3 axis = Vector3Normalize({std::sin(turn), 0.05f + 0.35f * chance(1163), std::cos(turn)});
             const float up = Lerp(back, neck, 0.10f + 0.50f * chance(1151));
@@ -175,7 +171,7 @@ namespace gui {
 
     void CreatureShader::setBody(const assets::ModelRender &body, const Vector3 glow, const float ember, const Melt &melt,
                                  const bool glass) const {
-        const float metal = body.forge.mouth >= 0 ? 1.0f : 0.0f; // Only the golem is made of metal.
+        const float metal = body.forge.mouth >= 0 ? 1.0f : 0.0f;
         const float through = glass ? 1.0f : 0.0f;
         setMelt(m_skin, m_skinMelt, melt, body.height / body.scale);
         SetShaderValue(m_skin, m_glowLoc, &glow, SHADER_UNIFORM_VEC3);
@@ -197,7 +193,6 @@ namespace gui {
         if (melt.presence <= 0.0f) {
             return;
         }
-        // While the body has holes, the inside of its skin shows too.
         const bool whole = melt.presence >= 1.0f;
         if (!whole) {
             rlDrawRenderBatchActive();
@@ -231,7 +226,6 @@ namespace gui {
         setWounds(body, {});
         rlDrawRenderBatchActive();
         rlDisableDepthMask();
-        // The far side first, then the near side in front of it.
         for (const int hidden: {RL_CULL_FACE_FRONT, RL_CULL_FACE_BACK}) {
             rlSetCullFace(hidden);
             drawWith(m_skin, body.model, transform, Part::Glass);
@@ -244,7 +238,7 @@ namespace gui {
         SetShaderValue(m_outline, m_pixelSizeLoc, &pixelSize, SHADER_UNIFORM_VEC2);
         rlDrawRenderBatchActive();
         rlSetCullFace(RL_CULL_FACE_FRONT);
-        drawWith(m_outline, model, transform, Part::Solid); // It would show through the glass.
+        drawWith(m_outline, model, transform, Part::Solid);
         rlSetCullFace(RL_CULL_FACE_BACK);
     }
 }

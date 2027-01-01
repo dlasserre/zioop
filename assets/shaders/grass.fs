@@ -1,15 +1,14 @@
-// Put after marks.glsl by the program.
 #define MAX_POINT_LIGHTS 64
 
 in vec3 fragPosition;
 in vec3 fragNormal;
 in vec3 fragGround;
-in vec2 fragBlade; // Across (-1 to 1) and along (0 at the root, 1 at the tip).
+in vec2 fragBlade;
 in vec3 fragTone;
 flat in int fragKind;
 flat in float fragSeed;
-flat in vec3 fragMark; // Burnt, red embers, bright lightning.
-flat in vec3 fragMagic; // Light of the living ground.
+flat in vec3 fragMark;
+flat in vec3 fragMagic;
 
 uniform vec3 viewPos;
 uniform vec3 keyDirection;
@@ -39,7 +38,6 @@ vec3 toLinear(vec3 color)
     return pow(color, vec3(2.2));
 }
 
-// Same curve as in lit.fs.
 vec3 tonemap(vec3 color)
 {
     return clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
@@ -67,7 +65,7 @@ void main()
 {
     float along = fragBlade.y;
     vec3 albedo = toLinear(fragTone);
-    float open = 1.0; // How much light reaches this height between the blades.
+    float open = 1.0;
 
     if (fragKind == FLOWER) {
         vec2 p = vec2(fragBlade.x, along * 2.0 - 1.0);
@@ -86,7 +84,7 @@ void main()
         } else {
             float vein = 1.0 - smoothstep(0.0, 0.22, abs(fragBlade.x));
             albedo *= 0.94 + 0.16 * vein;
-            albedo = mix(albedo, albedo * vec3(1.45, 1.22, 0.85), along * along * 0.7); // Paler, warmer tip.
+            albedo = mix(albedo, albedo * vec3(1.45, 1.22, 0.85), along * along * 0.7);
         }
     }
 
@@ -96,13 +94,11 @@ void main()
     float distanceToEye = length(view);
     view /= max(distanceToEye, 0.0001);
 
-    // Far away, one blade is smaller than a pixel: the light then follows the ground.
     vec3 normal = normalize(mix(normalize(fragNormal), fragGround, mix(0.45, 0.85, smoothstep(3.0, 16.0, distanceToEye))));
 
     float shadow = visibility();
     float ndl = max(dot(normal, keyDirection) * 0.8 + 0.2, 0.0);
 
-    // Sunlight that goes through the leaf, strongest when looking toward the sun.
     float against = pow(max(dot(-view, normalize(keyDirection + normal * 0.25)), 0.0), 3.0);
     float through = (0.10 + 0.85 * against) * smoothstep(0.1, 0.9, along);
     vec3 leafLight = albedo * vec3(1.2, 1.1, 0.5) * through;
@@ -126,7 +122,7 @@ void main()
                  + keyColor * shadow * (leafLight + gloss);
 
     color += MARK_EMBER * fragMark.y * (0.1 + 0.4 * along) + MARK_STORM * fragMark.z * (0.05 + 0.35 * along * along);
-    color *= 1.0 - 0.85 * min(fragMagic.b * 0.9 * along, 1.0); // In the sun, the light must hide the green.
+    color *= 1.0 - 0.85 * min(fragMagic.b * 0.9 * along, 1.0);
     color += fragMagic * (fragKind == FLOWER ? 0.7 : 0.10 + 0.90 * along * along);
 
     float fog = 1.0 - exp(-pow(distanceToEye * fogDensity, 2.0));

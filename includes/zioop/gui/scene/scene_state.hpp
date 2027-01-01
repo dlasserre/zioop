@@ -10,7 +10,6 @@ import std;
 
 
 namespace gui::scene {
-    // What this monster fights with.
     [[nodiscard]] Weapon WeaponOf(const AgentMotion &motion);
 
     struct GiftFlight {
@@ -50,12 +49,10 @@ namespace gui::scene {
         [[nodiscard]] const std::vector<MysteryBox> &boxes() const { return m_boxes.all(); }
 
     private:
-        // Attacker and target of each attack of this turn.
         using Attacks = std::vector<std::pair<std::size_t, std::size_t>>;
 
         void addBlows(const Attacks &attacks, const MatrixSnapshot &previous, const MatrixSnapshot &next);
 
-        // Each caller gets one of the monsters of its team that were just born.
         void addCalls(const std::vector<std::size_t> &callers, std::vector<std::size_t> born, const MatrixSnapshot &next);
 
         std::unordered_map<std::size_t, AgentMotion> m_motions;

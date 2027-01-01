@@ -68,7 +68,6 @@ namespace gui::ui {
         Speech WrapSpeech(const Typography &type, const std::string &message, float maxWidth) {
             const auto wrap = [&](float width) { return type.wrap(message, SpeechSize, width, message.size(), Weight::Medium); };
             Speech speech{wrap(maxWidth), 0.0f};
-            // Lines of similar length: no lonely word on the last one. The longest word stays whole.
             float narrowest = maxWidth * 0.55f;
             std::istringstream words(message);
             for (std::string word; words >> word;)
@@ -91,7 +90,6 @@ namespace gui::ui {
             }
         }
 
-        // Places a text can take around a monster: how far above its badge, and on which side.
         struct Place {
             float rise;
             bool right;
@@ -126,7 +124,6 @@ namespace gui::ui {
             return {text.x - 10, text.y - 4, text.width + 20, text.height + 12};
         }
 
-        // How badly the callout falls outside the screen or on something already there.
         float Hidden(const Callout &callout, Rectangle screen, std::span<const Rectangle> taken) {
             const Rectangle box = Around(callout);
             const auto area = [](Rectangle r) { return r.width * r.height; };
@@ -156,13 +153,10 @@ namespace gui::ui {
             float opacity;
         };
 
-        // Radius of the badge of a monster, as DrawAgentBadge draws it.
         float BadgeReach(const Typography &type, std::size_t id) {
             return std::max(10.0f, type.measure(std::to_string(id), 13, Weight::SemiBold).x * 0.5f + 3.0f) + 1.5f;
         }
 
-        // A message has priority: the bubble goes to the other side of the badge, or leaves. It also avoids the
-        // badges and the bubbles of the neighbours when one side is free.
         std::vector<Thought> PlaceThoughts(const FrameView &view, const Typography &type,
                                            const std::map<std::size_t, Marker> &marks,
                                            std::span<const Rectangle> messages, std::optional<std::size_t> awayRight) {
@@ -218,7 +212,6 @@ namespace gui::ui {
             const auto [x, y, width, height] = card.bounds;
             const bool speaking = !speech.lines.empty();
             const Vector2 end{card.onRight ? x : x + std::min(width, 120.0f), card.above ? y + height : y};
-            // On the left, the line goes around the message.
             const float bend = speaking && card.above ? x + width + 14.0f : end.x + 14.0f;
             const Vector2 elbow{card.onRight ? end.x - 14.0f : bend, end.y};
             if (speaking) DrawHalo({x - 45, y + height - 26, speech.width + 90, speech.height() + 56});
@@ -298,7 +291,7 @@ namespace gui::ui {
         const Rectangle screen{8, 8, rightEdge - 16, screenHeight - (view.selected ? 128.0f : 16.0f)};
 
         std::map<std::size_t, Marker> marks;
-        std::vector<Rectangle> taken{{0, 0, 250, 40}}; // The clock and the models.
+        std::vector<Rectangle> taken{{0, 0, 250, 40}};
         for (const auto &[id, agent] : view.snapshot.agents) {
             const auto mark = Project(view, id, agent);
             if (!mark) continue;
@@ -356,7 +349,6 @@ namespace gui::ui {
             DrawHalo({text.x - 40, text.y - 24, text.width + 80, text.height + 48});
         }
         for (const auto &[speech, callout, color] : spoken) DrawPointer(callout, color);
-        // The line of the card leaves the selected monster on one side: its bubble takes the other one.
         const auto awayRight = card && card->onRight ? view.selected : std::nullopt;
         for (const auto &thought : PlaceThoughts(view, type, marks, messages, awayRight))
             DrawThought(thought.badge, thought.reach, thought.right, thought.opacity, view.elapsed);

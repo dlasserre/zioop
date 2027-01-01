@@ -1,4 +1,3 @@
-// Put after marks.glsl by the program.
 #define MAX_POINT_LIGHTS 64
 
 in vec3 fragPosition;
@@ -16,12 +15,12 @@ uniform vec3 skyAmbient;
 uniform vec3 groundAmbient;
 uniform vec3 fogColor;
 uniform float fogDensity;
-uniform float matte; // No shiny highlight: 1 for the ground, 2 for the leaves.
+uniform float matte;
 uniform float emissive;
 uniform vec3 glow;
-uniform vec2 waterHighlight; // World height of the band and its inverse half-width.
+uniform vec2 waterHighlight;
 
-uniform vec4 pond; // Middle (x and z), level (y) and radius of the water. No radius: no pond.
+uniform vec4 pond;
 uniform float pondTime;
 
 uniform mat4 lightVP;
@@ -36,7 +35,6 @@ uniform float pointRadius[MAX_POINT_LIGHTS];
 
 out vec4 finalColor;
 
-// Leaves are cut out of a photo: keep them full when far away, and their edges sharp when close.
 float cutout(float alpha)
 {
     vec2 texels = fwidth(fragTexCoord * vec2(textureSize(texture0, 0)));
@@ -84,7 +82,6 @@ float visibility(vec3 normal, float ndl)
     return mix(1.0, lit / 25.0, shadowStrength);
 }
 
-// Bright net drawn on the bed by the waves of the surface.
 float caustics(vec2 p)
 {
     vec2 q = p * 5.2;
@@ -96,7 +93,6 @@ float caustics(vec2 p)
     return exp(-min(web.x, web.y) * 7.0);
 }
 
-// Water between the eye and a point of the bed: red light goes first, and the blue-green of the depth takes over.
 vec3 underWater(vec3 color, vec3 albedo, float sun, vec3 view)
 {
     float depth = pond.y - fragPosition.y;
@@ -128,21 +124,19 @@ void main()
     vec3 albedo = toLinear(base.rgb);
     if (pond.w > 0.0 && distance(fragPosition.xz, pond.xz) < pond.w) {
         float above = fragPosition.y - pond.y;
-        albedo *= mix(mix(0.95, 0.58, smoothstep(-0.16, 0.0, above)), 1.0, smoothstep(0.012, 0.055, above)); // Wet ground is darker.
+        albedo *= mix(mix(0.95, 0.58, smoothstep(-0.16, 0.0, above)), 1.0, smoothstep(0.012, 0.055, above));
     }
-    // The marks are only for the ground.
     bool ground = matte > 0.5 && matte < 1.5 && fragNormal.y > 0.5;
     vec3 mark = ground ? markAt(fragPosition) : vec3(0.0);
     vec4 trail = ground ? trailAt(fragPosition.xz) : vec4(0.0);
     vec3 normal = normalize(fragNormal);
     float photo = 1.0;
-    vec2 plate = vec2(0.0); // Piece of burnt ground.
+    vec2 plate = vec2(0.0);
     if (trail.r + trail.g + trail.b > 0.0) {
         if (trail.r > 0.0) {
             plate = piecesAt(fragPosition.xz * 11.0, 0.0);
         }
         mark = max(mark, stepMark(fragPosition.xz, trail, plate));
-        // The small light and dark points of the photo of the ground, without its color.
         const vec3 GREY = vec3(0.33);
         photo = dot(toLinear(texture(texture0, fragTexCoord * 1.7).rgb), GREY) / max(dot(toLinear(textureLod(texture0, fragTexCoord, 7.0).rgb), GREY), 0.01);
         photo = clamp(photo, 0.3, 2.2);
@@ -154,12 +148,10 @@ void main()
         float front = ploughedAt(fragPosition.xz + vec2(0.0, STEP), trailAt(fragPosition.xz + vec2(0.0, STEP)).g);
         float earth = dugAt(fragPosition.xz, trail.g);
         normal = normalize(normal - vec3(right - height, 0.0, front - height) / STEP * 0.055 * earth);
-        // Dark and wet at the bottom of the furrows, dry on top.
         albedo = mix(albedo, EARTH * (0.15 + 1.9 * height * height) * photo, earth);
     }
     albedo *= 1.0 - 0.88 * mark.x;
     if (trail.r > 0.0) {
-        // Black pieces, each one with its own tone and slope, and some grey ash on top.
         float top = smoothstep(0.02, 0.16, plate.x);
         float ash = smoothstep(0.50, 0.72, soil(fragPosition.xz * 13.0 + 3.0)) * photo;
         vec3 coal = mix(vec3(0.012, 0.010, 0.009), vec3(0.052, 0.049, 0.046), ash) * (0.5 + plate.y) * photo * (0.25 + 0.75 * top);
@@ -213,12 +205,11 @@ void main()
 
     color += MARK_EMBER * mark.y + MARK_STORM * mark.z;
 
-    // Shining roots in the ground, and in the low plants.
     if (matte > 0.5 && fragNormal.y > 0.2) {
         vec2 magic = magicAt(fragPosition.xz, trail) * vec2(1.0, smoothstep(0.35, 0.15, fragPosition.y));
         float root = 1.0 - smoothstep(0.0, 0.10, abs(markNoise(fragPosition.xz * 13.0) - 0.5));
         vec3 tone = mix(MAGIC_BLUE, MAGIC_VIOLET, smoothstep(0.55, 0.80, markNoise(fragPosition.xz * 2.6 + 40.0)));
-        color *= 1.0 - 0.7 * min(magic.x, 1.0); // In the sun, the light must hide the color of the ground.
+        color *= 1.0 - 0.7 * min(magic.x, 1.0);
         color += tone * (magic.x * (0.20 + 0.80 * root) + magic.y * 0.09 * root);
     }
 

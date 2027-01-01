@@ -14,14 +14,11 @@ export const INVOCATION_COSTS: number[][] = [
   [16, 8, 4, 0],
   [16, 8, 4, 0],
 ];
-/** Client limit, to contain paid calls: the server has none. */
 export const MAX_TEAM = 4;
-/** Copy of the level rule of World::attackRefusal: true when an agent cannot hit a higher level. */
 export const SERVER_LEVEL_RULE: boolean = false;
 export const RITUAL_SECONDS_PER_LEVEL = 5;
 export const RESOURCE_LIFETIME_SECONDS = 300;
 
-// The server sends core::Result::AttackStatus and GiveStatus as numbers, in declaration order.
 const ATTACK_KILLED = 0;
 const ATTACK_DAMAGED = 6;
 const ATTACK_REFUSALS: Record<number, string> = {
@@ -43,13 +40,11 @@ const GIVE_REFUSALS: Record<number, string> = {
 };
 const BASE_HP = 100;
 const HP_PER_LEVEL = 25;
-/** Copy of the value World::heal passes to Agent::heal, which caps the health at the maximum of the level. */
 export const HEAL_POINTS = 50;
 
 export function maxHealth(level: number): number {
   return BASE_HP + (Math.max(1, level) - 1) * HP_PER_LEVEL;
 }
-/** Why the server refuses a MOVE because of the board. Its other errors say nothing about the target cell. */
 const MOVE_REFUSALS: Record<number, string> = {
   [ErrorCode.CELL_FULL]: "case pleine",
   [ErrorCode.CELL_OUT_OF_MATRIX]: "bord de carte",
@@ -60,12 +55,9 @@ const RECENT_MESSAGES = 3;
 const MAX_KNOWN_RESOURCES = 12;
 const MAX_KNOWN_AGENTS = 8;
 
-/** What the client keeps doing on its own while the AI thinks. */
 export const OBJECTIVES = ["EXPLORE", "HARVEST", "RECRUIT", "FIGHT", "FLEE", "NONE"] as const;
 export type Objective = typeof OBJECTIVES[number];
-/** Beyond this distance from every known foe, FLEE stops running. */
 export const SAFE_DISTANCE = 4;
-/** A foe seen longer ago than this (in actions of the agent) is no longer chased nor avoided. */
 const FRESH_SIGHT = 30;
 export const MESSAGE_HEARD = "message reçu";
 
@@ -81,16 +73,12 @@ export type State = {
   inventory: number[];
   alive: boolean;
   objective: Objective;
-  /** Oldest visit first. */
   visited: Set<string>;
   resources: Map<string, number[]>;
   agents: Map<number, KnownAgent>;
   allies: Set<number>;
-  /** Living agents of the team, shared by all of them. */
   members: Map<number, Member>;
-  /** Attackers the AI has already been told about on this cell. */
   attackers: Set<number>;
-  /** Last column and last row of the board, null until the server refuses a MOVE beyond them. */
   maxX: number | null;
   maxY: number | null;
   kills: number;
@@ -192,7 +180,6 @@ export function missing(state: State): number[] | null {
   return cost ? shortfall(state, cost) : null;
 }
 
-/** What is missing to invoke a reinforcement, null when the team is full. */
 export function missingRecruit(state: State): number[] | null {
   const cost = INVOCATION_COSTS[state.level - 1];
   return cost && state.members.size < MAX_TEAM ? shortfall(state, cost) : null;
@@ -203,7 +190,6 @@ export function recruitReady(state: State): boolean {
   return need !== null && need.every((count) => count === 0);
 }
 
-/** What an objective collects for: a reinforcement under RECRUIT, otherwise the next ritual. */
 function needFor(state: State, objective: Objective): number[] | null {
   return objective === "RECRUIT" ? missingRecruit(state) : missing(state);
 }
@@ -228,31 +214,23 @@ export function wantedHere(state: State): number[] {
   return wanted;
 }
 
-/** Agents of other teams on the agent's cell, weakest first. */
 export function foesHere(state: State): [number, KnownAgent][] {
   return [...state.agents].filter(([id, agent]) => agent.x === state.x && agent.y === state.y && !state.allies.has(id))
     .sort(([, a], [, b]) => a.health - b.health);
 }
 
-/** An enemy shares the cell, or has just hit the agent: EXPLORE and HARVEST stop there. */
 export function threatened(state: State): boolean {
   return state.attackers.size > 0 || foesHere(state).length > 0;
 }
 
-/** FIGHT and FLEE keep going when an enemy is on the cell. */
 export function facesFoes(objective: Objective): boolean {
   return objective === "FIGHT" || objective === "FLEE";
 }
 
-/** Foes seen recently enough to be chased or avoided. */
 export function freshFoes(state: State): [number, KnownAgent][] {
   return [...state.agents].filter(([id, agent]) => !state.allies.has(id) && state.actions - agent.seenAt <= FRESH_SIGHT);
 }
 
-/**
- * A foe of higher level is left alone, unless the server allows the hit and the allies on its cell, added to the agent,
- * reach its level.
- */
 export function tooStrong(state: State, foe: KnownAgent): boolean {
   if (foe.level <= state.level) return false;
   if (SERVER_LEVEL_RULE) return true;
@@ -270,7 +248,6 @@ export function cellAfter(x: number, y: number, move: string): { x: number; y: n
   return { x: x + dx, y: y + dy };
 }
 
-/** Moves that bring the agent closer to a cell. */
 function movesToward(state: State, x: number, y: number, blocked: Set<string>): string[] {
   return Object.keys(MOVES).filter((move) => {
     const next = cellAfter(state.x, state.y, move);
@@ -278,7 +255,6 @@ function movesToward(state: State, x: number, y: number, blocked: Set<string>): 
   });
 }
 
-/** Move that leads farthest from these foes, or null when they are far enough or when no move helps. */
 function escapeMove(state: State, foes: [number, KnownAgent][], blocked: Set<string>, heading: string | null): string | null {
   const gap = (x: number, y: number) => Math.min(...foes.map(([, foe]) => Math.abs(foe.x - x) + Math.abs(foe.y - y)));
   const exits = (x: number, y: number) => Object.keys(MOVES).filter((move) => {
@@ -292,18 +268,12 @@ function escapeMove(state: State, foes: [number, KnownAgent][], blocked: Set<str
   for (const move of exits(state.x, state.y)) {
     const next = cellAfter(state.x, state.y, move);
     if (gap(next.x, next.y) <= now) continue;
-    // Equally far: prefer the cell with more ways out, so as not to end in a corner.
     const score = gap(next.x, next.y) + exits(next.x, next.y).length / 10 + (move === heading ? 0.05 : 0);
     if (!best || score > best.score) best = { move, score };
   }
   return best?.move ?? null;
 }
 
-/**
- * Next move of an objective, or null when there is nothing left to do.
- * `blocked` holds the cells that refused the agent; `heading` is the last move, kept when two cells are equally close.
- * `skipped` holds the foes that FIGHT cannot hit for now.
- */
 export function objectiveMove(state: State, objective: Objective, blocked: Set<string>, heading: string | null, skipped: Set<number> = new Set()): string | null {
   if (objective === "NONE" || (objective === "HARVEST" && ritualReady(state))) return null;
   if (objective === "RECRUIT" && (missingRecruit(state) === null || recruitReady(state))) return null;
@@ -331,7 +301,6 @@ export function objectiveMove(state: State, objective: Objective, blocked: Set<s
     const move = nearest(foes.filter(([id, foe]) => !tooStrong(state, foe) && !skipped.has(id)).map(([, foe]) => key(foe.x, foe.y)));
     if (move) return move;
   } else {
-    // A resource or an unknown cell is not worth a fight that the AI has not chosen.
     blocked = new Set([...blocked, ...freshFoes(state).map(([, foe]) => key(foe.x, foe.y))]);
   }
 
@@ -351,7 +320,6 @@ export function objectiveMove(state: State, objective: Objective, blocked: Set<s
   }
   const move = nearest(unknown);
   if (move) return move;
-  // Everything has been visited: resources grow back, so return to the cell left for the longest time.
   for (const where of state.visited) {
     const again = nearest([where]);
     if (again) return again;
@@ -407,7 +375,6 @@ function readLook(state: State, cells: unknown): string[] {
 export type Spawn = { agentId: number; x: number; y: number };
 export type Outcome = { interrupt: string | null; spawned?: Spawn };
 
-// The server refuses a TAKE for several reasons; only these mean that the resource is really gone.
 const RESOURCE_GONE = /resource not found|cell not found/i;
 
 function forgetHere(state: State, type: number): void {
@@ -570,10 +537,8 @@ export function applyEvent(state: State, event: GameEvent): EventEffect {
     if (Number.isSafeInteger(event.health) && Number(event.health) >= 0) state.health = Number(event.health);
     const attacker = Number.isSafeInteger(event.attackerId) ? Number(event.attackerId) : 0;
     const hit = `attaqué par #${attacker}`;
-    // A series of hits keeps a single line, so that it does not flush the recent actions.
     if (state.recent.at(-1)?.startsWith(`${hit} `)) state.recent.pop();
     note(state, `${hit} (pv ${state.health})`);
-    // Only the first hit of an attacker calls the AI back: one call per hit would be costly.
     if (!state.attackers.has(attacker)) {
       state.attackers.add(attacker);
       effect.interrupt = hit;

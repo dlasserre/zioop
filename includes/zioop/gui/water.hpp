@@ -7,19 +7,16 @@
 import std;
 
 namespace gui {
-    // Something that has just touched the water: a flask that lands or that is taken away.
     struct Splash {
-        Vector2 position{}; // In the units of the model of the spring.
-        float age{};        // Seconds.
+        Vector2 position{};
+        float age{};
         float strength{};
     };
 
-    // Moving water of the springs. The waves are computed by the graphics card, in water_waves.glsl.
     class Water {
     public:
         static constexpr std::size_t MaxSplashes = 4;
 
-        // Places where the streams hit the basin, in the units of the model. Same values as in water_waves.glsl.
         static constexpr std::array<Vector2, 3> Impacts{{{0.107f, -0.600f}, {0.016f, -0.546f}, {0.199f, -0.568f}}};
         static constexpr float Level = 0.255f;
         static constexpr float Gravity = 5.3f;
@@ -32,7 +29,6 @@ namespace gui {
 
         Water &operator=(const Water &) = delete;
 
-        // Once per picture, before the first spring.
         void prepare(const Lighting &lighting, float time) const;
 
         void draw(

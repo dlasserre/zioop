@@ -15,21 +15,20 @@ import std;
 namespace gui {
     namespace {
         constexpr float STEP_LENGTH = 0.13f;
-        constexpr float STEP_DURATION = 4.0f; // The same for all the monsters. Then the grass is back.
-        constexpr float HEAL_START = 1.6f;    // The grass begins to grow.
-        constexpr float REST_DELAY = 0.35f;   // A monster stands still after this time.
-        constexpr float REST_AGE = 1.5f;      // The ground under it does not get older: the grass waits.
-        constexpr float MARGIN = 1.0f;        // Of the map around the board, in cells.
-        constexpr int ROCK_LEVEL = 3;         // First level of the golem that lifts rocks.
-        constexpr int ARCH_LEVEL = 4;         // First level of the storm beast with lightning in the air.
-        constexpr int BLAZE_LEVEL = 4;        // First level of the dragon with tall flames.
-        constexpr int WAVE_LEVEL = 3;         // First level of the living light with waves.
+        constexpr float STEP_DURATION = 4.0f;
+        constexpr float HEAL_START = 1.6f;
+        constexpr float REST_DELAY = 0.35f;
+        constexpr float REST_AGE = 1.5f;
+        constexpr float MARGIN = 1.0f;
+        constexpr int ROCK_LEVEL = 3;
+        constexpr int ARCH_LEVEL = 4;
+        constexpr int BLAZE_LEVEL = 4;
+        constexpr int WAVE_LEVEL = 3;
 
         constexpr Color EMBER{255, 165, 60, 255};
         constexpr Color MAGIC_BLUE{40, 215, 255, 255};
         constexpr Color MAGIC_VIOLET{175, 85, 255, 255};
 
-        // "shape" gives the paint from 0 to 1, for a place from -1 to 1 along the way and across it.
         Texture2D makeBrush(const std::function<float(float, float)> &shape) {
             constexpr int size = 64;
             Image image = GenImageColor(size, size, BLANK);
@@ -54,7 +53,6 @@ namespace gui {
             return {channel(color.r / 255.0f * tone), channel(color.g / 255.0f * tone), channel(color.b / 255.0f * tone), 255};
         }
 
-        // The 12 corners and the 20 faces of a small ball.
         constexpr float LONG = 0.851f;
         constexpr float SHORT = 0.526f;
         constexpr std::array<Vector3, 12> CORNERS{{
@@ -66,7 +64,6 @@ namespace gui {
             {3, 9, 4}, {3, 4, 2}, {3, 2, 6}, {3, 6, 8}, {3, 8, 9}, {4, 9, 5}, {2, 4, 11}, {6, 2, 10}, {8, 6, 7}, {9, 8, 1}
         }};
 
-        // A lump of earth: a ball with dents. Its light comes from the shader.
         void drawClod(const Vector3 middle, const float size, const float spin, const int seed, const Color color) {
             const Matrix turn = MatrixRotateXYZ({spin, spin * 0.7f + static_cast<float>(seed), spin * 1.3f});
             std::array<Vector3, CORNERS.size()> normals, corners;
@@ -75,7 +72,7 @@ namespace gui {
                 const float dent = hash01(seed, static_cast<int>(i), 1301);
                 normals[i] = Vector3Transform(CORNERS[i], turn);
                 corners[i] = Vector3Add(middle, Vector3Scale(normals[i], size * (0.6f + 0.6f * dent)));
-                colors[i] = shade(color, 0.55f + 0.9f * dent); // The bottom of the dents is dark.
+                colors[i] = shade(color, 0.55f + 0.9f * dent);
             }
             for (const auto &face: FACES) {
                 for (const std::size_t corner: face) {
@@ -89,7 +86,6 @@ namespace gui {
 
     void Trails::load() {
         m_foot = makeBrush([](const float x, const float y) { return 1.0f - render::Ramp(std::hypot(x, y), 0.25f, 1.0f); });
-        // Two feet dig, and push the earth between them and on both sides.
         m_furrow = makeBrush([](const float x, const float y) {
             const float ridges = 0.72f + 0.28f * std::cos(y * 2.0f * PI / 0.68f);
             return ridges * (1.0f - render::Ramp(std::abs(y), 0.72f, 1.0f)) * (1.0f - render::Ramp(std::abs(x), 0.55f, 1.0f));
@@ -116,7 +112,7 @@ namespace gui {
         UnloadRenderTexture(m_map);
         m_corner = {-0.5f - MARGIN, -0.5f - MARGIN};
         m_size = {static_cast<float>(width) + 2.0f * MARGIN, static_cast<float>(height) + 2.0f * MARGIN};
-        const float detail = std::min(96.0f, 4096.0f / std::max(m_size.x, m_size.y)); // Points of the map in one cell.
+        const float detail = std::min(96.0f, 4096.0f / std::max(m_size.x, m_size.y));
         m_map = LoadRenderTexture(static_cast<int>(m_size.x * detail), static_cast<int>(m_size.y * detail));
         SetTextureFilter(m_map.texture, TEXTURE_FILTER_BILINEAR);
         SetTextureWrap(m_map.texture, TEXTURE_WRAP_CLAMP);
@@ -130,7 +126,6 @@ namespace gui {
     }
 
     int Trails::levelOf(const scene::AgentMotion &motion) {
-        // The new level only shows once the new body is there.
         return std::clamp(static_cast<int>(motion.level) - (motion.evolution ? 1 : 0), 1, MAX_LEVEL);
     }
 
@@ -155,10 +150,9 @@ namespace gui {
             const Vector2 way{feet.x - walker.last.x, feet.z - walker.last.z};
             const float distance = Vector2Length(way);
             if (distance > 1.5f) {
-                walker.last = feet; // It did not walk there.
+                walker.last = feet;
                 continue;
             }
-            // Several steps in a slow picture: no hole in the trace.
             const Vector3 start = walker.last;
             const auto count = static_cast<int>(distance / STEP_LENGTH);
             const Trace trace = traceOf(motion->second);
@@ -189,7 +183,7 @@ namespace gui {
         });
         if (ground != m_steps.end()) {
             ground->age = std::min(ground->age, REST_AGE);
-            ground->size = here.size; // It can grow there.
+            ground->size = here.size;
             ground->level = here.level;
         } else if (still) {
             m_steps.push_back(here);
@@ -225,7 +219,6 @@ namespace gui {
         const float detail = static_cast<float>(m_map.texture.width) / m_size.x;
         BeginTextureMode(m_map);
         ClearBackground(BLANK);
-        // Where two steps meet, the strongest one stays: the trace is even.
         rlSetBlendFactorsSeparate(RL_ONE, RL_ONE, RL_ONE, RL_ONE, RL_MAX, RL_MAX);
         BeginBlendMode(BLEND_CUSTOM_SEPARATE);
         const auto stamp = [&](const Texture2D &brush, const Step &step, const Vector2 size, const Color paint) {
@@ -233,12 +226,11 @@ namespace gui {
             const float angle = std::atan2(step.place.z - step.last.z, step.place.x - step.last.x) * RAD2DEG;
             DrawTexturePro(brush, {0.0f, 0.0f, 64.0f, 64.0f}, place, {place.width * 0.5f, place.height * 0.5f}, angle, paint);
         };
-        // Red: burnt. Green: ploughed. Blue: lightning. Alpha: embers in the burnt ground, living light elsewhere.
         for (const Step &step: m_steps) {
             const float age = step.age;
             const float healed = std::clamp((age - HEAL_START) / (STEP_DURATION - HEAL_START), 0.0f, 1.0f);
             const float start = std::min(age * (step.rest ? 1.5f : 8.0f), 1.0f);
-            const float spread = step.rest ? step.grow(3.6f, 1.6f) : 1.0f; // Wider under a monster that stands still.
+            const float spread = step.rest ? step.grow(3.6f, 1.6f) : 1.0f;
             switch (step.trace) {
                 case Trace::Fire: {
                     const float wide = step.size * spread * step.grow(0.36f, 0.80f) * (step.rest ? 1.2f : 0.75f + 0.5f * hash01(step.seed, 0, 1303));
@@ -256,7 +248,6 @@ namespace gui {
                     break;
                 }
                 case Trace::Light: {
-                    // The ground lights up around the foot, and a thin wave runs away from it.
                     const float wide = step.size * spread * step.grow(0.6f, 1.5f) * (0.35f + 0.45f * (1.0f - std::exp(-age * 5.0f)));
                     const float wave = 0.3f + step.grow(0.8f, 2.2f) * age;
                     stamp(m_foot, step, {wide, wide}, {0, 0, 0, channel(step.grow(0.5f, 1.0f) * std::exp(-age * 0.4f) * (1.0f - render::Ramp(age, 2.4f, STEP_DURATION)))});
@@ -272,7 +263,6 @@ namespace gui {
         lighting.setTrails(m_map.texture, {m_corner.x, m_corner.y, m_size.x, m_size.y}, std::fmod(time, 1000.0f));
     }
 
-    // The feet throw it on both sides. It falls, then stays there until the grass comes back.
     void Trails::throwEarth(const Step &step, const Terrain &terrain) {
         const Vector3 ahead = Vector3Normalize(Vector3Subtract(step.place, step.last));
         for (int k = 0; k < 1 + 2 * step.level; ++k) {
@@ -299,7 +289,6 @@ namespace gui {
         view.lighting.beginShapes();
         rlBegin(RL_TRIANGLES);
         for (const Clod &clod: m_clods) {
-            // Too small on the screen, or behind the camera: nobody sees it.
             if (clod.size < 0.0011f * Vector3Distance(view.camera.position, clod.rest) || !view.lighting.sees(clod.rest, 0.5f)) {
                 continue;
             }
@@ -315,12 +304,10 @@ namespace gui {
 
     void Trails::drawRocks(const FrameView &view) const {
         for (const Step &step: m_steps) {
-            // One step in two for the first level that lifts them, then all the steps.
             if (step.trace != Trace::Earth || step.rest || step.level < ROCK_LEVEL || (step.level == ROCK_LEVEL && step.seed % 2 == 0)) {
                 continue;
             }
             const auto roll = [&](const int number) { return hash01(step.seed, number, 1373); };
-            // It springs out of the ground, a bit too high, then the ground swallows it.
             const float out = render::Ramp(step.age, 0.0f, 0.14f) + 0.18f * render::Wave(step.age, 0.05f, 0.14f, 0.16f, 0.30f)
                               - render::Ramp(step.age, STEP_DURATION - 1.8f + 0.7f * roll(0), STEP_DURATION - 0.9f + 0.7f * roll(0));
             if (out <= 0.02f) {
@@ -334,7 +321,6 @@ namespace gui {
             const Vector2 foot{step.place.x - ahead.z * side, step.place.z + ahead.x * side};
             const float height = view.terrain.heightAt(foot.x, foot.y) - tall * (1.15f - out);
 
-            // Narrow and tall, it leans away from the golem.
             Matrix place = MatrixTranslate(0.0f, -rock.bounds.min.y, 0.0f);
             place = MatrixMultiply(place, MatrixScale(scale * 0.8f, scale * 1.1f, scale * 0.8f));
             place = MatrixMultiply(place, MatrixRotateY(roll(3) * 2.0f * PI));
@@ -355,7 +341,6 @@ namespace gui {
             for (int k = 0; k < (step.level + 1) / 2 + 1; ++k) {
                 const int seed = step.seed * 4 + k;
                 const auto roll = [&](const int number) { return hash01(seed, number, 1319); };
-                // Each small flame grows, then dies at its own time.
                 const float left = render::Wave(step.age, 0.05f * static_cast<float>(k), 0.25f, 0.4f + 0.8f * roll(0), 1.2f + 1.3f * roll(1));
                 if (left <= 0.02f) {
                     continue;
@@ -398,7 +383,6 @@ namespace gui {
             }
             for (int k = 0; k < 2; ++k) {
                 const auto roll = [&](const int number) { return hash01(step.seed * 2 + k, number, 1327); };
-                // Brown dust under the golem, and a thin smoke when the flames of the dragon die.
                 const float life = fire ? (step.age - 0.6f - 1.4f * roll(0)) / 2.0f : (step.age - 0.1f * roll(0)) / (0.7f + 0.6f * roll(1));
                 if (life <= 0.0f || life >= 1.0f || (fire && k > 0)) {
                     continue;
@@ -433,15 +417,12 @@ namespace gui {
                 return onGround(Vector3Add(step.place, offset), up);
             };
             const float width = step.size * step.grow(0.011f, 0.024f);
-            // The current runs along the way, then dies piece by piece.
             if (roll(0) < 0.15f + 0.85f * left) {
                 lightning.arc(onGround(step.last, 0.035f), onGround(step.place, 0.035f), width * (0.6f + 0.7f * left), 0.75f, step.seed, left);
             }
-            // Small arcs jump out of the ground.
             if (roll(1) < step.grow(0.12f, 0.50f) * left) {
                 lightning.arc(near(2, 0.10f, 0.02f), near(4, 0.30f, 0.03f + step.grow(0.08f, 0.30f) * roll(6)), width * 0.8f, step.grow(0.5f, 0.25f), step.seed + 17, 0.4f + 0.6f * left);
             }
-            // Big ones cross the air above the trace.
             if (step.level >= ARCH_LEVEL && roll(11) < step.grow(-0.14f, 0.13f) * left) {
                 constexpr int parts = 5;
                 const Vector3 across = render::Around(roll(12) * 2.0f * PI, step.size * (0.25f + 0.20f * roll(13)), 0.0f);

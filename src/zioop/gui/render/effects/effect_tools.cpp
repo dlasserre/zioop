@@ -24,7 +24,6 @@ namespace gui::render {
 
     std::vector<Vector3> BonePlaces(const FrameView &view, const scene::AgentMotion &motion, const Vector3 feet) {
         const auto &body = *motion.body;
-        // The pose is shared by all the monsters of the same kind: it is set again for each of them.
         view.creatures.setPose(body, FrameView::agentPose(motion));
         const Vector3 place = Vector3Add(feet, {0.0f, body.baseY * motion.growth, 0.0f});
         const Matrix world = MatrixMultiply(body.model.transform,
@@ -49,7 +48,6 @@ namespace gui::render {
         };
         rlBegin(RL_QUADS);
         rlColor4ub(color.r, color.g, color.b, color.a);
-        // Both sides: a flake shows its back half of the time.
         corner(across);
         corner(along);
         corner(Vector3Negate(across));

@@ -23,7 +23,6 @@ namespace gui::ui {
             return type == ActionType::Move || type == ActionType::Look || type == ActionType::Inventory;
         }
 
-        // Pictograms, drawn as lines in a 20 x 20 box centred on the icon.
         std::vector<std::vector<Vector2> > Glyph(const ActionType type) {
             switch (type) {
                 case ActionType::Move:
@@ -308,7 +307,6 @@ namespace gui::ui {
             return;
         }
 
-        // What was used, and on whom, side by side above the icon.
         const Texture2D icon = action.resource ? view.assets.inventoryIcon(*action.resource) : Texture2D{};
         const bool both = icon.id != 0 && action.targetId;
         const float above = line - 33.0f;

@@ -14,7 +14,6 @@ namespace gui {
             return (std::filesystem::path(GetApplicationDirectory()) / "assets" / "shaders" / name).string();
         }
 
-        // lit.fs starts with the text shared with the grass: GLSL has no #include.
         Shader loadLitShader() {
             const std::string fragment = "#version 330\n" + readText("shaders/marks.glsl") + readText("shaders/lit.fs");
             const Shader shader = LoadShaderFromMemory(readText("shaders/lit.vs").c_str(), fragment.c_str());
@@ -170,7 +169,6 @@ namespace gui {
     }
 
     void Lighting::chooseLights(std::vector<PointLight> &lights, const Camera3D &camera) {
-        // Distance to the eye, not to the point it looks at: turning the camera must not switch a lamp off.
         const auto rank = [&](const PointLight &light) {
             return light.priority ? 0.0f : Vector3Distance(light.position, camera.position);
         };
@@ -179,12 +177,10 @@ namespace gui {
             const float limit = rank(lights[MaxPointLights]);
             lights.resize(MaxPointLights);
             for (PointLight &light: lights) {
-                // The last ones fade out before another lamp takes their place.
                 light.color = Vector3Scale(light.color, Clamp((limit - rank(light)) / 2.0f, 0.0f, 1.0f));
             }
         }
 
-        // A lamp outside the picture lights nothing in it. The shine on the water goes twice as far.
         const float aspect = static_cast<float>(GetScreenWidth()) / static_cast<float>(std::max(1, GetScreenHeight()));
         lookThrough(MatrixMultiply(GetCameraMatrix(camera), MatrixPerspective(camera.fovy * DEG2RAD, aspect, 0.01, 1000.0)));
         std::erase_if(lights, [&](const PointLight &light) {
@@ -193,7 +189,6 @@ namespace gui {
     }
 
     void Lighting::setMarks(std::vector<GroundMark> marks) {
-        // Too many of them: the oldest ones are the weakest.
         std::ranges::sort(marks, std::ranges::greater{}, &GroundMark::strength);
         if (marks.size() > MaxMarks) {
             marks.resize(MaxMarks);
@@ -286,12 +281,12 @@ namespace gui {
 
     void Lighting::setSwim(const Vector3 stroke) const {
         SetShaderValue(m_lit, m_swimLoc, &stroke, SHADER_UNIFORM_VEC3);
-        SetShaderValue(m_depth, m_depthSwimLoc, &stroke, SHADER_UNIFORM_VEC3); // The shadow swims too.
+        SetShaderValue(m_depth, m_depthSwimLoc, &stroke, SHADER_UNIFORM_VEC3);
     }
 
     void Lighting::setFlap(const Vector4 wings) const {
         SetShaderValue(m_lit, m_flapLoc, &wings, SHADER_UNIFORM_VEC4);
-        SetShaderValue(m_depth, m_depthFlapLoc, &wings, SHADER_UNIFORM_VEC4); // The shadow beats too.
+        SetShaderValue(m_depth, m_depthFlapLoc, &wings, SHADER_UNIFORM_VEC4);
     }
 
     void Lighting::drawSky(const Camera3D &camera, const float time) const {
@@ -362,7 +357,7 @@ namespace gui {
     bool Lighting::sees(const BoundingBox &bounds, const Matrix &transform) const {
         const Vector3 center = Vector3Transform(Vector3Lerp(bounds.min, bounds.max, 0.5f), transform);
         const float scale = Vector3Length({transform.m0, transform.m1, transform.m2});
-        constexpr float margin = 0.05f; // For the plants that lean in the wind.
+        constexpr float margin = 0.05f;
         return sees(center, Vector3Distance(bounds.min, bounds.max) * 0.5f * scale + margin);
     }
 
@@ -461,7 +456,6 @@ namespace gui {
                 static_cast<unsigned char>(original.a * tint.a / 255)
             };
 
-            // Leaves are photos with a transparent background: no shiny highlight on them.
             const bool leaves = material.maps[MATERIAL_MAP_DIFFUSE].texture.id != rlGetTextureIdDefault()
                                 && material.maps[MATERIAL_MAP_DIFFUSE].texture.format == PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
             if (leaves) {

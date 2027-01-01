@@ -14,7 +14,7 @@ namespace gui {
         std::size_t id{};
         ActionType type{ActionType::Unknown};
         std::string name{};
-        std::int64_t at{}; // Milliseconds, on the server clock.
+        std::int64_t at{};
         std::size_t x{};
         std::size_t y{};
         bool success{true};
@@ -26,19 +26,17 @@ namespace gui {
 
     struct HistoryBatch {
         std::size_t agentId{};
-        std::size_t since{}; // The number given in the request: zero means the whole history.
+        std::size_t since{};
         std::int64_t now{};
         std::vector<ActionView> actions;
     };
 
-    // The recent actions of the selected agent, oldest first.
     class AgentHistory {
     public:
         void follow(std::optional<std::size_t> agent);
 
         void merge(HistoryBatch batch);
 
-        // Forgets the actions but keeps the agent: the next request starts from zero.
         void clear();
 
         [[nodiscard]] std::optional<std::size_t> agent() const { return m_agent; }

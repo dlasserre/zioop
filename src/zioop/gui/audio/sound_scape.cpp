@@ -13,7 +13,6 @@ namespace gui::audio {
             float gain{1.0f};
         };
 
-        // The sounds of each cue, in the order of scene::Weapon: claws, fire, lightning, iron, glow.
         constexpr std::array<std::array<CueSound, 5>, 10> Cues{{
             {{{"griffe_coup"}, {"feu_souffle"}, {"foudre_charge"}, {"forge_coup"}, {"lueur_coup"}}},
             {{{"griffe_impact"}, {"feu_impact"}, {"foudre_impact"}, {"forge_impact"}, {"lueur_impact"}}},
@@ -27,14 +26,12 @@ namespace gui::audio {
             {{{"pas", 0.4f}}}
         }};
 
-        // A sound of the landscape: at the distance "reach", half of it is left.
         struct Voice {
             std::string_view name;
             float reach;
             float gain;
         };
 
-        // In the order of SoundSource::Kind.
         constexpr std::array<Voice, 5> Landscape{{
             {"cascade", 3.2f, 2.1f},
             {"fontaine", 1.9f, 2.1f},
@@ -46,7 +43,7 @@ namespace gui::audio {
         constexpr float DayGain = 1.25f;
         constexpr float NightGain = 1.5f;
         constexpr float CueGain = 0.68f;
-        constexpr float CenterLevel = 0.6875f; // What raylib keeps of a sound placed in the middle.
+        constexpr float CenterLevel = 0.6875f;
         constexpr float Loudest = 0.84f;
 
         std::string soundPath(const std::string_view name) {
@@ -57,8 +54,6 @@ namespace gui::audio {
             return std::filesystem::path(GetApplicationDirectory()) / "son.txt";
         }
 
-        // Many sounds at once can be too loud: turns them down at once, then slowly up again.
-        // Called by the thread of the sound card, with a left and a right value for each frame.
         void limit(void *buffer, const unsigned int frames) {
             static float gain = 1.0f;
             const std::span samples(static_cast<float *>(buffer), static_cast<std::size_t>(frames) * 2);
@@ -71,18 +66,15 @@ namespace gui::audio {
             }
         }
 
-        // In raylib, 1 is on the left and 0 on the right.
         float raylibPan(const float pan) {
             return 0.5f - 0.5f * pan;
         }
 
-        // True for the only frame in which this age goes past this moment.
         bool passes(const float age, const float moment, const float deltaTime) {
             constexpr float tiny = 0.0001f;
             return age > moment + tiny && age - deltaTime <= moment + tiny;
         }
 
-        // One file, or the same sound recorded three times.
         std::vector<std::string> filesOf(const std::string_view name) {
             if (const auto path = soundPath(name); FileExists(path.c_str())) {
                 return {path};
@@ -117,7 +109,7 @@ namespace gui::audio {
         if (!m_ready) {
             return;
         }
-        SetAudioStreamBufferSizeDefault(8192); // A slow frame must not cut the landscape.
+        SetAudioStreamBufferSizeDefault(8192);
         AttachAudioMixedProcessor(limit);
 
         for (std::size_t cue = 0; cue < m_cues.size(); ++cue) {
@@ -178,7 +170,6 @@ namespace gui::audio {
         }
         m_ears = camera;
         playLoops(deltaTime, night, sources);
-        // After a long stop, what the monsters did meanwhile is already old.
         if (deltaTime < 0.5f) {
             playCues(deltaTime, scene);
         }
@@ -188,7 +179,6 @@ namespace gui::audio {
         playLoop(m_day, DayGain * (1.0f - night), 0.0f, deltaTime);
         playLoop(m_night, NightGain * night, 0.0f, deltaTime);
 
-        // All the torches share one recording: their powers add up, and the closest ones choose the side.
         for (std::size_t kind = 0; kind < m_landscape.size(); ++kind) {
             const auto &[name, reach, gain] = Landscape[kind];
             float power = 0.0f, side = 0.0f;
@@ -276,7 +266,6 @@ namespace gui::audio {
     void SoundScape::play(const Cue cue, const Vector3 place, const scene::Weapon weapon, const float gain) {
         const auto row = static_cast<std::size_t>(cue), column = static_cast<std::size_t>(weapon);
         Variants &sound = m_cues[row][column];
-        // Two of the same at the same time only sound like a louder one.
         const double now = GetTime();
         if (sound.recordings.empty() || now - sound.lastStart < 0.05) {
             return;
@@ -286,7 +275,7 @@ namespace gui::audio {
         const Sound &voice = recording.voices[recording.next++ % recording.voices.size()];
 
         const auto [distance, pan] = hear(place);
-        const float away = std::max(distance - 2.5f, 0.0f) / 14.0f; // Full strength when it is close.
+        const float away = std::max(distance - 2.5f, 0.0f) / 14.0f;
         SetSoundVolume(voice, CueGain * Cues[row][column].gain * gain / (1.0f + away * away) / CenterLevel);
         SetSoundPan(voice, raylibPan(pan));
         PlaySound(voice);
@@ -297,7 +286,6 @@ namespace gui::audio {
         const Vector3 right = Vector3Normalize(Vector3CrossProduct(forward, m_ears.up));
         const Vector3 way = Vector3Subtract(place, m_ears.position);
         const float distance = Vector3Length(way);
-        // Never on one side only: it would be unpleasant with headphones.
         return {distance, distance > 0.0f ? 0.6f * Vector3DotProduct(way, right) / distance : 0.0f};
     }
 
@@ -315,7 +303,7 @@ namespace gui::audio {
 
     void SoundScape::applyVolume() const {
         if (m_ready) {
-            SetMasterVolume(m_muted ? 0.0f : m_volume * m_volume); // The ear hears it as a regular slider.
+            SetMasterVolume(m_muted ? 0.0f : m_volume * m_volume);
         }
     }
 

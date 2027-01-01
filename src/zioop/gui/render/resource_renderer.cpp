@@ -20,9 +20,8 @@ namespace gui::render {
         constexpr int Meat = std::to_underlying(core::Type::MEAT);
         constexpr int Water = std::to_underlying(core::Type::MAGIC_WATER);
 
-        constexpr float PropScale = 0.1f; // The spots are modelled ten times too big.
+        constexpr float PropScale = 0.1f;
 
-        // Where the apples hang on each tree, measured on the models. The first ones are high, to be seen from everywhere.
         constexpr std::array<std::array<Vector3, 8>, 3> Branches{{
             {{
                 {0.074f, 0.389f, -0.025f}, {-0.104f, 0.387f, 0.014f}, {-0.033f, 0.326f, -0.111f}, {0.016f, 0.351f, 0.132f},
@@ -43,13 +42,13 @@ namespace gui::render {
             int x;
             int z;
             Vector3 base;
-            float angle; // Radians.
+            float angle;
             std::size_t tree;
         };
 
         struct Anchor {
             Vector3 position;
-            bool hanging{false}; // The item hangs from this point instead of standing on it.
+            bool hanging{false};
         };
 
         struct Ember {
@@ -82,7 +81,6 @@ namespace gui::render {
             }
         }
 
-        // Goes a little too far, then settles, like something that pops out of the ground.
         float Pop(const float t) {
             const float u = std::clamp(t, 0.0f, 1.0f) - 1.0f;
             return 1.0f + 2.4f * u * u * u + 1.4f * u * u;
@@ -96,7 +94,6 @@ namespace gui::render {
             return {std::cos(angle) * radius, height, std::sin(angle) * radius};
         }
 
-        // Place of an item on the spot made for it, in cell units.
         std::optional<Anchor> AnchorOnSpot(const Place &place, const std::size_t slot, const float time) {
             const float side = slot % 2 == 0 ? -1.0f : 1.0f;
             switch (place.spot.kind) {
@@ -175,7 +172,6 @@ namespace gui::render {
             }
         }
 
-        // The items that do not suit the spot wait beside it, on a log or on a flat stone.
         void DrawItems(const FrameView &view, const Place &place, const int type) {
             const auto &items = place.spot.items[type];
             if (std::ranges::none_of(items, &HarvestItem::visible)) {
@@ -221,7 +217,6 @@ namespace gui::render {
                         size *= type == Water ? 0.75f : 1.0f;
                         anchor.position = Vector3Add(place.base, Vector3Scale(Turn(anchor.position, place.angle), growth));
                     } else {
-                        // More than the spot can carry: the rest lies around it.
                         anchor.position = Vector3Add(place.base, OnCircle(static_cast<float>(slot) * 2.4f, 0.20f, 0.0f));
                         anchor.position.y = view.terrain.heightAt(anchor.position.x, anchor.position.z);
                     }
@@ -235,7 +230,6 @@ namespace gui::render {
             }
         }
 
-        // The flasks that land in the basin or leave it send a ring over the water.
         std::vector<Splash> SplashesOf(const FrameView &view, const Place &place) {
             std::vector<Splash> splashes;
             const auto &flasks = place.spot.items[Water];
@@ -259,7 +253,6 @@ namespace gui::render {
             return splashes;
         }
 
-        // The stones of the spring follow the usual path, only its water has its own shader.
         void DrawSpring(const FrameView &view, const Place &place, const Model &model, const Matrix &transform,
                         const std::span<const float> emissive, const float glow) {
             for (int i = 0; i < model.meshCount; ++i) {
@@ -308,7 +301,6 @@ namespace gui::render {
             view.lighting.drawModel(model.at(distance), transform, WHITE, model.emissive, emissive);
         }
 
-        // Drops thrown up where the streams hit the basin. They only follow gravity: position = speed * t - g * t * t / 2.
         void DrawSpray(const FrameView &view, const Place &place, const Color color) {
             constexpr int Drops = 14;
             if (Vector3Distance(place.base, view.camera.position) > 5.0f || place.spot.growth < 1.0f) {
@@ -317,14 +309,14 @@ namespace gui::render {
             for (int k = 0; k < Drops; ++k) {
                 const float rhythm = 1.6f + 0.9f * hash01(place.x * 31 + k, place.z, 951);
                 const float beat = view.elapsed * rhythm + hash01(place.x * 31 + k, place.z, 952);
-                const int jump = static_cast<int>(std::fmod(beat, 4096.0f)); // Every jump is different.
+                const int jump = static_cast<int>(std::fmod(beat, 4096.0f));
                 const auto random = [&](const unsigned salt) { return hash01(k * 61 + place.x, jump + place.z * 7, salt); };
 
                 const float t = std::fmod(beat, 1.0f) / rhythm;
                 const float rise = 0.75f + 0.85f * random(953);
                 const float height = rise * t - 0.5f * gui::Water::Gravity * t * t;
                 if (height < 0.0f) {
-                    continue; // Back in the water until the next jump.
+                    continue;
                 }
                 const auto [x, z] = gui::Water::Impacts[k % 2 == 0 ? 0 : 1 + k / 2 % 2];
                 const Vector3 away = OnCircle(random(954) * 2.0f * PI, 0.05f + (0.15f + 0.35f * random(955)) * t, 0.0f);
@@ -379,7 +371,7 @@ namespace gui::render {
                 DrawFurniture(view, place, night);
             }
             if (shadows && Vector3Distance(place.base, view.camera.position) > 7.0f) {
-                return; // Too far to notice the shadow of an apple.
+                return;
             }
             for (int type = 0; type < static_cast<int>(HarvestSpot::Types); ++type) {
                 DrawItems(view, place, type);
@@ -401,7 +393,6 @@ namespace gui::render {
             const auto &[position, color, strength] = *ember;
             const bool water = place.spot.kind == Water;
             const float power = strength * (water ? 0.10f + 0.50f * night : 0.18f + 0.40f * night);
-            // The halo is a flat picture: brought closer to the camera, it no longer cuts the water in a straight line.
             const float size = water ? 0.75f : 0.5f;
             const Vector3 toCamera = Vector3Subtract(view.camera.position, position);
             const float forward = std::min(size * 0.55f / std::max(Vector3Length(toCamera), 0.001f), 0.6f);
@@ -412,7 +403,6 @@ namespace gui::render {
                 DrawSpray(view, place, Fade({215, 240, 255, 255}, 0.85f - 0.45f * night));
             }
 
-            // Sparkles above the spring, small embers above the fire.
             const int seedX = place.x * 31 + 7, seedZ = place.z * 17 + 3;
             for (int k = 0; k < 5; ++k) {
                 const float offset = hash01(seedX + k, seedZ, 911);
@@ -439,7 +429,6 @@ namespace gui::render {
             return;
         }
 
-        // Only the closest spots get a real lamp. Each one fades out before another takes its place.
         constexpr std::size_t Lamps = 24;
         std::vector<std::pair<float, PointLight>> lamps;
         ForEachSpot(view, [&](const Place &place) {

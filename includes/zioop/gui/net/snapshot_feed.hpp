@@ -34,7 +34,6 @@ namespace gui::net {
 
         [[nodiscard]] std::optional<Update> receive();
 
-        // Also asks for the actions of the followed agent, if there is one.
         void requestIfDue(Clock::time_point now, const AgentHistory &history);
 
         void retryLater();
@@ -45,8 +44,7 @@ namespace gui::net {
         std::unique_ptr<MatrixConnection> m_connection;
         std::future<Update> m_request;
         Clock::time_point m_nextRequest{Clock::now()};
-        bool m_restartHistory{false}; // After a cut, the server may have restarted: its numbers too.
-        // Only touched by the request in flight.
+        bool m_restartHistory{false};
         Clock::time_point m_nextHistory{};
         std::string m_historyError{};
     };

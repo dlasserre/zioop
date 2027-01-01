@@ -12,19 +12,18 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr float BreathStart = 0.27f; // In seconds, inside the attack movement.
+        constexpr float BreathStart = 0.27f;
         constexpr float BreathEnd = 0.54f;
         constexpr float PuffLife = 0.26f;
         constexpr Vector3 Up{0.0f, 1.0f, 0.0f};
 
-        // What changes from one level to the next, for a monster one unit tall.
         struct Fierceness {
-            float crest;    // Length of the flames of the crest.
-            float back;     // Length of the flames of the back.
+            float crest;
+            float back;
             int embers;
             float halo;
-            float reach;    // Length of the breath, in cells.
-            float breath;   // Width of the breath.
+            float reach;
+            float breath;
             int puffs;
         };
 
@@ -45,15 +44,14 @@ namespace gui::render {
             return attacking ? static_cast<float>(motion.frame) / 60.0f + motion.animationTimer : -1.0f;
         }
 
-        // The fire points of one monster, placed in the world for the pose of this picture.
         struct FirePoints {
             std::array<Vector3, assets::FireSockets::Crest> crest{};
             std::array<Vector3, assets::FireSockets::Back> back{};
             std::array<Vector3, 2> nose{};
             Vector3 mouth{};
-            Vector3 center{};  // Middle of the crest.
-            Vector3 forward{}; // Where the monster looks.
-            Vector3 wind{};    // Pushes the flames backward while it runs.
+            Vector3 center{};
+            Vector3 forward{};
+            Vector3 wind{};
             float height{};
         };
 
@@ -71,7 +69,6 @@ namespace gui::render {
             std::ranges::transform(body.fire.back, points.back.begin(), at);
             std::ranges::transform(body.fire.nose, points.nose.begin(), at);
             points.mouth = at(body.fire.mouth);
-            // The two lowest points are on each side of the head.
             points.center = Vector3Lerp(points.crest[points.crest.size() - 2], points.crest.back(), 0.5f);
             points.forward = {std::sin(facing * DEG2RAD), 0.0f, std::cos(facing * DEG2RAD)};
             return points;
@@ -97,7 +94,6 @@ namespace gui::render {
             for (const Vector3 &tip: points.crest) {
                 burn(tip, outward(tip), fierceness.crest, number++);
             }
-            // From the third level, the flames meet: the crest is a burning mane.
             if (fierceness.crest > 0.2f) {
                 for (std::size_t i = 0; i + 1 < points.crest.size(); ++i) {
                     const Vector3 &next = points.crest[i == 0 ? 1 : std::min(i + 2, points.crest.size() - 1)];
@@ -112,7 +108,6 @@ namespace gui::render {
             }
         }
 
-        // Every puff leaves the mouth at its own time: its place only depends on the time since then.
         void drawBreath(const FrameView &view, const FirePoints &points, const Fierceness &fierceness,
                         const float time, const int seed) {
             for (int k = 0; k < fierceness.puffs; ++k) {
@@ -130,7 +125,6 @@ namespace gui::render {
                 middle.y += 0.10f * age * age * fierceness.reach;
                 const float width = fierceness.breath * (0.30f + 0.95f * std::sqrt(age));
                 const float length = width * 1.5f;
-                // At the start the puff is all in front of the mouth.
                 const float behind = std::min(length * 0.5f, way + length * 0.12f);
                 DrawFlame(view, view.terrain.campFire(), Vector3Subtract(middle, Vector3Scale(direction, behind)),
                           Vector3Scale(direction, length), width, seed + k * 7,
@@ -177,7 +171,6 @@ namespace gui::render {
             glow(points.mouth, fierceness.breath * 2.2f, {255, 170, 70, 255}, 0.4f * light);
             glow(Vector3Add(points.mouth, Vector3Scale(points.forward, fierceness.reach * 0.55f)),
                  fierceness.reach * 1.3f, {255, 105, 30, 255}, light * (0.12f + 0.20f * night));
-            // Sparks fly further than the flames, then fall.
             for (int k = 0; k < fierceness.puffs; ++k) {
                 const float leave = BreathStart + hash01(seed, k, 853) * (BreathEnd - BreathStart);
                 const float age = (time - leave) / 0.32f;
@@ -222,7 +215,6 @@ namespace gui::render {
         if (!motion.body || motion.body->fire.mouth < 0) {
             return 0;
         }
-        // The new level only shows once the new body is there.
         const int level = static_cast<int>(motion.level) - (motion.evolution ? 1 : 0);
         return std::clamp(level, 1, static_cast<int>(levels.size()));
     }
@@ -241,17 +233,15 @@ namespace gui::render {
         struct Burning {
             FirePoints points;
             Fierceness fierceness;
-            float time; // Since the start of the attack, below 0 when there is none.
+            float time;
             float charge;
             int seed;
         };
         std::vector<Burning> monsters;
-        // Strength: how much of its fire a monster has. It comes after the body, and dies before it.
         const auto add = [&](const std::size_t id, const scene::AgentMotion &motion, const Vector3 feet, const float strength) {
             if (FireLevel(motion) == 0 || strength <= 0.0f) {
                 return;
             }
-            // The pose is shared by all the monsters of the same kind: it is set again for each of them.
             view.creatures.setPose(*motion.body, FrameView::agentPose(motion));
             Fierceness fierceness = levels[static_cast<std::size_t>(FireLevel(motion) - 1)];
             fierceness.crest *= strength;
@@ -288,7 +278,6 @@ namespace gui::render {
         BeginBlendMode(BLEND_ALPHA);
         for (const auto &monster: monsters) {
             const auto &points = monster.points;
-            // A breath out of the nose now and then, and what is left of a small fire after the attack.
             const float cycle = std::fmod(view.elapsed + static_cast<float>(monster.seed) * 0.37f, 3.1f);
             for (int k = 0; k < 4; ++k) {
                 const float age = (cycle - 0.10f * static_cast<float>(k)) / 1.1f;

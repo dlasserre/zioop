@@ -1,4 +1,3 @@
-// Put after the version line, skin.glsl and melt.glsl by the program.
 in vec3 vertexPosition;
 in vec2 vertexTexCoord;
 in vec3 vertexNormal;
@@ -15,8 +14,8 @@ out vec3 fragNormal;
 out vec4 fragTangent;
 out vec3 fragRest;
 out float fragFlight;
-out vec3 fragPiece; // Middle of the shard.
-flat out vec3 cornerPiece; // The same, taken from one corner of the triangle.
+out vec3 fragPiece;
+flat out vec3 cornerPiece;
 
 vec3 turn(vec3 v, vec3 axis, float angle)
 {
@@ -32,7 +31,6 @@ void main()
     fragFlight = 0.0;
     fragPiece = vec3(0.0);
     if (shards > 0.5 && presence < 1.0) {
-        // Each shard turns around its own middle, shrinks, and is sucked up to the sky.
         Shard shard = findShard(vertexPosition);
         fragFlight = shardFlight(shard);
         fragPiece = shard.middle;

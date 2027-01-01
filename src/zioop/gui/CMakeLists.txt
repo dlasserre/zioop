@@ -70,7 +70,6 @@ if(ZIOOP_BUILD_GUI)
             ${ZIOOP_GUI_HEADERS}
     )
 
-    # Doit etre compile dans chaque executable : voir safe_fabsf.cpp.
     target_sources(zioop_gui_lib INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/safe_fabsf.cpp)
 
     target_include_directories(
@@ -90,8 +89,6 @@ if(ZIOOP_BUILD_GUI)
     )
 
     if(MSVC)
-        # Parse the native headers before import std. With the MSVC module,
-        # raymath's fabsf wrapper can otherwise call itself during model loading.
         target_compile_options(zioop_gui_lib PRIVATE /FIcmath /FIranges /FIcctype /FIformat /utf-8)
     endif()
 

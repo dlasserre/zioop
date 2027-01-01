@@ -37,7 +37,7 @@ namespace gui::scene {
             auto box = std::ranges::find(m_boxes, seen.id, &MysteryBox::id);
             if (box == m_boxes.end()) {
                 if (seen.openedBy && (!sameBoard || std::ranges::contains(previous.boxes, seen.id, &MysteryBoxView::id))) {
-                    continue; // This gift was given before the screen was there, or it has already been shown.
+                    continue;
                 }
                 m_boxes.push_back({
                     .id = seen.id,
@@ -75,7 +75,6 @@ namespace gui::scene {
                     if (ended) Play(box, Clip::Idle);
                     break;
                 case Clip::Idle:
-                    // The box looks at the monster first, then it opens, even when the server has already removed it.
                     if (box.opener) {
                         const float left = std::remainder(box.turning - box.facing, 360.0f);
                         const float step = 360.0f / TurnTime * deltaTime;

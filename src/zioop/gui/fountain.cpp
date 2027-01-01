@@ -10,12 +10,11 @@ import std;
 
 namespace gui {
     namespace {
-        constexpr float MODEL_SCALE = 0.1f; // From the units of Blender to cells.
-        constexpr float SIZE = 1.0f;        // Of the whole fountain.
-        constexpr float ANGLE = 45.0f * DEG2RAD; // One of the lions looks at the usual place of the camera.
-        constexpr float TOP = 0.825f; // Of the pine cone.
+        constexpr float MODEL_SCALE = 0.1f;
+        constexpr float SIZE = 1.0f;
+        constexpr float ANGLE = 45.0f * DEG2RAD;
+        constexpr float TOP = 0.825f;
 
-        // Where the streams fall: how many, how far from the middle, on which basin, how strongly.
         struct Landing {
             int count;
             float radius;
@@ -31,7 +30,6 @@ namespace gui {
         {0.720f, 0.101f, 0.020f, 0.036f, 0.035f}
     }};
 
-    // The texture coordinates hold the position in the basin.
     Mesh Fountain::makeDisc(const Basin &basin) {
         constexpr int sides = 96, rings = 2;
         Mesh mesh{};
@@ -120,7 +118,6 @@ namespace gui {
         if (!m_placed) {
             return;
         }
-        // The lights are the same for the streams, which come later. They stand above everything: no shadow for them.
         lighting.shareWith(m_streamShader);
         constexpr float noShadow = 0.0f;
         SetShaderValue(m_streamShader, m_streamShadowLoc, &noShadow, SHADER_UNIFORM_FLOAT);
@@ -129,7 +126,6 @@ namespace gui {
         if (!lighting.sees(m_stone.bounds, model)) {
             return;
         }
-        // Everyone looks at it: the light version is only for the far views.
         const bool close = Vector3Distance(m_position, camera.position) < 20.0f;
         lighting.drawModel(close ? m_stone.model : m_stone.at(std::numeric_limits<float>::max()), model);
 
@@ -178,7 +174,6 @@ namespace gui {
             for (int i = 0; i < count; ++i) {
                 const float angle = static_cast<float>(i) / static_cast<float>(count) * 2.0f * PI;
                 for (int k = 0; k < 11; ++k, ++seed) {
-                    // Each drop jumps, falls back, and starts again elsewhere.
                     const float clock = time * (2.6f + 1.6f * hash01(seed, 1, 73)) + hash01(seed, 2, 73);
                     const float life = clock - std::floor(clock);
                     const int turn = static_cast<int>(clock);
@@ -190,13 +185,11 @@ namespace gui {
                     at.z += std::sin(away) * speed;
                     DrawBillboard(camera, m_puff, at, 0.006f + 0.007f * hash01(seed, turn, 101), mistColor(night, 0.9f * (1.0f - life * life)));
                 }
-                // A little spray above the water.
                 const float life = std::fmod(time * 0.7f + hash01(seed, 3, 73), 1.0f);
                 DrawBillboard(camera, m_puff, toWorld(radius, angle, level + 0.012f + 0.045f * life), (0.045f + 0.06f * life) * strength,
                               mistColor(night, 0.20f * std::sin(PI * life)));
             }
         }
-        // The spring, at the top.
         for (int k = 0; k < 26; ++k, ++seed) {
             const float clock = time * (1.9f + 0.8f * hash01(seed, 1, 73)) + hash01(seed, 2, 73);
             const float life = clock - std::floor(clock);

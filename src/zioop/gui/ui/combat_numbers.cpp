@@ -11,7 +11,6 @@ namespace gui::ui {
         constexpr Color Hurt{255, 118, 88, 255};
         constexpr Color Healed{110, 235, 140, 255};
 
-        // The top of a monster on the screen. Nothing when it is behind the camera.
         std::optional<Vector2> headOf(const FrameView &view, const std::size_t id, const Vector3 place, const float height) {
             Vector3 head = place;
             float tall = height;
@@ -27,14 +26,12 @@ namespace gui::ui {
             return GetWorldToScreen(head, view.camera);
         }
 
-        // It jumps up, stays, then fades.
         void drawNumber(const Typography &type, const std::string &text, const Vector2 head, const int size, const Color color,
                         const float life) {
             const float rise = 1.0f - std::pow(1.0f - life, 3.0f);
             const float fade = std::min(1.0f, (1.0f - life) * 3.0f);
             const Vector2 room = type.measure(text, size, Weight::SemiBold);
             const Vector2 place{head.x - room.x * 0.5f, head.y - room.y - 34.0f - 40.0f * rise};
-            // A thick dark outline: it stays easy to read in front of the flames.
             constexpr int sides = 12;
             for (int k = 0; k < sides; ++k) {
                 const float angle = 2.0f * PI * static_cast<float>(k) / sides;
@@ -44,7 +41,6 @@ namespace gui::ui {
             type.draw(text, place, size, Fade(color, fade), Weight::SemiBold);
         }
 
-        // Life of one monster, with the part that just changed.
         struct Bar {
             Vector2 head{};
             float before{};
@@ -62,14 +58,13 @@ namespace gui::ui {
             DrawRectangleRec({frame.x - 2, frame.y - 2, width + 4, height + 4}, Fade(Color{16, 20, 28, 255}, 0.85f * fade));
             const float solid = std::min(shown, bar.after);
             DrawRectangleRec({frame.x, frame.y, width * solid, height}, Fade(HealthColor(bar.after), fade));
-            // White: the life that leaves, or that comes.
             const float change = std::max(shown, bar.after) - solid;
             DrawRectangleRec({frame.x + width * solid, frame.y, width * change, height}, Fade(WHITE, (bar.after > bar.before ? 0.35f : 0.95f) * fade));
         }
     }
 
     void DrawCombatNumbers(const FrameView &view, const Typography &typography) {
-        std::map<std::size_t, Bar> bars; // One for each monster, even when several blows hit it.
+        std::map<std::size_t, Bar> bars;
         std::map<std::size_t, int> written;
 
         const auto addBar = [&](const std::size_t id, const Bar &bar) {
@@ -84,7 +79,6 @@ namespace gui::ui {
             if (blow.age < 0.0f || blow.damage <= 0 || !head) {
                 continue;
             }
-            // Side by side when several blows land together.
             const int place = written[blow.victimId]++;
             const std::string text = std::format("-{}", blow.damage);
             const int size = blow.damage <= 2 ? 34 : blow.damage <= 5 ? 42 : 50;
@@ -102,7 +96,6 @@ namespace gui::ui {
             bars[care.id] = {*head, care.lifeBefore, care.lifeAfter, care.age, scene::Care::Duration};
         }
         for (const auto &[id, bar]: bars) {
-            // The card of the selected monster already shows its life.
             if (id != view.selected) {
                 drawBar(bar);
             }

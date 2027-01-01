@@ -1,8 +1,7 @@
-// Builds one blade of grass from a few numbers, then lets the wind bend it. Put after marks.glsl.
-layout(location = 0) in vec4 bladeRoot;  // Position on the ground, height.
-layout(location = 1) in vec4 bladeShape; // Lean direction, bend, half width, random seed.
-layout(location = 2) in vec2 bladeSlope; // Horizontal part of the ground normal.
-layout(location = 3) in vec4 bladeTone;  // Color, kind.
+layout(location = 0) in vec4 bladeRoot;
+layout(location = 1) in vec4 bladeShape;
+layout(location = 2) in vec2 bladeSlope;
+layout(location = 3) in vec4 bladeTone;
 
 uniform mat4 viewProjection;
 uniform vec3 viewPos;
@@ -14,12 +13,12 @@ uniform float pixelSize;
 out vec3 fragPosition;
 out vec3 fragNormal;
 out vec3 fragGround;
-out vec2 fragBlade; // Across (-1 to 1) and along (0 at the root, 1 at the tip).
+out vec2 fragBlade;
 out vec3 fragTone;
 flat out int fragKind;
 flat out float fragSeed;
 flat out vec3 fragMark;
-flat out vec3 fragMagic; // Light of the living ground.
+flat out vec3 fragMagic;
 
 const vec2 WIND = vec2(0.93, 0.37);
 const int SEED_HEAD = 1;
@@ -41,7 +40,6 @@ float noise(vec2 p)
                mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), t.x), t.y);
 }
 
-// Same gusts as in lit.vs, so the flowers and the grass move together.
 float windAt(vec2 place)
 {
     float gust = smoothstep(0.35, 0.8, noise(place * 0.28 - WIND * time * 0.55 + 100.0));
@@ -56,11 +54,9 @@ void main()
     float seed = bladeShape.w;
     int kind = int(bladeTone.a * 255.0 + 0.5);
 
-    // Burnt grass is short, and grows again while the mark fades.
     fragMark = markAt(root);
     height *= 1.0 - (0.55 + 0.25 * seed) * fragMark.x;
 
-    // Under the steps of the monsters too. The new grass is short and pale, then it gets its height and its color back.
     vec4 trail = trailAt(root.xz);
     vec3 young = vec3(1.0);
     float cut = 0.0;
@@ -72,10 +68,9 @@ void main()
         young = mix(young, vec3(1.22, 1.30, 0.70), cut * (1.0 - left.x));
         fragMark = max(fragMark, left);
     } else {
-        height *= 1.0 + 0.7 * trail.a * trail.a; // The living light pulls the grass up.
+        height *= 1.0 + 0.7 * trail.a * trail.a;
     }
 
-    // At night some blades and all the flowers of the living ground shine alone. The others wait for a step.
     vec2 magic = magicAt(root.xz, trail);
     float alone = kind == FLOWER ? 1.1 : smoothstep(0.80, 1.0, markHash(root.xz * 37.0)) * 0.55 + 0.015;
     float violet = smoothstep(0.55, 0.80, markNoise(root.xz * 2.6 + 40.0) + 0.25 * (markHash(root.xz * 91.0) - 0.5));
@@ -90,7 +85,6 @@ void main()
     float supple = kind == 0 ? 1.0 : 0.7;
     vec2 push = lean * bladeShape.y + (WIND * wind + vec2(-lean.y, lean.x) * flutter + lean * flutter * 0.5) * supple;
 
-    // The blade keeps its length: the more it bends, the lower its tip.
     float reach = length(push);
     push *= min(1.0, 0.92 / max(reach, 0.0001));
     reach = min(reach, 0.92);
@@ -105,7 +99,6 @@ void main()
     float distanceToEye = length(eye);
     eye /= max(distanceToEye, 0.0001);
 
-    // Seen exactly from the side a blade would vanish: it turns a little toward the camera.
     vec3 across = vec3(-lean.y, 0.0, lean.x);
     vec3 facing = normalize(vec3(eye.z, 0.0, -eye.x) + vec3(0.0001, 0.0, 0.0));
     facing *= dot(facing, across) < 0.0 ? -1.0 : 1.0;
@@ -114,7 +107,6 @@ void main()
     vec3 position;
     vec3 normal;
     if (kind == FLOWER) {
-        // A small round head on top of its stem, open to the sky and a bit toward the camera.
         normal = normalize(vec3(0.0, 1.0, 0.0) + eye * 0.7 + vec3(lean.x, 0.0, lean.y) * 0.35);
         vec3 right = normalize(cross(normal, vec3(0.13, 0.2, 1.0)));
         vec3 up = cross(right, normal);
@@ -127,12 +119,11 @@ void main()
             profile = 0.3 + 1.6 * sin(ear * 3.14159);
             profile *= step(along, 0.999);
         }
-        // Never thinner than about one pixel, otherwise far grass sparkles.
         float width = max(bladeShape.z * thickening, distanceToEye * pixelSize * 0.55) * profile;
         position = center + across * side * width;
         normal = normalize(cross(across, tangent));
         normal *= dot(normal, eye) < 0.0 ? -1.0 : 1.0;
-        normal = normalize(normal + across * side * 0.55); // Rounded across its width.
+        normal = normalize(normal + across * side * 0.55);
     }
 
     fragPosition = position;

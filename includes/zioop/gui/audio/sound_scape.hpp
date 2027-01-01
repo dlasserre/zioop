@@ -9,8 +9,6 @@ import std;
 
 
 namespace gui::audio {
-    // Everything that can be heard: the island day and night, and what the monsters do.
-    // Without a sound card or without its files, the game goes on in silence.
     class SoundScape {
     public:
         SoundScape();
@@ -21,11 +19,10 @@ namespace gui::audio {
 
         ~SoundScape();
 
-        // Once per frame, after the scene was updated.
         void update(float deltaTime, const Camera3D &camera, float night,
                     std::span<const SoundSource> sources, const scene::SceneState &scene);
 
-        [[nodiscard]] float volume() const { return m_volume; } // From 0 to 1.
+        [[nodiscard]] float volume() const { return m_volume; }
 
         [[nodiscard]] bool muted() const { return m_muted; }
 
@@ -33,39 +30,33 @@ namespace gui::audio {
 
         void toggleMute();
 
-        // Keeps the volume for the next game.
         void saveSettings() const;
 
     private:
-        // The first four have one sound for each weapon, the others only one.
         enum class Cue : std::size_t { Blow, Hit, Death, Birth, LevelUp, Care, Call, Take, Gift, Step, Count };
 
         static constexpr std::size_t Weapons = 5;
 
-        // One sound. It can play several times at once, with one voice for each time.
         struct Recording {
             std::array<Sound, 3> voices{};
             std::size_t next{0};
         };
 
-        // The same sound recorded several times, so that it does not repeat.
         struct Variants {
             std::vector<Recording> recordings;
             std::size_t next{0};
             double lastStart{-1.0};
         };
 
-        // A long sound that starts again without a seam.
         struct Loop {
             Music music{};
             float gain{0.0f};
             float pan{0.0f};
         };
 
-        // How a place is heard from the camera.
         struct Heard {
             float distance{0.0f};
-            float pan{0.0f}; // From -1 on the left to 1 on the right.
+            float pan{0.0f};
         };
 
         void playLoops(float deltaTime, float night, std::span<const SoundSource> sources);
@@ -80,7 +71,7 @@ namespace gui::audio {
 
         void applyVolume() const;
 
-        bool m_ready{false}; // There is a sound card.
+        bool m_ready{false};
         float m_volume{1.0f};
         bool m_muted{false};
         Camera3D m_ears{};

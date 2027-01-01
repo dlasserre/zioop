@@ -44,7 +44,6 @@ export type AgentOptions = {
   journal: Journal;
   runDirectory: string;
   maxDecisions: number;
-  /** Fixed duration of every decision, so that models of different speeds act at the same pace. 0 disables it. */
   decisionTimeMs?: number;
   signal: AbortSignal;
   log?: (line: string) => void;
@@ -70,7 +69,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   let failure: unknown;
   let saving: Promise<void> = Promise.resolve();
 
-  /** Never awaited: a decision and its actions do not wait for the GUI. */
   function showThinking(agentId: number, thinking: boolean): void {
     if (showsThinking) void connection.notify(Message.THINKING, { agentID: agentId, thinking }, THINKING_TIMEOUT);
   }
@@ -86,13 +84,11 @@ export async function runAgent(options: AgentOptions): Promise<State> {
 
   connection.onEvent = (event) => {
     if (Number.isSafeInteger(event.agentId)) inbox(Number(event.agentId)).push(event);
-    // The server confirms the end of the round: every agent of the team stops, not only the addressee.
     if (event.type === "Victory") won = true;
   };
 
   const hello = await connection.request(Message.HELLO, { name: brain.name, model: brain.model }, ACTION_TIMEOUT, signal);
   const leader = initialState(hello);
-  // Only a decoration of the GUI. An older server refuses it: asked once, before any other command.
   const showsThinking = await connection.notify(Message.THINKING, { agentID: leader.agentId, thinking: false }, THINKING_TIMEOUT);
   await journal.append({ command: "HELLO", parameters: { name: brain.name, model: brain.model }, reason: "Join the game", response: hello, durationMs: 0 });
   log(`Agent ${brain.name} #${leader.agentId} (${brain.model}) connecté en (${leader.x}, ${leader.y}).`);
@@ -150,8 +146,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       }
       meter.countAction();
       await journal.append({ command: step.action, parameters: request.payload, reason, response: reply, durationMs: performance.now() - start });
-      // Hits still queued were dealt before this HEAL: the server healed from the health they left, so take it
-      // first, then keep those events from overwriting the healed one later.
       if (step.action === "HEAL" && reply.ok) for (const event of events) if (event.type === "Damage") {
         if (Number.isSafeInteger(event.health)) state.health = Number(event.health);
         delete event.health;
@@ -192,7 +186,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       return "rituel sans confirmation";
     }
 
-    /** One step, with the automatic LOOK and TAKE that follow a MOVE. `event` is what the server announced meanwhile. */
     async function advance(step: Step, why: string, collect = true): Promise<{ ok: boolean; interrupt: string | null; event: string | null }> {
       const { reply, interrupt } = await act(step, why);
       let reason = interrupt;
@@ -203,16 +196,10 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       }
       const effect = drain();
       if (effect.died) return { ok: reply.ok, interrupt: "mort", event: null };
-      // Leaving the cell ends the fight. Cleared after drain(), which reads the hits received before the move.
       if (reply.ok && step.action === "MOVE") state.attackers.clear();
       return { ok: reply.ok, interrupt: reason, event: effect.interrupt };
     }
 
-    /**
-     * Follows the current objective without the AI. While the AI thinks (`answered` given), it goes on until the reply
-     * and keeps the messages for later; otherwise it stops after MAX_PLAN moves or at the first event.
-     * `danger` tells that the situation changed too much for a plan written before.
-     */
     async function pursue(answered?: () => boolean): Promise<{ interrupt: string | null; danger: boolean }> {
       const { objective } = state;
       const blocked = new Set<string>();
@@ -221,7 +208,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       if (answered && threatened(state)) return { interrupt: null, danger: false };
       for (let moves = 0; answered ? !answered() : moves < MAX_PLAN; ++moves) {
         if (won || stopRequested || !state.alive) break;
-        // Useful resources can already lie here, for instance after a ritual changed the needs.
         const here = `${state.x},${state.y}`;
         if ((objective === "HARVEST" || objective === "RECRUIT") && !blocked.has(here) && (await autoTake())) blocked.add(here);
         const move = objectiveMove(state, objective, blocked, heading);
@@ -229,7 +215,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
           if (objective === "HARVEST" && ritualReady(state)) heard ??= "récolte terminée, rituel possible";
           else if (objective === "RECRUIT" && recruitReady(state)) heard ??= "récolte terminée, renfort possible";
           else if (objective === "RECRUIT" && state.members.size >= MAX_TEAM) heard ??= "équipe complète, renfort inutile";
-          // Surrounded by foes to avoid: wait for them to leave instead of calling the AI for nothing.
           else if (!answered && moves === 0) heard ??= await watch();
           break;
         }
@@ -239,18 +224,15 @@ export async function runAgent(options: AgentOptions): Promise<State> {
         if (threatened(state)) return { interrupt: [interrupt, event].filter(Boolean).join(" ; "), danger: true };
         heard ??= event;
         if (heard && !answered) break;
-        // A refused MOVE or TAKE is no reason to call the AI: this cell is left aside.
         if (interrupt) blocked.add(`${next.x},${next.y}`);
         if (ok) heading = move;
       }
       return { interrupt: heard, danger: false };
     }
 
-    /** Stands still and looks around for about 5 seconds, or until something happens. */
     async function watch(): Promise<string> {
       const known = new Set(foesHere(state).map(([id]) => id));
       for (let i = 0; i < WAIT_LOOKS && !won; ++i) {
-        // These LOOKs must not flush the recent actions shown to the AI.
         const recent = [...state.recent];
         await act({ action: "LOOK", arg: "NESW".charAt(i % 4) }, "auto: attente");
         state.recent = recent;
@@ -267,10 +249,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       return "attente terminée";
     }
 
-    /**
-     * Follows FIGHT or FLEE without the AI, with the same contract as pursue(). Hits and enemies are its job:
-     * while the AI thinks, only its reply ends it. `objective` differs from the one of the AI for a reflex.
-     */
     async function battle(answered?: () => boolean, objective = state.objective): Promise<{ interrupt: string | null; danger: boolean }> {
       const why = `auto: ${objective === state.objective ? "objectif" : "réflexe"} ${objective}`;
       const known = new Set(foesHere(state).map(([id]) => id));
@@ -290,7 +268,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
         if (won || stopRequested || !state.alive || (heard && !answered)) break;
         const foes = foesHere(state);
         if (state.attackers.size > 0 && foes.length === 0) {
-          // Hit by someone not seen yet, or already gone.
           await act({ action: "LOOK", arg: heading ?? "N" }, why);
           if (foesHere(state).length === 0) state.attackers.clear();
           continue;
@@ -320,9 +297,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
               heard = `#${id} éliminé`;
               break;
             }
-            // Still there but out of reach, for instance during its ritual: leave it alone for now.
             if (interrupt && state.agents.has(id)) skipped.add(id);
-            // From level 2, the agent sees the neighbouring cells: look for the runaway.
             else if (interrupt && state.level > 1) scan = ["N", "E", "S", "W"];
             continue;
           }
@@ -350,7 +325,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
         if (step.ok) heading = move;
         else blocked.add(`${next.x},${next.y}`);
       }
-      // The AI is about to be called: a hit does not tell the health left to the foe, a LOOK does.
       if (!answered && hits > 0 && !won && state.alive && foesHere(state).length > 0) {
         await act({ action: "LOOK", arg: heading ?? "N" }, why);
         if (drain().interrupt === MESSAGE_HEARD) heard ??= MESSAGE_HEARD;
@@ -361,11 +335,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       return { interrupt: heard ?? (danger ? `agents sur ta case: ${newcomers.join(" ")}` : null), danger };
     }
 
-    /**
-     * Survival reflex while the AI thinks: runs from a stronger enemy, hits back an attacker of the same level or lower
-     * as long as it stays on the cell. An enemy that does not hit is left alone: it may be a temporary ally.
-     * `known` holds the foes described to the AI.
-     */
     async function defend(answered: () => boolean, known: Set<number>): Promise<{ interrupt: string | null; danger: boolean }> {
       const why = "auto: réflexe riposte";
       const skipped = new Set<number>();
@@ -376,7 +345,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
         const { health } = state;
         heard ??= drain().interrupt;
         if (won || stopRequested || !state.alive) break;
-        // Hit again: the attacker is within reach, or came back.
         if (state.health < health) {
           skipped.clear();
           sought.clear();
@@ -403,7 +371,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
           continue;
         }
         const { interrupt } = await act({ action: "ATTACK", arg: String(target[0]) }, why);
-        // Out of reach: it is in its ritual, or its level has changed since it was seen.
         if (interrupt && state.agents.has(target[0])) {
           skipped.add(target[0]);
           await act({ action: "LOOK", arg: "N" }, why);
@@ -414,7 +381,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       return newcomers.length > 0 ? { interrupt: `agents sur ta case: ${newcomers.join(" ")}`, danger: true } : { interrupt: heard, danger: false };
     }
 
-    /** What the agent does while the AI thinks: its objective, then its reflexes as soon as it stops. */
     async function meantime(answered: () => boolean): Promise<{ interrupt: string | null; danger: boolean }> {
       if (facesFoes(state.objective)) return battle(answered);
       const known = new Set(foesHere(state).map(([id]) => id));
@@ -424,7 +390,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       return { interrupt: [...reasons].join(" ; ") || null, danger: walk.danger || reflex.danger };
     }
 
-    /** `heard` is an event received while the AI was thinking: it still lets the first step through. */
     async function execute(decision: Decision, from: { x: number; y: number }, heard: string | null): Promise<{ interrupt: string | null; stop: boolean }> {
       const { objective } = decision;
       const moved = from.x !== state.x || from.y !== state.y;
@@ -492,7 +457,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       const prompt = renderState(state, maxDecisions - call, interruption, [...team.values()]);
       if (verbose) say(`--- prompt (${prompt.length} car.) ---\n${prompt}\n---`);
       const from = { x: state.x, y: state.y };
-      // The agent follows its objective while the AI thinks. Both have ended before the plan starts: one command at a time.
       const broken = new AbortController();
       let answered = false;
       const thinking = ask(prompt, broken.signal).finally(() => { answered = true; });
@@ -500,7 +464,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       await Promise.allSettled([thinking, walking]);
       const meanwhile = await walking;
       const { reply, latency } = await thinking;
-      // The round ended, or the agent died, while the AI was thinking: its plan is dropped.
       if (won || !state.alive) continue;
       let decision: Decision;
       try {
@@ -514,7 +477,6 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       }
       invalid = 0;
       state.memory = decision.memory;
-      // A new enemy came while the AI was thinking: the plan is outdated, unless the AI chose to fight or to flee.
       const dropped = meanwhile.danger && !facesFoes(decision.objective);
       if (!dropped || !facesFoes(state.objective)) state.objective = decision.objective;
       await journal.append({ command: "DECISION", parameters: { agentId: state.agentId, objective: decision.objective, plan: decision.plan, memory: decision.memory }, reason: decision.why,

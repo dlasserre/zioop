@@ -63,7 +63,6 @@ namespace gui::ui {
 
     Rectangle ThoughtBounds(const Vector2 badge, const float reach, const bool right) {
         constexpr float width = 32.0f, height = 18.0f;
-        // Low enough to leave the life bar free above.
         return {right ? badge.x + reach + 5.0f : badge.x - reach - 5.0f - width, badge.y - 13.0f, width, height};
     }
 

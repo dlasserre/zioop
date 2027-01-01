@@ -83,19 +83,18 @@ namespace gui::app {
 
     void CameraController::arrive(const MatrixSnapshot &matrix) {
         centerOn(matrix);
-        m_arrival = -0.8f; // The loading screen still hides the game.
+        m_arrival = -0.8f;
         m_hurried = false;
         playArrival(0.0f);
     }
 
     void CameraController::playArrival(const float deltaTime) {
         m_hurried = m_hurried || (m_arrival > 0.0f && touched());
-        m_arrival += std::min(deltaTime, 0.05f) * (m_hurried ? 6.0f : 1.0f); // The first frames are slow.
+        m_arrival += std::min(deltaTime, 0.05f) * (m_hurried ? 6.0f : 1.0f);
 
         const float x = Clamp(m_arrival / ArrivalTime, 0.0f, 1.0f);
         const float t = x * x * (3.0f - 2.0f * x);
 
-        // Turns around the island and comes closer.
         const Vector3 last = Vector3Subtract(m_home.position, m_home.target);
         const float angle = std::atan2(last.z, last.x) + Lerp(75.0f * DEG2RAD, 0.0f, t);
         const float distance = Lerp(m_span * 0.7f + 30.0f, std::hypot(last.x, last.z), t);
