@@ -40,12 +40,18 @@ Le numéro de la première colonne va dans l’en-tête. La troisième colonne m
 | 6 | BROADCAST | `{"agentID":7,"message":"Eau à l’est"}` | Message non vide de 255 octets UTF-8 maximum. Les destinataires à portée reçoivent un EVENT. Le client émetteur peut ignorer le contenu de l’OK. |
 | 7 | INVENTORY | `{"agentID":7}` | OK avec `resources`, éventuellement vide. |
 | 8 | RITUAL | `{"agentID":7}` | OK avec `status: 0` au démarrage. L’événement Ritual confirme le nouveau niveau. |
-| 9 | DISCONNECT | `{}` | Le serveur ferme la connexion sans OK final. |
-| 10 | GET_MATRIX | `{}` | Consultation spectateur sans HELLO. OK avec `matrix.xSize`, `matrix.ySize` et `matrix.data` contenant agents et ressources. |
+| 9 | DISCONNECT | `{"reason":"Fin de partie"}` | `reason` est obligatoire : une chaîne libre, écrite dans le journal du serveur. Le serveur ferme la connexion sans OK final. Sans `reason`, il répond KO et laisse la connexion ouverte. |
+| 10 | GET_MATRIX | `{}` | Consultation spectateur sans HELLO. OK avec `matrix.xSize`, `matrix.ySize`, `matrix.data` contenant `agents`, `resources` et `boxes` : les boîtes mystère (`id`, `position: {x,y}`, `rarity` de 0 à 2). |
 | 11 | GET_CLIENTS | `{}` | Identifiant déclaré, sans route sur cette version. Réponse KO. |
 | 12 | INVOCATION | `{"agentID":7}` | OK avec l’invocateur dans `agentId`, le renfort dans `spawnedAgentId` et sa position [x,y]. |
 | 13 | GIVE | `{"agentID":7,"target":12,"type":3}` | Donne une unité. La cible s’appelle `target` à l’envoi et `targetId` au retour. Vérifier `status` avant d’actualiser le stock. |
-| 14 | HEAL | `{"agentID":7}` | Consomme une eau magique. OK avec `success: true`. |
+| 14 | HEAL | `{"agentID":7}` | Consomme une eau magique et rend 50 PV, sans dépasser le maximum (100, puis +25 par niveau). OK avec `success: true`, sans les PV. |
+
+## Règles utiles à un joueur
+
+- Rituel, quantités de pommes, gâteaux, viandes et eaux magiques : 8/4/2/1 du niveau 1 au 2, 14/6/4/2 du 2 au 3, 22/9/6/3 du 3 au 4. Durée : 5 secondes × le niveau à atteindre.
+- Invocation, à tous les niveaux : 16 pommes, 8 gâteaux, 4 viandes, sans eau magique.
+- Attaque : il est permis de frapper un monstre de niveau supérieur. Les dégâts valent deux fois le niveau de l’attaquant.
 
 ## Lire les réponses et les événements
 
@@ -66,7 +72,7 @@ Une réponse KO peut contenir un objet avec `agentId`, `errorCode` et `message`.
 Exemple de KO (type 1) si BROADCAST dépasse 255 octets :
 
 ```json
-{"agentId":7,"errorCode":18,"message":"Message too long."}
+{"agentId":7,"errorCode":19,"message":"Message too long."}
 ```
 
 Exemple multi-monstres. Après ce OK d’INVOCATION, le joueur peut envoyer `{"agentID":12}` avec le type 7 pour consulter le stock du renfort sur la même connexion :
@@ -86,6 +92,6 @@ Un EVENT peut arriver pendant l’attente d’un OK. Après l’avoir distribué
 {"agentId":7,"type":"RottenResources","resources":[2,2,3]}
 ```
 
-Cela retire deux viandes et une eau du stock du monstre 7. Les autres formes sérialisées sont `Message` (speakerId, message, direction numérique ou null sur la même case), `Ritual` (level), `Died` et `Disconnected`. Une fermeture TCP est également à traiter, même si aucun événement final n’est reçu.
+Cela retire deux viandes et une eau du stock du monstre 7. Les autres formes sérialisées sont `Message` (speakerId, message, direction numérique ou null sur la même case), `Ritual` (level), `MysteryBoxSpawned` (`position: {x,y}` d’une nouvelle boîte mystère), `Died` et `Disconnected`. Une fermeture TCP est également à traiter, même si aucun événement final n’est reçu.
 
 [Identifiants de trame](../../includes/zioop/network/protocol.hpp) · [Champs acceptés par le serveur](../../src/zioop/network/server.cpp) · [Sérialisation des réponses](../../src/zioop/network/serialization.cpp) · [Statuts métier](../../includes/zioop/core/results.cppm)
