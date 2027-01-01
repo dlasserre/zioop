@@ -13,9 +13,9 @@ namespace game {
     constexpr std::size_t MAX_LEVEL = 5;
 
     inline constexpr std::array<ResourceCount, 3> RITUAL_REQUIREMENTS{{
-            {5,  3,  1, 1},
-            {10, 4,  2, 2},
-            {20, 5,  3, 3},
+            {8,  4,  2, 1},
+            {14, 6,  4, 2},
+            {22, 9,  6, 3},
         }
     };
 
@@ -103,14 +103,16 @@ namespace game {
 
         void setFullLife();
 
+        void heal(std::size_t points);
+
     private:
 
         static constexpr std::size_t BASE_HP = 100;
         static constexpr std::size_t HP_PER_LEVEL = 25;
 
         struct LevelResources {
-            int level;
-            std::unordered_map<core::Type, std::size_t> resources;
+            int level{};
+            std::unordered_map<core::Type, std::size_t> resources{};
         };
 
         struct Speech {

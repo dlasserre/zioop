@@ -62,6 +62,11 @@ namespace game {
         m_health = hp;
     }
 
+    void Agent::heal(const std::size_t points) {
+        const std::size_t full = BASE_HP + (getLevel() - 1) * HP_PER_LEVEL;
+        m_health = std::min<std::size_t>(full, m_health + points);
+    }
+
     bool Agent::damage(const std::size_t damage) {
         if (killed()) {
             return false;

@@ -262,7 +262,7 @@ namespace game {
         if (target.killed()) return StatusAttack::ALREADY_KILLED;
         if (agent.isRitualInProgress() || target.isRitualInProgress()) return StatusAttack::RITUAL_IN_PROGRESS;
         if (agent.getClientId() == target.getClientId()) return StatusAttack::SAME_OWNER;
-        if (agent.getLevel() < target.getLevel()) return StatusAttack::TARGET_TOO_STRONG;
+        // if (agent.getLevel() < target.getLevel()) return StatusAttack::TARGET_TOO_STRONG;
         if (
             const auto *cell = m_matrix.getCell(agent);
             !cell || cell != m_matrix.getCell(target)
@@ -383,7 +383,7 @@ namespace game {
                 }
 
                 inventory.remove(core::Type::MAGIC_WATER, 1);
-                agent.setFullLife();
+                agent.heal(50);
 
                 return core::Result{
                     .agentId = agent.getId(),

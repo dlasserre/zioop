@@ -31,11 +31,11 @@ namespace game {
 
     inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirementsAgentInvocation{
         {
-            {10, 5, 3 , 0},
-            {30, 6, 2, 0},
-            {40, 7, 3, 0},
-            {50, 8, 4, 0},
-            {60, 9, 5, 0}
+            {16, 8, 4, 0},
+            {16, 8, 4, 0},
+            {16, 8, 4, 0},
+            {16, 8, 4, 0},
+            {16, 8, 4, 0}
         }
     };
 }
