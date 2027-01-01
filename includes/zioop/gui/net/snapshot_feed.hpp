@@ -1,7 +1,7 @@
 #pragma once
 
-#include "zioop/gui/history.hpp"
-#include "zioop/gui/snapshot.hpp"
+#include "zioop/gui/scene/history.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
 
 import std;
 
@@ -18,8 +18,8 @@ namespace gui::net {
     using Clock = std::chrono::steady_clock;
 
     struct Update {
-        MatrixSnapshot snapshot;
-        std::optional<HistoryBatch> history{};
+        scene::MatrixSnapshot snapshot;
+        std::optional<scene::HistoryBatch> history{};
     };
 
     class SnapshotFeed {
@@ -34,7 +34,7 @@ namespace gui::net {
 
         [[nodiscard]] std::optional<Update> receive();
 
-        void requestIfDue(Clock::time_point now, const AgentHistory &history);
+        void requestIfDue(Clock::time_point now, const scene::AgentHistory &history);
 
         void retryLater();
 

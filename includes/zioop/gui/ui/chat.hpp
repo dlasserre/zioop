@@ -2,8 +2,8 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/snapshot.hpp"
-#include "zioop/gui/typography.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
+#include "zioop/gui/ui/typography.hpp"
 #include "zioop/gui/ui/model_bar.hpp"
 
 import std;
@@ -14,7 +14,7 @@ namespace gui::ui {
 
     class ChatPanel {
     public:
-        void record(const MatrixSnapshot &previous, const MatrixSnapshot &next);
+        void record(const scene::MatrixSnapshot &previous, const scene::MatrixSnapshot &next);
 
         void toggle() { m_visible = !m_visible; }
 

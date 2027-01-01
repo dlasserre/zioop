@@ -3,10 +3,12 @@
 #include <raymath.h>
 #include <rlgl.h>
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
 #include "zioop/gui/render/placement.hpp"
 #include "zioop/gui/render/effects/additive_scope.hpp"
+#include "zioop/gui/render/effects/effect_tools.hpp"
 #include "zioop/gui/render/effects/lightning.hpp"
+#include "zioop/gui/world/noise.hpp"
 
 import std;
 
@@ -32,16 +34,6 @@ namespace gui::render {
             {.halo = 0.42f, .arcs = 0.60f, .crystals = 2, .sparks = 9, .reach = 0.85f, .width = 0.027f, .branches = 5},
             {.halo = 0.48f, .arcs = 0.85f, .crystals = 4, .sparks = 15, .reach = 1.00f, .width = 0.034f, .branches = 7}
         }};
-
-        float ramp(const float value, const float from, const float to) {
-            const float t = std::clamp((value - from) / (to - from), 0.0f, 1.0f);
-            return t * t * (3.0f - 2.0f * t);
-        }
-
-        float attackTime(const scene::AgentMotion &motion) {
-            const bool attacking = motion.animation >= 0 && motion.animation == motion.body->attackAnimation;
-            return attacking ? static_cast<float>(motion.frame) / 60.0f + motion.animationTimer : -1.0f;
-        }
 
         struct BoltPoints {
             std::array<Vector3, assets::BoltSockets::Back> back{};
@@ -89,22 +81,22 @@ namespace gui::render {
             }
             lightning.glow(points.tail, halo * 0.7f, Lightning::Cold, shine * 0.8f);
 
-            if (hash01(beat, 0, 919) < voltage.arcs + charge) {
+            if (world::hash01(beat, 0, 919) < voltage.arcs + charge) {
                 lightning.arc(points.antenna[0], points.antenna[1], width, 0.42f, seed, 0.75f + 0.25f * charge);
             }
             for (int k = 0; k < voltage.crystals; ++k) {
-                if (hash01(beat, k, 929) < 0.45f + charge) {
+                if (world::hash01(beat, k, 929) < 0.45f + charge) {
                     const auto next = static_cast<std::size_t>(k) + 1;
                     const Vector3 end = next < points.back.size() ? points.back[next] : points.tail;
                     lightning.arc(points.back[next - 1], end, width * 0.8f, 0.5f, seed + 31 * k, 0.8f);
                 }
             }
             for (int k = 0; k < voltage.sparks; ++k) {
-                const float offset = hash01(seed, k, 937);
+                const float offset = world::hash01(seed, k, 937);
                 const float clock = view.elapsed * (0.9f + 0.6f * offset) + offset * 9.0f;
                 const float life = clock - std::floor(clock);
                 const int turn = seed + k + static_cast<int>(clock) * 53;
-                const auto jitter = [&](const int number) { return hash01(turn, number, 941) - 0.5f; };
+                const auto jitter = [&](const int number) { return world::hash01(turn, number, 941) - 0.5f; };
                 Vector3 spark = k % 3 == 2 ? points.back[static_cast<std::size_t>(k / 3) % points.back.size()]
                                            : points.antenna[static_cast<std::size_t>(k % 3)];
                 spark.x += jitter(0) * height * 0.7f * life;
@@ -119,7 +111,7 @@ namespace gui::render {
             const Vector3 way = Vector3Subtract(target, points.mouth);
             const Vector3 meeting = Vector3Add(points.mouth, Vector3Scale(way, 0.12f));
             const float width = voltage.width;
-            const float run = ramp(time, StrikeStart, StrikeStart + 0.05f);
+            const float run = Ramp(time, StrikeStart, StrikeStart + 0.05f);
             const Vector3 head = Vector3Lerp(meeting, target, run);
             const float flash = strike * (0.72f + 0.28f * std::cos((time - StrikeStart) * 2.0f * PI / 0.09f));
 
@@ -131,7 +123,7 @@ namespace gui::render {
             lightning.arc(meeting, head, width * 0.8f, 0.34f, seed + 457, strike);
             for (int k = 0; k < voltage.branches; ++k) {
                 const float part = (static_cast<float>(k) + 0.5f) / static_cast<float>(voltage.branches);
-                const auto jitter = [&](const int number) { return hash01(seed + k + static_cast<int>(time * 24.0f), number, 947) - 0.5f; };
+                const auto jitter = [&](const int number) { return world::hash01(seed + k + static_cast<int>(time * 24.0f), number, 947) - 0.5f; };
                 const Vector3 foot = Vector3Lerp(meeting, head, part * 0.9f);
                 const float length = Vector3Length(way) * 0.55f;
                 const Vector3 end = Vector3Add(Vector3Add(foot, Vector3Scale(way, 0.22f)),
@@ -144,8 +136,8 @@ namespace gui::render {
             lightning.glow(target, width * 5.0f, Lightning::Core, 0.8f * flash * run);
             for (int k = 0; k < 3 + voltage.branches; ++k) {
                 const float age = (time - StrikeStart - 0.05f - 0.035f * static_cast<float>(k % 6)) / 0.30f;
-                const float angle = hash01(seed, k, 953) * 2.0f * PI;
-                const float up = hash01(seed, k, 967);
+                const float angle = world::hash01(seed, k, 953) * 2.0f * PI;
+                const float up = world::hash01(seed, k, 967);
                 const Vector3 out{std::cos(angle), 0.35f + 0.9f * up, std::sin(angle)};
                 const float size = width * 9.0f;
                 if (k < 5) {
@@ -170,13 +162,13 @@ namespace gui::render {
     }
 
     float StormCharge(const scene::AgentMotion &motion) {
-        const float time = attackTime(motion);
-        return ramp(time, 0.02f, StrikeStart) * (1.0f - ramp(time, StrikeEnd - 0.05f, StrikeEnd + 0.18f));
+        const float time = AttackTime(motion);
+        return Ramp(time, 0.02f, StrikeStart) * (1.0f - Ramp(time, StrikeEnd - 0.05f, StrikeEnd + 0.18f));
     }
 
     float StormStrike(const scene::AgentMotion &motion) {
-        const float time = attackTime(motion);
-        return ramp(time, StrikeStart - 0.01f, StrikeStart + 0.02f) * (1.0f - ramp(time, StrikeEnd - 0.06f, StrikeEnd + 0.04f));
+        const float time = AttackTime(motion);
+        return Ramp(time, StrikeStart - 0.01f, StrikeStart + 0.02f) * (1.0f - Ramp(time, StrikeEnd - 0.06f, StrikeEnd + 0.04f));
     }
 
     Vector3 StormTarget(const FrameView &view, const scene::AgentMotion &motion) {
@@ -203,7 +195,7 @@ namespace gui::render {
                 .points = place(*motion.body, feet, motion.facing, motion.growth),
                 .voltage = voltage,
                 .target = StormTarget(view, motion),
-                .time = attackTime(motion),
+                .time = AttackTime(motion),
                 .charge = StormCharge(motion),
                 .strike = StormStrike(motion),
                 .seed = static_cast<int>(id) * 101
@@ -211,12 +203,12 @@ namespace gui::render {
         };
         for (const auto &[id, agent]: view.snapshot.agents) {
             if (const auto it = view.scene.motions().find(id); it != view.scene.motions().end()) {
-                add(id, it->second, view.agentFeet(id, agent), ramp(scene::Presence(it->second), 0.7f, 1.0f));
+                add(id, it->second, view.agentFeet(id, agent), Ramp(scene::Presence(it->second), 0.7f, 1.0f));
             }
         }
         for (const auto &corpse: view.scene.corpses()) {
             add(corpse.id, corpse.motion, view.corpseFeet(corpse),
-                corpse.peaceful ? ramp(scene::Presence(corpse), 0.4f, 1.0f) : 1.0f - ramp(corpse.age, 0.0f, 0.6f));
+                corpse.peaceful ? Ramp(scene::Presence(corpse), 0.4f, 1.0f) : 1.0f - Ramp(corpse.age, 0.0f, 0.6f));
         }
         if (monsters.empty()) {
             return;

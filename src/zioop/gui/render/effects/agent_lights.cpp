@@ -2,7 +2,7 @@
 
 #include <raymath.h>
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
 #include "zioop/gui/render/effects/dragon_fire.hpp"
 #include "zioop/gui/render/effects/forge_steam.hpp"
 #include "zioop/gui/render/effects/lantern_light.hpp"

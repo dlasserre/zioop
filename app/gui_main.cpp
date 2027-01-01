@@ -1,10 +1,10 @@
 #include <nlohmann/json.hpp>
 #include <cstdlib>
-#include "zioop/gui/renderer.hpp"
+#include "zioop/gui/app/renderer.hpp"
 
 int main() {
     {
-        gui::Renderer renderer(
+        gui::app::Renderer renderer(
         1280,
         720,
         "Zioop Arena"

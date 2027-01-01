@@ -2,7 +2,7 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/snapshot.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
 
 
 namespace gui::app {
@@ -12,9 +12,9 @@ namespace gui::app {
 
         void beginFollow(Vector3 focus);
 
-        void centerOn(const MatrixSnapshot &matrix);
+        void centerOn(const scene::MatrixSnapshot &matrix);
 
-        void arrive(const MatrixSnapshot &matrix);
+        void arrive(const scene::MatrixSnapshot &matrix);
 
         [[nodiscard]] const Camera3D &camera() const {
             return m_camera;

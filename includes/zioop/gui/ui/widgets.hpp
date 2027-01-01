@@ -2,7 +2,7 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/typography.hpp"
+#include "zioop/gui/ui/typography.hpp"
 #include "zioop/gui/ui/theme.hpp"
 
 import std;
@@ -22,6 +22,8 @@ namespace gui::ui {
     void DrawThought(Vector2 badge, float reach, bool right, float opacity, float time);
 
     void DrawHalo(Rectangle bounds);
+
+    void DrawCentered(const Typography &typography, const std::string &text, Vector2 top, int size, Color color, Weight weight);
 
     [[nodiscard]] std::string Age(std::int64_t milliseconds);
 

@@ -3,7 +3,8 @@
 #include <raymath.h>
 #include <rlgl.h>
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
+#include "zioop/gui/world/noise.hpp"
 
 import std;
 
@@ -25,7 +26,7 @@ namespace gui::render {
         for (int k = 1; k <= steps; ++k) {
             const float part = static_cast<float>(k) / static_cast<float>(steps);
             const float loose = k < steps ? wander * length * std::sqrt(std::sin(PI * part)) : 0.0f;
-            const auto jitter = [&](const int axis) { return (hash01(shape, k, 911 + axis) - 0.5f) * loose; };
+            const auto jitter = [&](const int axis) { return (world::hash01(shape, k, 911 + axis) - 0.5f) * loose; };
             const Vector3 next = Vector3Add(Vector3Lerp(from, to, part), {jitter(0), jitter(1), jitter(2)});
             segment(last, next, width, strength);
             last = next;

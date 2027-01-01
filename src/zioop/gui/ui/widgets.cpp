@@ -91,6 +91,11 @@ namespace gui::ui {
         rlPopMatrix();
     }
 
+    void DrawCentered(const Typography &type, const std::string &text, const Vector2 top, const int size,
+                      const Color color, const Weight weight) {
+        type.drawShadowed(text, {top.x - type.measure(text, size, weight).x / 2, top.y}, size, color, weight);
+    }
+
     std::string Age(const std::int64_t milliseconds) {
         const auto seconds = std::max<std::int64_t>(milliseconds, 0) / 1000;
         return seconds < 60 ? std::format("{} s", seconds) : std::format("{} min", seconds / 60);

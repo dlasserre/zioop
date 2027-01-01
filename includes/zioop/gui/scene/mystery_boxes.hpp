@@ -2,7 +2,7 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/snapshot.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
 
 import std;
 

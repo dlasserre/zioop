@@ -6,6 +6,7 @@
 #include "zioop/gui/render/placement.hpp"
 #include "zioop/gui/render/effects/additive_scope.hpp"
 #include "zioop/gui/render/effects/effect_tools.hpp"
+#include "zioop/gui/world/noise.hpp"
 
 import std;
 
@@ -33,11 +34,6 @@ namespace gui::render {
             {.halo = 1.05f, .fireflies = 18, .lights = 20, .size = 0.115f, .reach = 0.80f}
         }};
 
-        float attackTime(const scene::AgentMotion &motion) {
-            const bool attacking = motion.animation >= 0 && motion.animation == motion.body->attackAnimation;
-            return attacking ? static_cast<float>(motion.frame) / 60.0f + motion.animationTimer : -1.0f;
-        }
-
         struct Jellyfish {
             Vector3 feet{};
             Vector3 flame{};
@@ -52,7 +48,7 @@ namespace gui::render {
             float charge{};
             int seed{};
 
-            [[nodiscard]] float chance(const int k, const unsigned number) const { return hash01(seed + k * 31, k, number); }
+            [[nodiscard]] float chance(const int k, const unsigned number) const { return world::hash01(seed + k * 31, k, number); }
         };
 
         void place(const FrameView &view, Jellyfish &jelly, const scene::AgentMotion &motion) {
@@ -155,12 +151,12 @@ namespace gui::render {
     }
 
     float LanternCharge(const scene::AgentMotion &motion) {
-        const float time = attackTime(motion);
+        const float time = AttackTime(motion);
         return Ramp(time, 0.02f, Leave) * (1.0f - Ramp(time, Leave + 0.04f, Leave + 0.30f));
     }
 
     float LanternStrike(const scene::AgentMotion &motion) {
-        return Wave(attackTime(motion), Land - 0.04f, Land, Land + 0.06f, Land + 0.28f);
+        return Wave(AttackTime(motion), Land - 0.04f, Land, Land + 0.06f, Land + 0.28f);
     }
 
     Vector3 LanternTarget(const FrameView &view, const scene::AgentMotion &motion) {
@@ -184,7 +180,7 @@ namespace gui::render {
                 .height = motion.body->height * motion.growth,
                 .lamp = levels[static_cast<std::size_t>(LanternLevel(motion) - 1)],
                 .strength = strength,
-                .time = attackTime(motion),
+                .time = AttackTime(motion),
                 .charge = LanternCharge(motion),
                 .seed = static_cast<int>(id) * 101
             };

@@ -1,7 +1,7 @@
 #include "zioop/gui/ui/combat_numbers.hpp"
 
 #include <raymath.h>
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
 
 import std;
 
@@ -11,7 +11,7 @@ namespace gui::ui {
         constexpr Color Hurt{255, 118, 88, 255};
         constexpr Color Healed{110, 235, 140, 255};
 
-        std::optional<Vector2> headOf(const FrameView &view, const std::size_t id, const Vector3 place, const float height) {
+        std::optional<Vector2> headOf(const render::FrameView &view, const std::size_t id, const Vector3 place, const float height) {
             Vector3 head = place;
             float tall = height;
             if (const auto motion = view.scene.motions().find(id); motion != view.scene.motions().end()) {
@@ -57,13 +57,13 @@ namespace gui::ui {
             const Rectangle frame{std::round(bar.head.x - width * 0.5f), std::round(bar.head.y - 38.0f), width, height};
             DrawRectangleRec({frame.x - 2, frame.y - 2, width + 4, height + 4}, Fade(Color{16, 20, 28, 255}, 0.85f * fade));
             const float solid = std::min(shown, bar.after);
-            DrawRectangleRec({frame.x, frame.y, width * solid, height}, Fade(HealthColor(bar.after), fade));
+            DrawRectangleRec({frame.x, frame.y, width * solid, height}, Fade(render::HealthColor(bar.after), fade));
             const float change = std::max(shown, bar.after) - solid;
             DrawRectangleRec({frame.x + width * solid, frame.y, width * change, height}, Fade(WHITE, (bar.after > bar.before ? 0.35f : 0.95f) * fade));
         }
     }
 
-    void DrawCombatNumbers(const FrameView &view, const Typography &typography) {
+    void DrawCombatNumbers(const render::FrameView &view, const Typography &typography) {
         std::map<std::size_t, Bar> bars;
         std::map<std::size_t, int> written;
 

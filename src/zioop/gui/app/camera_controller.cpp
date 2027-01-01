@@ -81,7 +81,7 @@ namespace gui::app {
         m_camera.target = Vector3Add(m_camera.target, shift);
     }
 
-    void CameraController::arrive(const MatrixSnapshot &matrix) {
+    void CameraController::arrive(const scene::MatrixSnapshot &matrix) {
         centerOn(matrix);
         m_arrival = -0.8f;
         m_hurried = false;
@@ -115,7 +115,7 @@ namespace gui::app {
         m_arrival = ArrivalTime;
     }
 
-    void CameraController::centerOn(const MatrixSnapshot &matrix) {
+    void CameraController::centerOn(const scene::MatrixSnapshot &matrix) {
         const float span = static_cast<float>(std::max(matrix.width, matrix.height)) * zioop::CELL_SIZE;
         m_camera.target = {
             static_cast<float>(matrix.width - 1) * zioop::CELL_SIZE / 2.0f, 0.0f,

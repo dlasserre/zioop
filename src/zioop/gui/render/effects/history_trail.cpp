@@ -36,7 +36,7 @@ namespace gui::render {
             return {x, view.terrain.heightAt(x, z) + 0.05f, z};
         }
 
-        std::vector<Vector2> VisitedCells(const std::span<const ActionView> path) {
+        std::vector<Vector2> VisitedCells(const std::span<const scene::ActionView> path) {
             std::vector<Vector2> cells;
             for (const auto &action: path | std::views::reverse) {
                 const Vector2 cell{
@@ -82,7 +82,7 @@ namespace gui::render {
         }
     }
 
-    void DrawHistoryTrail(const FrameView &view, const std::span<const ActionView> path, const Color color) {
+    void DrawHistoryTrail(const FrameView &view, const std::span<const scene::ActionView> path, const Color color) {
         const auto cells = VisitedCells(path);
         if (cells.empty()) {
             return;

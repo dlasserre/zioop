@@ -34,8 +34,8 @@ namespace gui::ui {
         return height;
     }
 
-    void ChatPanel::record(const MatrixSnapshot &previous, const MatrixSnapshot &next) {
-        const auto messageOf = [](const MatrixSnapshot &snapshot, const std::size_t id) {
+    void ChatPanel::record(const scene::MatrixSnapshot &previous, const scene::MatrixSnapshot &next) {
+        const auto messageOf = [](const scene::MatrixSnapshot &snapshot, const std::size_t id) {
             const auto agent = snapshot.agents.find(id);
             return agent == snapshot.agents.end() ? std::string{} : agent->second.message;
         };

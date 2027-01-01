@@ -2,7 +2,7 @@
 
 #include <raymath.h>
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
 #include "zioop/gui/render/effects/look.hpp"
 #include "zioop/gui/render/effects/additive_scope.hpp"
 

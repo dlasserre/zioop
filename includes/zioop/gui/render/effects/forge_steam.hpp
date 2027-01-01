@@ -1,6 +1,6 @@
 #pragma once
 
-#include "zioop/gui/frame_view.hpp"
+#include "zioop/gui/render/frame_view.hpp"
 
 
 namespace gui::render {
@@ -11,10 +11,6 @@ namespace gui::render {
     [[nodiscard]] int ForgeLevel(const scene::AgentMotion &motion);
 
     [[nodiscard]] Vector3 ForgeTarget(const FrameView &view, const scene::AgentMotion &motion);
-
-    void DrawSteam(const FrameView &view, Vector3 position, float size, float strength, float night);
-
-    void DrawHotSpark(const FrameView &view, Vector3 position, Vector3 speed, float width, float strength, bool light);
 
     void DrawForge(const FrameView &view, float night);
 }

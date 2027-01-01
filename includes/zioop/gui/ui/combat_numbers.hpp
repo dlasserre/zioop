@@ -1,9 +1,9 @@
 #pragma once
 
-#include "zioop/gui/frame_view.hpp"
-#include "zioop/gui/typography.hpp"
+#include "zioop/gui/render/frame_view.hpp"
+#include "zioop/gui/ui/typography.hpp"
 
 
 namespace gui::ui {
-    void DrawCombatNumbers(const FrameView &view, const Typography &typography);
+    void DrawCombatNumbers(const render::FrameView &view, const Typography &typography);
 }

@@ -1,4 +1,4 @@
-#include "zioop/gui/matrix_connection.hpp"
+#include "zioop/gui/net/matrix_connection.hpp"
 
 #include "zioop/gui/net/snapshot_feed.hpp"
 
@@ -31,7 +31,7 @@ namespace gui::net {
         }
     }
 
-    void SnapshotFeed::requestIfDue(const Clock::time_point now, const AgentHistory &history) {
+    void SnapshotFeed::requestIfDue(const Clock::time_point now, const scene::AgentHistory &history) {
         if (!m_request.valid() && now >= m_nextRequest) {
             const std::size_t since = m_restartHistory ? 0 : history.lastId();
             m_request = std::async(std::launch::async, [this, agent = history.agent(), since] {

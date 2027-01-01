@@ -1,11 +1,12 @@
 #include "zioop/gui/render/effects/level_aura.hpp"
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
 #include "zioop/gui/render/effects/dragon_fire.hpp"
 #include "zioop/gui/render/effects/forge_steam.hpp"
 #include "zioop/gui/render/effects/lantern_light.hpp"
 #include "zioop/gui/render/effects/storm_bolt.hpp"
 #include "zioop/gui/render/effects/additive_scope.hpp"
+#include "zioop/gui/world/noise.hpp"
 
 import std;
 
@@ -90,7 +91,7 @@ namespace gui::render {
             if (agent.level >= 4) {
                 DrawCylinder(base, 0.14f, 0.02f, 1.3f, 16, Fade(color, 0.07f * pulse));
                 for (int k = 0; k < 8; ++k) {
-                    const float offset = hash01(static_cast<int>(id), k, 977);
+                    const float offset = world::hash01(static_cast<int>(id), k, 977);
                     const float life = std::fmod(view.elapsed * 0.35f + offset, 1.0f);
                     const Vector3 mote{
                         base.x + std::cos(offset * 40.0f) * 0.12f,

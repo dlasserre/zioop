@@ -1,6 +1,6 @@
 #include "zioop/gui/ui/model_bar.hpp"
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
 #include "zioop/gui/ui/theme.hpp"
 #include "zioop/gui/ui/widgets.hpp"
 
@@ -8,7 +8,7 @@ import std;
 
 
 namespace gui::ui {
-    void ModelRoster::record(const MatrixSnapshot &snapshot) {
+    void ModelRoster::record(const scene::MatrixSnapshot &snapshot) {
         for (auto &entry: m_entries) {
             entry.count = 0;
         }
@@ -16,7 +16,7 @@ namespace gui::ui {
         for (const auto &agent: snapshot.agents | std::views::values) {
             auto entry = std::ranges::find(m_entries, agent.model, &ModelEntry::name);
             if (entry == m_entries.end()) {
-                const auto color = agent.model.empty() ? TextSecondary : ModelColor(m_nextColor++);
+                const auto color = agent.model.empty() ? TextSecondary : render::ModelColor(m_nextColor++);
                 entry = m_entries.insert(m_entries.end(), {.name = agent.model, .color = color});
             }
             ++entry->count;

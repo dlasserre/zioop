@@ -6,7 +6,7 @@
 import std;
 
 namespace gui::ui {
-    void DrawEnvironmentPanel(const Typography &typography, const DayCycle &dayCycle, const std::string &moveKeys) {
+    void DrawEnvironmentPanel(const Typography &typography, const world::DayCycle &dayCycle, const std::string &moveKeys) {
         const auto environment = dayCycle.environment();
         const bool night = environment.night > 0.5f;
         const auto clock = dayCycle.clock();

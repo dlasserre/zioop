@@ -1,6 +1,6 @@
 #include "zioop/gui/app/loading_screen.hpp"
 
-#include "zioop/gui/assets.hpp"
+#include "zioop/gui/assets/model_loader.hpp"
 
 import std;
 
@@ -16,7 +16,7 @@ namespace gui::app {
         constexpr float LongestWait = 2.0f;
 
         std::string picturePath(const int picture) {
-            return assetPath(std::format("loading/{:03}.jpg", picture));
+            return assets::assetPath(std::format("loading/{:03}.jpg", picture));
         }
     }
 
@@ -28,7 +28,7 @@ namespace gui::app {
         }
         SetTextureFilter(m_texture, TEXTURE_FILTER_BILINEAR);
         SetTextureWrap(m_texture, TEXTURE_WRAP_CLAMP);
-        m_shader = LoadShader(nullptr, assetPath("shaders/loading.fs").c_str());
+        m_shader = LoadShader(nullptr, assets::assetPath("shaders/loading.fs").c_str());
         m_openLoc = GetShaderLocation(m_shader, "open");
 
         show();

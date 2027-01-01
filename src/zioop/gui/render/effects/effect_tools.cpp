@@ -22,6 +22,11 @@ namespace gui::render {
         return {std::cos(angle) * radius, height, std::sin(angle) * radius};
     }
 
+    float AttackTime(const scene::AgentMotion &motion) {
+        const bool attacking = motion.animation >= 0 && motion.animation == motion.body->attackAnimation;
+        return attacking ? static_cast<float>(motion.frame) / 60.0f + motion.animationTimer : -1.0f;
+    }
+
     std::vector<Vector3> BonePlaces(const FrameView &view, const scene::AgentMotion &motion, const Vector3 feet) {
         const auto &body = *motion.body;
         view.creatures.setPose(body, FrameView::agentPose(motion));

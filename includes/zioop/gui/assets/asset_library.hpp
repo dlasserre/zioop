@@ -2,86 +2,21 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/assets.hpp"
+#include "zioop/gui/assets/model_loader.hpp"
+#include "zioop/gui/assets/model_render.hpp"
+#include "zioop/gui/assets/mystery_box_model.hpp"
 #include "zioop/gui/assets/owned.hpp"
 
 import std;
 
 
 namespace gui::assets {
-    struct FireSockets {
-        static constexpr std::size_t Crest = 11;
-        static constexpr std::size_t Back = 4;
-
-        std::array<int, Crest> crest{};
-        std::array<int, Back> back{};
-        std::array<int, 2> nose{};
-        int mouth{-1};
-    };
-
-    struct BoltSockets {
-        static constexpr std::size_t Back = 4;
-
-        std::array<int, Back> back{};
-        std::array<int, 2> antenna{};
-        int tail{-1};
-        int mouth{-1};
-    };
-
-    struct ForgeSockets {
-        std::array<int, 2> steam{};
-        int heart{-1};
-        int fist{-1};
-        int mouth{-1};
-    };
-
-    struct LampSockets {
-        std::vector<int> hands{};
-        std::vector<int> drops{};
-        int flame{-1};
-        int tip{-1};
-        int mouth{-1};
-    };
-
-    struct ModelRender {
-        Model model{};
-        ModelAnimation *animations{};
-        int animationCount{};
-        float scale{0.1f};
-        float baseY{0.0f};
-        float height{0.4f};
-        bool modelReady{false};
-        bool detailed{false};
-        int walkAnimation{-1};
-        int idleAnimation{-1};
-        int attackAnimation{-1};
-        int hitAnimation{-1};
-        int takeAnimation{-1};
-        int ritualAnimation{-1};
-        int levelUpAnimation{-1};
-        FireSockets fire{};
-        BoltSockets bolt{};
-        ForgeSockets forge{};
-        LampSockets lamp{};
-    };
-
-    void UnloadModelRender(const ModelRender &model);
-
-    using OwnedModel = Owned<ModelRender, &UnloadModelRender>;
-
     struct ResourceModel {
         OwnedModel resource;
         float scale{0.3f};
         float zOffset{.095f};
         float minY{0.0f};
         float height{};
-    };
-
-    struct MysteryBoxModel {
-        OwnedModel body;
-        std::array<int, 6> clips{};
-        int core{-1};
-        int gift{-1};
     };
 
     enum class HarvestProp : std::size_t { AppleTree1, AppleTree2, AppleTree3, Spring, Spit, Table, Log, Stone, Count };
@@ -91,10 +26,6 @@ namespace gui::assets {
     }
 
     using OwnedProp = Owned<LoadedModel, &UnloadHarvestProp>;
-
-    struct AssetError {
-        std::string message;
-    };
 
     class AssetLibrary {
     public:
@@ -140,6 +71,18 @@ namespace gui::assets {
         };
 
         AssetLibrary() = default;
+
+        void loadGlow();
+
+        [[nodiscard]] std::expected<void, AssetError> loadResources(const std::function<void()> &loaded);
+
+        [[nodiscard]] std::expected<void, AssetError> loadHarvest(const std::function<void()> &loaded);
+
+        [[nodiscard]] std::expected<void, AssetError> loadCreatures(const std::function<void()> &loaded);
+
+        [[nodiscard]] std::expected<void, AssetError> loadMysteryBoxes(const std::function<void()> &loaded);
+
+        void loadIcons();
 
         OwnedTexture m_glow;
         std::unordered_map<int, ResourceModel> m_resources;
