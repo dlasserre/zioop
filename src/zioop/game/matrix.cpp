@@ -2,6 +2,7 @@
 #include "zioop/game/matrix.hpp"
 
 import std;
+import zioop.core.errors;
 
 namespace game {
     Matrix::Matrix(
@@ -164,30 +165,30 @@ namespace game {
         return positions;
     }
 
-    std::optional<core::Position> Matrix::moveAgent(
+    std::expected<core::Position, core::Error> Matrix::moveAgent(
         Agent &agent,
         core::Direction direction
     ) {
         const Cell *cell = getCell(agent);
 
         if (!cell || !cell->contains(agent)) {
-            return std::nullopt;
+            return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
         }
         auto [x, y] = cell->getPosition();
 
         const auto target = getNeighborPosition(cell->getPosition(), direction);
         if (!target) {
-            return std::nullopt;
+            return std::unexpected(core::Error{core::ErrorCode::CELL_OUT_OF_MATRIX});
         }
 
         Cell &destination = m_cells[target->x][target->y];
 
         if (&destination == cell) {
-            return target;
+            return std::unexpected(core::Error{core::ErrorCode::ALREADY_CURRENT_CELL});
         }
 
         if (destination.isFull()) {
-            return std::nullopt;
+            return std::unexpected(core::Error{core::ErrorCode::CELL_FULL});
         }
 
         destination.emplace(agent);
@@ -201,7 +202,7 @@ namespace game {
             static_cast<std::size_t>(direction)
         );
 
-        return target;
+        return *target;
     }
 
     Cell *Matrix::getFreeCell() {

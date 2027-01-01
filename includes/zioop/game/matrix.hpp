@@ -67,7 +67,7 @@ namespace game {
         [[nodiscard]]
         Cell* getFreeCell();
 
-        std::optional<core::Position> moveAgent(Agent &agent, core::Direction direction);
+        std::expected<core::Position, core::Error> moveAgent(Agent &agent, core::Direction direction);
 
         [[nodiscard]]
         bool caseIsFull(const core::Position &position) const;

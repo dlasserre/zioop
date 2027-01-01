@@ -490,13 +490,13 @@ namespace game {
                 const auto position = m_matrix.moveAgent(agent, direction);
 
                 if (!position) {
-                    return std::unexpected(core::Error{core::ErrorCode::FAILED_TO_MOVE});
+                    return std::unexpected(position.error());
                 }
 
                 return core::Result{
                     .agentId = agent.getId(),
                     .data = core::Result::Move{
-                        .position = position
+                        .position = *position
                     }
                 };
             });
