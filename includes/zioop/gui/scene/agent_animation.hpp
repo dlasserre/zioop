@@ -40,6 +40,12 @@ namespace gui::scene {
         float age{0.0f}; // Since it was born: it needs an instant to appear.
         bool ritual{false};
         float ritualTime{0.0f};
+        bool thinking{false};
+        bool speaking{false};
+        float thinkingTime{0.0f};
+        float thoughtTime{0.0f}; // Since its thought is shown.
+        float thought{0.0f};     // From 0 to 1: it thinks, long enough to be read.
+        float quiet{1.0f};       // From 0 to 1: nothing else has the place of the bubble.
         float burst{0.0f};
         const assets::ModelRender *evolution{}; // Body that it gets at the top of the level up jump.
         float evolutionLight{0.0f};             // From 0 to 1: it shines while it changes.

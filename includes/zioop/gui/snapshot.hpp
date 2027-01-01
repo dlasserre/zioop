@@ -39,6 +39,7 @@ namespace gui {
         int maxHealth{100};
         std::vector<InventoryItem> inventory;
         bool ritual{false};
+        bool thinking{false};
         std::string message{};
         std::optional<int> lookDirection{};
         std::size_t lookCount{};

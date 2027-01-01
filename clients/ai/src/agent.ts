@@ -13,6 +13,7 @@ export { initialState } from "./game.js";
 
 const DECISION_TIMEOUT = 520_000;
 const ACTION_TIMEOUT = 50_000;
+const THINKING_TIMEOUT = 1_000;
 const MAX_INVALID = 3;
 const MAX_AUTO_TAKES = 8;
 const WAIT_LOOKS = 5;
@@ -69,6 +70,11 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   let failure: unknown;
   let saving: Promise<void> = Promise.resolve();
 
+  /** Never awaited: a decision and its actions do not wait for the GUI. */
+  function showThinking(agentId: number, thinking: boolean): void {
+    if (showsThinking) void connection.notify(Message.THINKING, { agentID: agentId, thinking }, THINKING_TIMEOUT);
+  }
+
   function inbox(agentId: number): GameEvent[] {
     let queue = inboxes.get(agentId);
     if (!queue) {
@@ -86,6 +92,8 @@ export async function runAgent(options: AgentOptions): Promise<State> {
 
   const hello = await connection.request(Message.HELLO, { name: brain.name, model: brain.model }, ACTION_TIMEOUT, signal);
   const leader = initialState(hello);
+  // Only a decoration of the GUI. An older server refuses it: asked once, before any other command.
+  const showsThinking = await connection.notify(Message.THINKING, { agentID: leader.agentId, thinking: false }, THINKING_TIMEOUT);
   await journal.append({ command: "HELLO", parameters: { name: brain.name, model: brain.model }, reason: "Join the game", response: hello, durationMs: 0 });
   log(`Agent ${brain.name} #${leader.agentId} (${brain.model}) connecté en (${leader.x}, ${leader.y}).`);
 
@@ -445,7 +453,13 @@ export async function runAgent(options: AgentOptions): Promise<State> {
 
     async function ask(prompt: string, abort: AbortSignal): Promise<{ reply: BrainReply; latency: number }> {
       const start = performance.now();
-      const reply = await brain.decide(prompt, AbortSignal.any([teamSignal, abort, AbortSignal.timeout(DECISION_TIMEOUT)]));
+      showThinking(state.agentId, true);
+      let reply: BrainReply;
+      try {
+        reply = await brain.decide(prompt, AbortSignal.any([teamSignal, abort, AbortSignal.timeout(DECISION_TIMEOUT)]));
+      } finally {
+        showThinking(state.agentId, false);
+      }
       const latency = performance.now() - start;
       const usageLine = meter.record(reply.usage, latency, prompt.length);
       say(`  [IA] ${usageLine}`);

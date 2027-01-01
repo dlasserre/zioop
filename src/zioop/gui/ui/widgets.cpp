@@ -61,6 +61,29 @@ namespace gui::ui {
                           Weight::SemiBold);
     }
 
+    Rectangle ThoughtBounds(const Vector2 badge, const float reach, const bool right) {
+        constexpr float width = 32.0f, height = 18.0f;
+        // Low enough to leave the life bar free above.
+        return {right ? badge.x + reach + 5.0f : badge.x - reach - 5.0f - width, badge.y - 13.0f, width, height};
+    }
+
+    void DrawThought(const Vector2 badge, const float reach, const bool right, const float opacity, const float time) {
+        const Rectangle bubble = ThoughtBounds(badge, reach, right);
+        const Color edge = Fade(Color{16, 20, 28, 255}, 0.6f * opacity);
+        const Color fill = Fade(TextPrimary, opacity);
+        const Vector2 trail{badge.x + (right ? 1.0f : -1.0f) * (reach + 2.5f), badge.y + 3.5f};
+        DrawCircleV(trail, 3.5f, edge);
+        DrawRectangleRounded({bubble.x - 1.5f, bubble.y - 1.5f, bubble.width + 3.0f, bubble.height + 3.5f}, 1.0f, 12, edge);
+        DrawCircleV(trail, 2.2f, fill);
+        DrawRectangleRounded(bubble, 1.0f, 12, fill);
+        for (int dot = 0; dot < 3; ++dot) {
+            const float phase = std::fmod(time * 1.3f + 1.0f - 0.18f * static_cast<float>(dot), 1.0f);
+            const float jump = phase < 0.45f ? std::sin(phase / 0.45f * PI) : 0.0f;
+            const Vector2 place{bubble.x + 8.0f + 8.0f * static_cast<float>(dot), bubble.y + 10.0f - 3.0f * jump};
+            DrawCircleV(place, 2.6f, Fade(Color{30, 36, 48, 255}, opacity * (0.45f + 0.55f * jump)));
+        }
+    }
+
     void DrawHalo(const Rectangle bounds) {
         rlPushMatrix();
         rlTranslatef(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, 0.0f);

@@ -70,6 +70,9 @@ namespace gui {
             if (entry.contains("ritual")) {
                 agent.ritual = entry.at("ritual").get<bool>();
             }
+            if (entry.contains("thinking")) {
+                agent.thinking = entry.at("thinking").get<bool>();
+            }
             if (const auto look = entry.find("look"); look != entry.end() && look->is_object()) {
                 agent.lookDirection = look->at("direction").get<int>();
                 agent.lookCount = readUnsigned(look->at("count"));

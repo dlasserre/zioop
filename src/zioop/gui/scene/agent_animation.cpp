@@ -12,6 +12,9 @@ namespace gui::scene {
     constexpr float EvolutionRise = 0.44f; // Time from the level up to the top of the jump.
     constexpr float EvolutionFade = 0.60f;
     constexpr float GrowthSpeed = 7.0f;
+    constexpr float ThoughtDelay = 0.35f;   // A shorter thought is not shown: it would only blink.
+    constexpr float ThoughtMinimum = 0.9f;  // Once shown, it stays long enough to be seen.
+    constexpr float ThoughtFade = 0.2f;
 
     Vector3 LookVector(const int direction) {
         switch (static_cast<core::Direction>(direction)) {
@@ -115,9 +118,21 @@ namespace gui::scene {
         std::erase_if(motion.wounds, [](const Wound &wound) { return wound.closing >= Wound::CloseDuration; });
     }
 
+    static void AdvanceThought(AgentMotion &motion, const float deltaTime) {
+        motion.thinkingTime = motion.thinking ? motion.thinkingTime + deltaTime : 0.0f;
+        const bool shown = motion.thinkingTime >= ThoughtDelay ||
+                           (motion.thoughtTime > 0.0f && motion.thoughtTime < ThoughtMinimum);
+        motion.thoughtTime = shown ? motion.thoughtTime + deltaTime : 0.0f;
+        const float step = deltaTime / ThoughtFade;
+        motion.thought = std::clamp(motion.thought + (shown ? step : -step), 0.0f, 1.0f);
+        // A message or a ritual takes the place at once: the bubble fades back after it.
+        motion.quiet = motion.speaking || motion.ritual ? 0.0f : std::min(1.0f, motion.quiet + step);
+    }
+
     void AdvanceMotion(AgentMotion &motion, const float deltaTime) {
         AdvanceEvolution(motion, deltaTime);
         AdvanceWounds(motion, deltaTime);
+        AdvanceThought(motion, deltaTime);
         motion.age += deltaTime;
         const assets::ModelRender &model = *motion.body;
         motion.facing += std::remainder(motion.rotation - motion.facing, 360.0f) * (1.0f - std::exp(-TurnSpeed * deltaTime));

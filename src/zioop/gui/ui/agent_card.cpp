@@ -149,6 +149,51 @@ namespace gui::ui {
             }
         }
 
+        struct Thought {
+            Vector2 badge;
+            float reach;
+            bool right;
+            float opacity;
+        };
+
+        // Radius of the badge of a monster, as DrawAgentBadge draws it.
+        float BadgeReach(const Typography &type, std::size_t id) {
+            return std::max(10.0f, type.measure(std::to_string(id), 13, Weight::SemiBold).x * 0.5f + 3.0f) + 1.5f;
+        }
+
+        // A message has priority: the bubble goes to the other side of the badge, or leaves. It also avoids the
+        // badges and the bubbles of the neighbours when one side is free.
+        std::vector<Thought> PlaceThoughts(const FrameView &view, const Typography &type,
+                                           const std::map<std::size_t, Marker> &marks,
+                                           std::span<const Rectangle> messages, std::optional<std::size_t> awayRight) {
+            std::vector<Thought> thoughts;
+            std::vector<Rectangle> placed;
+            for (const auto &[id, mark] : marks) {
+                const auto motion = view.scene.motions().find(id);
+                if (motion == view.scene.motions().end()) continue;
+                const float opacity = motion->second.thought * motion->second.quiet * scene::Presence(motion->second);
+                if (opacity <= 0.0f) continue;
+                const float reach = BadgeReach(type, id);
+                const bool preferred = awayRight != id;
+                const auto cost = [&](bool right) {
+                    const Rectangle bubble = ThoughtBounds(mark.badge, reach, right);
+                    int total = right == preferred ? 0 : 1;
+                    for (const auto &message : messages)
+                        if (CheckCollisionRecs(bubble, message)) total += 100;
+                    for (const auto &[other, neighbour] : marks)
+                        if (other != id && CheckCollisionCircleRec(neighbour.badge, 11.0f, bubble)) total += 10;
+                    for (const auto &other : placed)
+                        if (CheckCollisionRecs(bubble, other)) total += 10;
+                    return total;
+                };
+                const bool right = cost(preferred) <= cost(!preferred) ? preferred : !preferred;
+                if (cost(right) >= 100) continue;
+                placed.push_back(ThoughtBounds(mark.badge, reach, right));
+                thoughts.push_back({mark.badge, reach, right, opacity});
+            }
+            return thoughts;
+        }
+
         struct CardPlace {
             Rectangle bounds;
             bool onRight;
@@ -198,6 +243,11 @@ namespace gui::ui {
             const auto hp = std::to_string(agent.health);
             type.drawShadowed(hp, {x + (bar.width - type.measure(hp, 12, Weight::SemiBold).x)/2, bar.y - 1},
                               12, WHITE, Weight::SemiBold);
+            if (const auto motion = view.scene.motions().find(id);
+                motion != view.scene.motions().end() && motion->second.thought > 0.0f) {
+                type.drawShadowed("réfléchit…", {bar.x + bar.width + 10, bar.y - 1}, 13,
+                                  Fade(TimeText, motion->second.thought), Weight::Medium);
+            }
 
             float itemX = x;
             float itemY = y + 65;
@@ -258,6 +308,7 @@ namespace gui::ui {
         }
 
         std::optional<CardPlace> card;
+        std::vector<Rectangle> messages;
         Speech selectedSpeech{};
         const auto selected = view.selected ? marks.find(*view.selected) : marks.end();
         if (selected != marks.end()) {
@@ -268,6 +319,7 @@ namespace gui::ui {
                 auto bounds = card->bounds;
                 bounds.height += selectedSpeech.height();
                 taken.push_back(bounds);
+                messages.push_back(bounds);
             }
         }
 
@@ -294,6 +346,7 @@ namespace gui::ui {
 
             const auto callout = MakeCallout(mark->second.badge, speech, Places[place->second]);
             taken.push_back(Around(callout));
+            messages.push_back(callout.text);
             spoken.push_back({std::move(speech), callout, roster.color(agent.model)});
         }
         std::erase_if(m_places, [&](const auto &place) { return !view.snapshot.agents.contains(place.first); });
@@ -303,6 +356,10 @@ namespace gui::ui {
             DrawHalo({text.x - 40, text.y - 24, text.width + 80, text.height + 48});
         }
         for (const auto &[speech, callout, color] : spoken) DrawPointer(callout, color);
+        // The line of the card leaves the selected monster on one side: its bubble takes the other one.
+        const auto awayRight = card && card->onRight ? view.selected : std::nullopt;
+        for (const auto &thought : PlaceThoughts(view, type, marks, messages, awayRight))
+            DrawThought(thought.badge, thought.reach, thought.right, thought.opacity, view.elapsed);
         for (const auto &[id, mark] : marks) {
             if (id == view.selected) continue;
             DrawAgentBadge(type, id, roster.color(view.snapshot.agents.at(id).model), mark.badge, 10.0f, 13);

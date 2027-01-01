@@ -39,7 +39,8 @@ function rawFrame(type: number, text: string): Buffer {
   return Buffer.concat([header, body]);
 }
 
-async function fixture(t: TestContext, handler: (type: number, data: Record<string, unknown>, socket: Socket) => void) {
+/** Without `thinking`, the server predates THINKING: it refuses it with a bare text, like any unknown message. */
+async function fixture(t: TestContext, handler: (type: number, data: Record<string, unknown>, socket: Socket) => void, { thinking = false } = {}) {
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
@@ -47,7 +48,10 @@ async function fixture(t: TestContext, handler: (type: number, data: Record<stri
     socket.on("error", () => {});
     const decoder = new FrameDecoder();
     socket.on("data", (chunk: Buffer) => {
-      for (const frame of decoder.push(chunk)) handler(frame.type, JSON.parse(frame.payload) as Record<string, unknown>, socket);
+      for (const frame of decoder.push(chunk)) {
+        if (frame.type === Message.THINKING && !thinking) socket.write(encode(1, "Unknown or unsupported message type"));
+        else handler(frame.type, JSON.parse(frame.payload) as Record<string, unknown>, socket);
+      }
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -1298,4 +1302,121 @@ test("an agent hit back at 30 % of its health drinks first", async (t) => {
   assert.equal(count(Message.HEAL), 1);
   assert.equal(me.health, 78);
   assert.ok(sent.findIndex(({ type }) => type === Message.HEAL) <sent.findIndex(({ type }) => type === Message.ATTACK));
+});
+
+type Command = { type: number; agentID: unknown; thinking?: unknown };
+
+/** Answers every command with OK. `notice` decides what becomes of THINKING. */
+async function studio(t: TestContext, notice: "ok" | "old" | "refused" | "silent", onNotice: (thinking: boolean, socket: Socket) => void = () => {}) {
+  const sent: Command[] = [];
+  const connection = await fixture(t, (type, data, socket) => {
+    if (type === Message.DISCONNECT) return;
+    sent.push({ type, agentID: data.agentID, thinking: data.thinking });
+    if (type === Message.THINKING) {
+      const probe = sent.filter((command) => command.type === Message.THINKING).length === 1;
+      if (notice === "old") socket.write(encode(1, "Unknown or unsupported message type"));
+      else if (probe || notice === "ok") socket.write(encode(0, { requestId: data.requestId, agentId: data.agentID, thinking: data.thinking }));
+      else if (notice === "refused") socket.write(encode(1, { requestId: data.requestId, agentId: data.agentID, message: "Agent not found" }));
+      onNotice(data.thinking === true, socket);
+      return;
+    }
+    const invocation = type === Message.INVOCATION ? { spawnedAgentId: 2, position: [1, 1] } : {};
+    setTimeout(() => socket.write(encode(0, { requestId: data.requestId, agentId: data.agentID ?? 1, position: { x: 0, y: 0 }, resources: [], cells: [], ...invocation })), 2);
+  }, { thinking: true });
+  const notices = (agentID: number) => sent.filter((command) => command.type === Message.THINKING && command.agentID === agentID).map((command) => command.thinking);
+  return { connection, sent, notices };
+}
+
+async function run(t: TestContext, connection: GameConnection, brainUnderTest: Brain, maxDecisions: number, signal = new AbortController().signal) {
+  const runDirectory = await directory(t);
+  const journal = new Journal(join(runDirectory, "history.jsonl"));
+  await runAgent({ connection, brain: brainUnderTest, journal, runDirectory, maxDecisions, signal, log: () => {} });
+  await delay(30);
+  return readJournal(journal.path);
+}
+
+test("every call to the AI is framed by THINKING, for each agent of the team", async (t) => {
+  const { connection, sent, notices } = await studio(t, "ok");
+  let recruited = false;
+  const recruiter: Brain = { ...brain([]), async decide(prompt) {
+    await delay(20);
+    const first = prompt.startsWith("agent=#1 ") && !recruited;
+    if (first) recruited = true;
+    return { text: plan([[first ? "INVOCATION" : "INVENTORY"]]), usage: null };
+  } };
+  const history = await run(t, connection, recruiter, 4);
+  assert.deepEqual(sent.slice(0, 2).map((command) => command.type), [Message.HELLO, Message.THINKING], "asked before any other command");
+  const calls = [notices(1).slice(1), notices(2)];
+  assert.equal(calls.flat().length, 8, "one pair for each of the 4 calls");
+  assert.deepEqual(notices(1)[0], false);
+  for (const own of calls) {
+    assert.ok(own.length >= 2);
+    assert.deepEqual(own, own.map((_, index) => index % 2 === 0));
+  }
+  const decided = sent.findIndex((command) => command.type === Message.INVOCATION);
+  assert.deepEqual(sent.slice(0, decided).filter((command) => command.type === Message.THINKING && command.agentID === 1).at(-1)?.thinking, false);
+  assert.ok(!history.some(({ command }) => command === "THINKING"));
+});
+
+test("a server that predates THINKING is asked once, and its bare refusal is not taken for another reply", async (t) => {
+  const { connection, sent, notices } = await studio(t, "old");
+  const history = await run(t, connection, brain([plan([["INVENTORY"], ["INVENTORY"]]), plan([["INVENTORY"]])]), 2);
+  assert.deepEqual(notices(1), [false]);
+  assert.equal(sent.filter((command) => command.type === Message.INVENTORY).length, 3);
+  assert.ok(history.every(({ response }) => response.ok));
+});
+
+for (const answer of ["refused", "silent"] as const) {
+  test(`THINKING ${answer} during the game neither delays nor stops anything`, async (t) => {
+    const { connection, sent, notices } = await studio(t, answer);
+    const started = performance.now();
+    const history = await run(t, connection, brain([plan([["INVENTORY"]]), plan([["INVENTORY"]])]), 2);
+    assert.ok(performance.now() - started < 900, "nothing waits for the reply");
+    assert.deepEqual(notices(1), [false, true, false, true, false]);
+    assert.equal(sent.filter((command) => command.type === Message.INVENTORY).length, 2);
+    assert.ok(history.every(({ response }) => response.ok));
+  });
+}
+
+for (const end of ["failure", "timeout", "stop"] as const) {
+  test(`THINKING ends after a ${end} of the call to the AI`, async (t) => {
+    const { connection, notices } = await studio(t, "ok");
+    const stop = new AbortController();
+    const broken: Brain = { ...brain([]), async decide(_prompt, signal) {
+      if (end === "failure") throw new Error("model failed");
+      if (end === "timeout") throw new DOMException("too slow", "TimeoutError");
+      setTimeout(() => stop.abort(new Error("stop")), 20);
+      await delay(5000, undefined, { signal });
+      throw new Error("not stopped");
+    } };
+    await assert.rejects(run(t, connection, broken, 1, stop.signal));
+    await delay(30);
+    assert.deepEqual(notices(1), [false, true, false]);
+  });
+}
+
+for (const event of ["Died", "Victory"] as const) {
+  test(`THINKING ends when the ${event} event comes while the AI thinks`, async (t) => {
+    const { connection, sent, notices } = await studio(t, "ok", (thinking, socket) => {
+      if (thinking) socket.write(encode(5, { type: event, agentId: 1 }));
+    });
+    const slow = slowBrain([plan([["INVENTORY"]])], [], 40);
+    await run(t, connection, slow, 3);
+    assert.deepEqual(notices(1), [false, true, false]);
+    assert.equal(sent.filter((command) => command.type === Message.HELLO).length, 1);
+  });
+}
+
+test("a bare refusal that comes late still goes to THINKING, not to the command in progress", async (t) => {
+  let refuse = () => {};
+  const connection = await fixture(t, (type, data, socket) => {
+    if (type === Message.DISCONNECT) return;
+    if (type === Message.THINKING) refuse = () => socket.write(encode(1, "Unknown or unsupported message type"));
+    else {
+      refuse();
+      socket.write(encode(0, { requestId: data.requestId, agentId: 1 }));
+    }
+  }, { thinking: true });
+  assert.equal(await connection.notify(Message.THINKING, { agentID: 1, thinking: false }, 20), false);
+  assert.equal((await connection.request(Message.INVENTORY, { agentID: 1 }, 500, new AbortController().signal)).ok, true);
 });

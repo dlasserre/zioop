@@ -193,6 +193,23 @@ renvoyer dans la réponse `OK` ou `KO` : les réponses peuvent ainsi arriver dan
 désordre. Une réponse sans `requestId` n'est acceptée que s'il n'y a qu'une seule
 commande en attente.
 
+## Indicateur de réflexion
+
+Avant chaque appel au modèle, puis à sa fin quelle qu'en soit l'issue (réponse,
+erreur, délai dépassé, mort, victoire, arrêt), le client envoie pour l'agent concerné
+le message `THINKING` (type 16), que la GUI affiche au-dessus du monstre :
+
+```json
+{"agentID": 12, "thinking": true, "requestId": 5}
+```
+
+C'est un décor : le client n'attend pas la réponse, un refus ou un silence ne retarde
+aucune décision, et rien n'entre dans l'historique ni dans le prompt. Juste après
+`HELLO`, un premier envoi (`thinking: false`) vérifie que le serveur connaît le
+message. S'il le refuse, ou ne répond pas en 1 seconde, le client ne l'envoie plus
+sur cette connexion. Le refus sans `requestId` d'un serveur plus ancien est attribué
+à ce message, jamais à une commande en cours.
+
 ## Journal
 
 Chaque partie crée un dossier `runs/<fournisseur-date-identifiant>/` contenant :

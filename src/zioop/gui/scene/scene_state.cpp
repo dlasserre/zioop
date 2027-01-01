@@ -188,6 +188,8 @@ namespace gui::scene {
             }
             motion.level = agent.level;
             motion.ritual = agent.ritual;
+            motion.thinking = agent.thinking;
+            motion.speaking = !agent.message.empty();
 
             if (inserted) {
                 motion.lookCount = agent.lookCount;
