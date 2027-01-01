@@ -91,6 +91,16 @@ namespace ai {
 
         [[nodiscard]] Counts requirements(const Memory &memory) const;
 
+        [[nodiscard]] Counts needs(const Memory &memory) const;
+
+        [[nodiscard]] std::size_t livingAgents() const;
+
+        [[nodiscard]] bool teamIncomplete() const;
+
+        [[nodiscard]] bool canStrike(const Memory &memory, const Enemy &enemy) const;
+
+        [[nodiscard]] std::optional<Point> allyFighting(const Memory &memory) const;
+
         [[nodiscard]] bool canPerformRitual(const Memory &memory) const;
 
         [[nodiscard]] std::optional<int> wantedResourceAt(const Memory &memory, const Point &point) const;

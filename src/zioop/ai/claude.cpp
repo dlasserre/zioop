@@ -3,6 +3,7 @@
 
 
 import std;
+import zioop.core.results;
 
 
 namespace ai {
@@ -21,6 +22,7 @@ namespace {
     constexpr int HealthPerLevel = 25;
     constexpr int HealPercent = 40;
     constexpr int HurtHealPercent = 60;
+    constexpr int HealPoints = 50;
     constexpr std::size_t Water = 3;
     constexpr std::size_t HealReserve = 2;
     constexpr std::uint64_t HealBackoff = 10;
@@ -29,6 +31,12 @@ namespace {
     constexpr std::uint64_t GiveBackoff = 10;
     constexpr std::uint64_t RequestCooldown = 30;
     constexpr std::uint64_t RequestLifetime = 40;
+    constexpr int RallyDistance = 4;
+
+    // Copies des règles du serveur : requirementsAgentInvocation et World::attackRefusal.
+    // LevelProtects : true si un agent ne peut pas frapper un niveau supérieur au sien.
+    constexpr std::array<std::size_t, 4> InvocationCost{16, 8, 4, 0};
+    constexpr bool LevelProtects = false;
 
     constexpr std::array<std::string_view, 4> RequestNames{"pomme", "gateau", "viande", "eau"};
 
@@ -81,11 +89,39 @@ namespace {
 
 Claude::Counts Claude::requirements(const Memory &memory) const {
     switch (memory.level) {
-        case 1: return {10, 0, 2, 0};
-        case 2: return {20, 0, 4, 0};
-        case 3: return {50, 8, 10, 0};
+        case 1: return {8, 4, 2, 1};
+        case 2: return {14, 6, 4, 2};
+        case 3: return {22, 9, 6, 3};
         default: return {};
     }
+}
+
+std::size_t Claude::livingAgents() const {
+    return static_cast<std::size_t>(std::ranges::count_if(m_memory | std::views::keys,
+                                                          [this](const std::size_t id) { return !isDead(id); }));
+}
+
+// Un renfort par niveau : l'équipe vise un agent de plus que le plus haut niveau atteint, jusqu'à MaxTeamSize.
+bool Claude::teamIncomplete() const {
+    int highest = 1;
+    for (const auto &[id, ally]: m_memory) {
+        if (!isDead(id)) {
+            highest = (std::max)(highest, ally.level);
+        }
+    }
+    const auto target = (std::min)(MaxTeamSize, static_cast<std::size_t>(highest) + 1);
+    return livingAgents() + m_pendingInvocations < target;
+}
+
+// Ce que l'agent cherche à réunir : le prochain rituel et, tant que l'équipe n'est pas au complet, un renfort.
+Claude::Counts Claude::needs(const Memory &memory) const {
+    auto needed = requirements(memory);
+    if (teamIncomplete()) {
+        for (std::size_t type = 0; type < ResourceKinds; ++type) {
+            needed[type] = (std::max)(needed[type], InvocationCost[type]);
+        }
+    }
+    return needed;
 }
 
 bool Claude::canPerformRitual(const Memory &memory) const {
@@ -104,11 +140,11 @@ std::optional<int> Claude::wantedResourceAt(const Memory &memory, const Point &p
         return std::nullopt;
     }
 
-    const auto ritual = requirements(memory);
+    const auto goal = needs(memory);
     const bool collectAnything = memory.ritualBackoff > 0 ||
-                                 std::ranges::all_of(ritual, [](const std::size_t value) { return value == 0; });
+                                 std::ranges::all_of(goal, [](const std::size_t value) { return value == 0; });
 
-    auto needed = ritual;
+    auto needed = goal;
     needed[Water] = (std::max)(needed[Water], HealReserve);
 
     const auto deficitOf = [&](const std::size_t type) {
@@ -119,8 +155,8 @@ std::optional<int> Claude::wantedResourceAt(const Memory &memory, const Point &p
         std::size_t missing = 0;
         for (std::size_t other = 0; other < ResourceKinds; ++other) {
             if (!memory.untakeable[other] && ShelfLife[other] > ShelfLife[type] &&
-                ritual[other] > memory.inventory[other]) {
-                missing += ritual[other] - memory.inventory[other];
+                goal[other] > memory.inventory[other]) {
+                missing += goal[other] - memory.inventory[other];
             }
         }
         return missing;
@@ -292,9 +328,10 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
             }
             const auto direction = directionOf(previous.parameters);
             if (memory.position && direction) {
-                if (*direction == core::Direction::EAST) {
+                const bool outOfMap = payload.value("message", std::string{}) == "Cell out of matrix";
+                if (outOfMap && *direction == core::Direction::EAST) {
                     memory.maxX = memory.position->first;
-                } else if (*direction == core::Direction::SOUTH) {
+                } else if (outOfMap && *direction == core::Direction::SOUTH) {
                     memory.maxY = memory.position->second;
                 }
                 auto &blocked = memory.cells[step(*memory.position, *direction)];
@@ -324,7 +361,7 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
                     payload.value("message", std::string{}) == "Type not found") {
                     memory.untakeable[static_cast<std::size_t>(type)] = true;
                     std::println("[{}] Type {} refuse par le serveur, je l'ignore desormais.",
-                                 previous.parameters.value("agentId", 0), type);
+                                 previous.parameters.value("agentID", 0), type);
                 }
                 break;
             }
@@ -432,10 +469,14 @@ std::optional<Claude::Point> Claude::chooseTarget(Memory &memory) const {
 
 void Claude::rememberAttack(Memory &memory, const Decision &previous, const bool ok, const nlohmann::json &payload) {
     const auto target = previous.parameters.value("targetId", std::size_t{0});
-    const auto self = previous.parameters.value("agentId", std::size_t{0});
+    const auto self = previous.parameters.value("agentID", std::size_t{0});
 
-    if (ok) {
-        if (payload.value("killed", false)) {
+    // Le champ "killed" porte un AttackStatus numérique, et un refus arrive aussi en réponse OK.
+    using Status = core::Result::AttackStatus;
+    const auto status = static_cast<Status>(payload.value("killed", -1));
+
+    if (ok && (status == Status::KILLED || status == Status::DAMAGED)) {
+        if (status == Status::KILLED) {
             memory.enemies.erase(target);
             memory.pendingShout = std::format("Ennemi #{} vaincu !", target);
             std::println("[{}] Ennemi #{} vaincu.", self, target);
@@ -448,7 +489,9 @@ void Claude::rememberAttack(Memory &memory, const Decision &previous, const bool
         return;
     }
 
-    const auto reason = payload.value("message", std::string{});
+    const auto reason = ok
+        ? std::string{core::Result::attackStatusErrorMessage(status)}
+        : payload.value("message", std::string{});
     if (reason.find("too strong") != std::string::npos) {
         memory.spared[target] = memory.clock + 60;
         if (const auto enemy = memory.enemies.find(target); enemy != memory.enemies.end()) {
@@ -465,11 +508,14 @@ void Claude::rememberAttack(Memory &memory, const Decision &previous, const bool
 bool Claude::wantsReinforcement(const Memory &memory) const {
     return memory.clock > InvocationWarmup &&
            memory.clock >= memory.nextInvocation &&
-           m_memory.size() + m_pendingInvocations < MaxTeamSize;
+           std::ranges::all_of(std::views::iota(0uz, ResourceKinds), [&](const std::size_t type) {
+               return memory.inventory[type] >= InvocationCost[type];
+           }) &&
+           teamIncomplete();
 }
 
 Claude::Counts Claude::deficit(const Memory &memory) const {
-    const auto needed = requirements(memory);
+    const auto needed = needs(memory);
     Counts missing{};
     for (std::size_t type = 0; type < ResourceKinds; ++type) {
         missing[type] = needed[type] > memory.inventory[type] ? needed[type] - memory.inventory[type] : 0;
@@ -478,7 +524,7 @@ Claude::Counts Claude::deficit(const Memory &memory) const {
 }
 
 Claude::Counts Claude::surplus(const Memory &memory) const {
-    const auto needed = requirements(memory);
+    const auto needed = needs(memory);
     Counts extra{};
     for (std::size_t type = 0; type < ResourceKinds; ++type) {
         extra[type] = memory.inventory[type] > needed[type] ? memory.inventory[type] - needed[type] : 0;
@@ -560,11 +606,12 @@ std::optional<std::string> Claude::resourceRequest(const Memory &memory) const {
 }
 
 void Claude::rememberGive(Memory &memory, const Decision &previous, const bool ok, const nlohmann::json &payload) {
-    const auto self = previous.parameters.value("agentId", std::size_t{0});
-    const auto targetId = previous.parameters.value("targetID", std::size_t{0});
+    const auto self = previous.parameters.value("agentID", std::size_t{0});
+    const auto targetId = previous.parameters.value("target", std::size_t{0});
     const int type = previous.parameters.value("type", -1);
 
-    if (!ok) {
+    // Un don refusé arrive aussi en réponse OK, avec un GiveStatus différent de GIVEN.
+    if (!ok || payload.value("status", -1) != std::to_underlying(core::Result::GiveStatus::GIVEN)) {
         memory.nextGive = memory.clock + GiveBackoff;
         std::println(std::cerr, "[{}] Don refuse : {}", self, payload.value("message", std::string{}));
         return;
@@ -586,7 +633,7 @@ void Claude::rememberGive(Memory &memory, const Decision &previous, const bool o
 }
 
 void Claude::rememberInvocation(Memory &memory, const Decision &previous, const bool ok, const nlohmann::json &payload) {
-    const auto self = previous.parameters.value("agentId", std::size_t{0});
+    const auto self = previous.parameters.value("agentID", std::size_t{0});
 
     if (m_pendingInvocations > 0) {
         --m_pendingInvocations;
@@ -594,8 +641,13 @@ void Claude::rememberInvocation(Memory &memory, const Decision &previous, const 
 
     if (!ok) {
         memory.nextInvocation = memory.clock + InvocationBackoff;
+        memory.needInventory = true;
         std::println(std::cerr, "[{}] Invocation refusee : {}", self, payload.value("message", std::string{}));
         return;
+    }
+
+    for (std::size_t type = 0; type < ResourceKinds; ++type) {
+        memory.inventory[type] -= (std::min)(memory.inventory[type], InvocationCost[type]);
     }
 
     memory.nextInvocation = memory.clock + InvocationCooldown;
@@ -605,26 +657,70 @@ void Claude::rememberInvocation(Memory &memory, const Decision &previous, const 
     }
 }
 
+// Un adversaire plus fort ne s'attaque qu'à plusieurs : la règle du serveur doit le permettre et le niveau de
+// l'agent, ajouté à ceux des alliés sur la case, atteindre le sien.
+bool Claude::canStrike(const Memory &memory, const Enemy &enemy) const {
+    if (enemy.level <= memory.level) {
+        return true;
+    }
+    if (LevelProtects) {
+        return false;
+    }
+
+    int group = memory.level;
+    for (const auto &[id, ally]: m_memory) {
+        if (&ally != &memory && ally.position == enemy.position && !isDead(id)) {
+            group += ally.level;
+        }
+    }
+    return group >= enemy.level;
+}
+
 std::optional<std::size_t> Claude::enemyToStrike(const Memory &memory) const {
     if (!memory.position) {
         return std::nullopt;
     }
 
+    // La plus blessée d'abord, pour que l'équipe frappe la même cible.
     std::optional<std::size_t> best;
-    int bestLevel = -1;
+    int bestHealth = (std::numeric_limits<int>::max)();
     for (const auto &[id, enemy]: memory.enemies) {
-        if (enemy.position != *memory.position || memory.clock > enemy.seenAt + 2 || enemy.level > memory.level) {
+        if (enemy.position != *memory.position || memory.clock > enemy.seenAt + 2 || !canStrike(memory, enemy)) {
             continue;
         }
         if (const auto spared = memory.spared.find(id); spared != memory.spared.end() && spared->second > memory.clock) {
             continue;
         }
-        if (enemy.level > bestLevel) {
+        if (enemy.health < bestHealth) {
             best = id;
-            bestLevel = enemy.level;
+            bestHealth = enemy.health;
         }
     }
     return best;
+}
+
+// Un allié proche qui partage sa case avec un ennemi : le rejoindre pour frapper à plusieurs.
+std::optional<Claude::Point> Claude::allyFighting(const Memory &memory) const {
+    if (!memory.position) {
+        return std::nullopt;
+    }
+
+    std::optional<Point> closest;
+    int closestDistance = RallyDistance + 1;
+    for (const auto &[id, ally]: m_memory) {
+        if (&ally == &memory || !ally.position || isDead(id)) {
+            continue;
+        }
+        const bool engaged = std::ranges::any_of(ally.enemies | std::views::values, [&ally](const Enemy &enemy) {
+            return enemy.position == *ally.position && ally.clock <= enemy.seenAt + 2;
+        });
+        const int away = distance(*memory.position, *ally.position);
+        if (engaged && away > 0 && away < closestDistance) {
+            closest = ally.position;
+            closestDistance = away;
+        }
+    }
+    return closest;
 }
 
 void Claude::feelHealth(Memory &memory, const int health) {
@@ -652,7 +748,7 @@ bool Claude::wantsHeal(const Memory &memory) const {
 }
 
 void Claude::rememberHeal(Memory &memory, const Decision &previous, const bool ok, const nlohmann::json &payload) {
-    const auto self = previous.parameters.value("agentId", std::size_t{0});
+    const auto self = previous.parameters.value("agentID", std::size_t{0});
 
     if (!ok || !payload.value("success", false)) {
         memory.nextHeal = memory.clock + HealBackoff;
@@ -666,7 +762,7 @@ void Claude::rememberHeal(Memory &memory, const Decision &previous, const bool o
     const auto health = payload.find("health");
     memory.health = health != payload.end() && health->is_number_integer()
                         ? health->get<int>()
-                        : maxHealth(memory.level);
+                        : (std::min)(maxHealth(memory.level), memory.health + HealPoints);
     memory.hurtAt = 0;
     std::println("[{}] Soigne avec de l'eau magique, {} PV.", self, memory.health);
 }
@@ -686,7 +782,7 @@ std::optional<Claude::Point> Claude::losingFight(const Memory &memory) const {
         if (away > 1 || memory.clock > enemy.seenAt + 3) {
             continue;
         }
-        if (enemy.level >= memory.level) {
+        if (!LevelProtects || enemy.level >= memory.level) {
             incoming += enemy.level * Damage;
         }
         enemyHealth += (std::max)(enemy.health, 1);
@@ -701,8 +797,9 @@ std::optional<Claude::Point> Claude::losingFight(const Memory &memory) const {
     }
 
     int outgoing = 0;
-    for (const auto &ally: m_memory | std::views::values) {
-        if (ally.position && ally.level >= weakest && distance(*ally.position, *memory.position) <= 1) {
+    for (const auto &[id, ally]: m_memory) {
+        if (ally.position && (!LevelProtects || ally.level >= weakest) &&
+            distance(*ally.position, *memory.position) <= 1 && !isDead(id)) {
             outgoing += ally.level * Damage;
         }
     }
@@ -727,7 +824,7 @@ std::optional<std::pair<std::size_t, Claude::Point>> Claude::nearestPrey(const M
     std::optional<std::pair<std::size_t, Point>> closest;
     int closestDistance = 5;
     for (const auto &[id, enemy]: memory.enemies) {
-        if (enemy.level > memory.level || memory.clock > enemy.seenAt + 10) {
+        if (!canStrike(memory, enemy) || memory.clock > enemy.seenAt + 10) {
             continue;
         }
         if (const auto spared = memory.spared.find(id); spared != memory.spared.end() && spared->second > memory.clock) {
@@ -861,7 +958,7 @@ void Claude::decide(
 
     if (wantsReinforcement(memory)) {
         ++m_pendingInvocations;
-        std::println("[{}] J'invoque un renfort (equipe {}/{}).", agentId, m_memory.size(), MaxTeamSize);
+        std::println("[{}] J'invoque un renfort (equipe {}/{}).", agentId, livingAgents(), MaxTeamSize);
         invocation(agentId);
         return;
     }
@@ -923,6 +1020,13 @@ void Claude::decide(
         }
     }
 
+    if (const auto fight = allyFighting(memory)) {
+        if (memory.target != fight) {
+            std::println("[{}] Je rejoins un allie au combat en {}", agentId, describe(*fight));
+        }
+        memory.target = fight;
+    }
+
     const auto direction = memory.target
         .and_then([&](const Point &target) { return stepToward(memory, target); })
         .or_else([this] {
@@ -956,6 +1060,10 @@ void Claude::think(
 
     if (!ok) {
         std::println(std::cerr, "[{}] KO: {}", agentId, response.payload);
+    }
+
+    if (const auto health = takeDamage(agentId)) {
+        feelHealth(memory, *health);
     }
 
     try {
