@@ -136,6 +136,36 @@ namespace gui {
             });
         }
 
+        // An older server does not send any box.
+        const auto &data = matrix.at("data");
+        if (const auto boxes = data.find("boxes"); boxes != data.end()) {
+            if (!boxes->is_array()) {
+                throw std::runtime_error("GET_MATRIX data.boxes must be an array");
+            }
+            for (const auto &entry: *boxes) {
+                const auto &position = entry.at("position");
+                MysteryBoxView box{
+                    .id = readUnsigned(entry.at("id")),
+                    .x = readUnsigned(position.at("x")),
+                    .y = readUnsigned(position.at("y")),
+                    .rarity = readUnsigned(entry.at("rarity"))
+                };
+                if (box.x >= snapshot.width || box.y >= snapshot.height) {
+                    throw std::runtime_error("Mystery box outside the matrix");
+                }
+                if (const auto opener = entry.find("openedBy"); opener != entry.end() && !opener->is_null()) {
+                    box.openedBy = readUnsigned(*opener);
+                    for (const auto &item: entry.at("content")) {
+                        box.content.push_back({
+                            .type = item.at("type").get<int>(),
+                            .quantity = readUnsigned(item.at("quantity"))
+                        });
+                    }
+                }
+                snapshot.boxes.push_back(std::move(box));
+            }
+        }
+
         return snapshot;
     }
 

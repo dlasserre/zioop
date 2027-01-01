@@ -30,16 +30,13 @@ namespace network {
             return ip;
         }
 
-        std::optional<core::Type> parseResourceType(const int value) {
+        std::optional<core::Type> parseResourceType(const std::int64_t value) {
             switch (value) {
                 case std::to_underlying(core::Type::APPLE):
-                    return core::Type::APPLE;
                 case std::to_underlying(core::Type::CAKE):
-                    return core::Type::CAKE;
                 case std::to_underlying(core::Type::MEAT):
-                    return core::Type::MEAT;
                 case std::to_underlying(core::Type::MAGIC_WATER):
-                    return core::Type::MAGIC_WATER;
+                    return static_cast<core::Type>(value); // NOLINT(cppcoreguidelines-narrowing-conversions)
                 default:
                     return std::nullopt;
             }
@@ -158,7 +155,7 @@ namespace network {
         try {
             auto model = request.body.value("model", std::string{});
             if (model.size() > MAX_MODEL_SIZE) {
-                throwError(connection, request, core::Error{core::ErrorCode::GENERIC, ""});
+                throwError(connection, request, core::Error{core::ErrorCode::GENERIC, "Model name too long"});
                 return;
             }
             {
@@ -329,16 +326,35 @@ namespace network {
             std::vector<core::InventoryResource> list{};
             list.reserve(resources.size());
             for (const auto& resource: resources) {
-                const auto type = parseResourceType(resource.at("type"));
-                const auto quantity = static_cast<std::size_t>(resource.at("quantity"));
+                const auto& rawType = resource.at("type");
+                const auto& rawQuantity = resource.at("quantity");
 
-                if (quantity <= 0 || quantity > std::numeric_limits<std::size_t>::max() || !type) {
-                    continue;
+                if (!rawQuantity.is_number_integer()) {
+                    throwError(connection, request, core::Error{core::ErrorCode::INVALID_QUANTITY, rawQuantity.dump()});
+                    return;
+                }
+
+                if (!rawType.is_number_integer()) {
+                    throwError(connection, request, core::Error{core::ErrorCode::INVALID_RESOURCE, rawType.dump()});
+                    return;
+                }
+
+                const auto quantity = rawQuantity.get<std::int64_t>();
+                const auto type = parseResourceType(rawType.get<std::int64_t>());
+
+                if (!type) {
+                    throwError(connection, request, core::Error{core::ErrorCode::INVALID_RESOURCE, rawType.dump()});
+                    return;
+                }
+
+                if (quantity <= 0) {
+                    throwError(connection, request, core::Error{core::ErrorCode::INVALID_QUANTITY, quantity});
+                    return;
                 }
 
                 list.emplace_back(core::InventoryResource{
                     .type = *type,
-                    .quantity = quantity
+                    .quantity = static_cast<std::size_t>(quantity)
                 });
             }
 
@@ -629,7 +645,7 @@ namespace network {
         const core::ClientId client_id
     ) {
         if (m_game.getAgentClientId(agent_id) != client_id) {
-            return std::unexpected(core::Error{core::ErrorCode::GENERIC, ""});
+            return std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND, std::to_underlying(agent_id)});
         }
 
         return {};
@@ -697,7 +713,6 @@ namespace network {
             std::invoke(handler, this, connection, request);
 
         } catch (const std::exception &e) {
-            // @todo need to be removed.
             throwError(connection, Request{.agent_id = core::AgentId{0}, .client_id = core::ClientId{0}, .body = {}}, core::Error{core::ErrorCode::GENERIC, e.what()});
         }
     }

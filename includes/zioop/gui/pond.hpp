@@ -62,6 +62,9 @@ namespace gui {
         };
         [[nodiscard]] std::vector<Area> areas() const;
 
+        // The foot of the waterfall.
+        [[nodiscard]] Vector2 center() const { return m_origin; }
+
         // Where the water leaves the pond.
         [[nodiscard]] Vector2 outlet() const { return toWorld(-2.25f, 1.9f); }
         [[nodiscard]] float level() const { return m_level; }

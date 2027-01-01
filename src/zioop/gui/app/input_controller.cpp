@@ -39,6 +39,10 @@ namespace gui::app {
                 case 'N':
                     commands.push_back(Command::SkipHalfDay);
                     break;
+                case 'c':
+                case 'C':
+                    commands.push_back(Command::ToggleSound);
+                    break;
                 case '+':
                     commands.push_back(Command::Faster);
                     break;

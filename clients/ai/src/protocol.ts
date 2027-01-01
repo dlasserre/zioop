@@ -3,7 +3,9 @@ import { Socket } from "node:net";
 export const Message = { HELLO: 0, MOVE: 1, LOOK: 2, TAKE: 3, ATTACK: 5, BROADCAST: 6, INVENTORY: 7, RITUAL: 8, DISCONNECT: 9, INVOCATION: 12, GIVE: 13, HEAL: 14 } as const;
 export const Response = { OK: 0, KO: 1, EVENT: 5 } as const;
 export const Direction = { NORTH: 0, SOUTH: 90, EAST: 180, WEST: 270 } as const;
-export type GameReply = { ok: boolean; data: unknown };
+/** core::ErrorCode values that the client tells apart. */
+export const ErrorCode = { CELL_FULL: 21, CELL_OUT_OF_MATRIX: 25 } as const;
+export type GameReply = { ok: boolean; data: unknown; errorCode?: number };
 const MAX_PAYLOAD = 1024 * 1024;
 
 export type GameEvent = Record<string, unknown> & { type?: unknown };
@@ -22,6 +24,12 @@ export function requestIdOf(payload: string): number | undefined {
   const value = parseJson(payload);
   if (!value || typeof value !== "object" || !("requestId" in value)) return undefined;
   return Number.isSafeInteger(value.requestId) ? Number(value.requestId) : undefined;
+}
+
+export function errorCodeOf(payload: string): number | undefined {
+  const value = parseJson(payload);
+  if (!value || typeof value !== "object" || !("errorCode" in value)) return undefined;
+  return Number.isSafeInteger(value.errorCode) ? Number(value.errorCode) : undefined;
 }
 
 export function failureReason(payload: string): string {
@@ -85,6 +93,8 @@ export class GameConnection {
           if (frame.type !== Response.OK && frame.type !== Response.KO) throw new Error(`Unknown response type ${frame.type}`);
           const pending = this.claim(requestIdOf(frame.payload));
           const reply: GameReply = { ok: frame.type === Response.OK, data: frame.type === Response.OK ? JSON.parse(frame.payload) : failureReason(frame.payload) };
+          const errorCode = reply.ok ? undefined : errorCodeOf(frame.payload);
+          if (errorCode !== undefined) reply.errorCode = errorCode;
           pending.cleanup();
           pending.resolve(reply);
         }
@@ -133,8 +143,9 @@ export class GameConnection {
     });
   }
 
-  close(): void {
-    if (this.connected && !this.failure) this.socket.write(encode(Message.DISCONNECT, {}));
+  /** The server requires `reason`, a free text that it writes in its log. */
+  close(reason = "Client stopped"): void {
+    if (this.connected && !this.failure) this.socket.write(encode(Message.DISCONNECT, { reason }));
     this.fail(new Error("Game connection stopped"));
   }
 

@@ -92,7 +92,7 @@ namespace ai {
         sendDecision(
             agentId,
             network::Protocol::MessageType::GIVE,
-            {{"agentID", agentId}, {"targetID", targetId}, {"type", type}}
+            {{"agentID", agentId}, {"target", targetId}, {"type", type}}
         );
     }
 
@@ -174,6 +174,22 @@ namespace ai {
         return lost;
     }
 
+    std::optional<int> Bot::takeDamage(const std::size_t agentId) {
+        std::lock_guard lock(m_stateMutex);
+        const auto damage = m_damage.find(agentId);
+        if (damage == m_damage.end()) {
+            return std::nullopt;
+        }
+        const int health = damage->second;
+        m_damage.erase(damage);
+        return health;
+    }
+
+    bool Bot::isDead(const std::size_t agentId) const {
+        std::lock_guard lock(m_stateMutex);
+        return m_dead.contains(agentId);
+    }
+
     void Bot::resumeAfterRitual(const std::size_t agentId, const std::string &payload) {
         std::println("[{}] Ritual completed: {}", agentId, payload);
 
@@ -210,7 +226,7 @@ namespace ai {
             return;
         }
 
-        const auto agent = event.find("agentID");
+        const auto agent = event.find("agentId");
         const auto message = event.find("message");
 
         if (event.value("type", std::string{}) == "Ritual" &&
@@ -233,6 +249,24 @@ namespace ai {
             std::lock_guard lock(m_stateMutex);
             auto &pending = m_rotten[agentId];
             pending.insert(pending.end(), lost.begin(), lost.end());
+            return;
+        }
+        if (event.value("type", std::string{}) == "Died" &&
+            agent != event.end() && agent->is_number_unsigned()) {
+            const auto agentId = agent->get<std::size_t>();
+            std::println("[{}] Agent dead", agentId);
+            std::lock_guard lock(m_stateMutex);
+            m_dead.insert(agentId);
+            return;
+        }
+        if (const auto health = event.find("health");
+            event.value("type", std::string{}) == "Damage" &&
+            agent != event.end() && agent->is_number_unsigned() &&
+            health != event.end() && health->is_number_unsigned()) {
+            const auto agentId = agent->get<std::size_t>();
+            std::println("[{}] Hit, {} HP left", agentId, health->get<int>());
+            std::lock_guard lock(m_stateMutex);
+            m_damage.insert_or_assign(agentId, health->get<int>());
             return;
         }
         if (agent == event.end() || !agent->is_number_unsigned() ||
@@ -423,7 +457,7 @@ namespace ai {
             return field->get<std::size_t>();
         };
 
-        const auto payloadAgent = readId("agentID");
+        const auto payloadAgent = readId("agentId");
         const auto spawnedAgent = readId("spawnedAgentId");
 
         std::size_t agentId = 0;
@@ -533,6 +567,9 @@ namespace ai {
                     incoming = std::move(m_queue.front());
                     m_queue.pop();
                 }
+                if (isDead(incoming->agentId)) {
+                    continue;
+                }
                 try {
                     std::println("[{}] {}", incoming->agentId, incoming->response.payload);
                     think(incoming->agentId, incoming->response);
@@ -546,7 +583,7 @@ namespace ai {
             this->connect();
             sendCommand(
                 network::Protocol::MessageType::HELLO,
-                "Hello from new client (" + std::string(getName()) + ").\n"
+                nlohmann::json::object().dump()
             );
 
             network::Protocol::Response response = receiveResponse();
@@ -558,7 +595,7 @@ namespace ai {
                 throw std::runtime_error(response.payload);
             }
             const auto data = nlohmann::json::parse(response.payload);
-            const auto agentId = data.at("agentID").get<std::size_t>();
+            const auto agentId = data.at("agentId").get<std::size_t>();
             {
                 std::lock_guard<std::mutex> lock(m_stateMutex);
                 m_history.try_emplace(agentId);
@@ -566,6 +603,19 @@ namespace ai {
             enqueue({agentId, std::move(response)});
 
             while (!stopRequested) {
+                // recv() ne voit pas Ctrl+C : on n'y entre que si des données attendent.
+                fd_set readable;
+                FD_ZERO(&readable);
+                FD_SET(m_socket, &readable);
+                const timeval timeout{.tv_sec = 0, .tv_usec = 200'000};
+                const int ready = select(0, &readable, nullptr, nullptr, &timeout);
+                if (ready == SOCKET_ERROR) {
+                    throw std::runtime_error("select() failed: " + std::to_string(WSAGetLastError()));
+                }
+                if (ready == 0) {
+                    continue;
+                }
+
                 auto incoming = receiveResponse();
                 if (incoming.header.type == network::Protocol::ResponseType::EVENT) {
                     listen(incoming.payload);
@@ -623,7 +673,7 @@ namespace ai {
         try {
             sendCommand(
                 network::Protocol::MessageType::DISCONNECT,
-                "Bye"
+                nlohmann::json{{"reason", "Bye"}}.dump()
             );
         } catch (...) {
             closesocket(m_socket);

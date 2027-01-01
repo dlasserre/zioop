@@ -24,10 +24,9 @@ if (ZIOOP_BUILD_GUI)
     add_dependencies(zioop_gui zioop_assets)
 
     if (WIN32)
-        set_target_properties(zioop_gui
-                PROPERTIES
-                WIN32_EXECUTABLE $<CONFIG:Release>
-        )
+        if (MSVC)
+            target_link_options(zioop_gui PRIVATE $<$<CONFIG:Release>:/ENTRY:mainCRTStartup>)
+        endif ()
     endif ()
 
     set_target_properties(zioop_gui

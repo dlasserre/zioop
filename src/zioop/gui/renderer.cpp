@@ -1,16 +1,21 @@
 #include "zioop/gui/renderer.hpp"
 
 #include "zioop/gui/render/agent_renderer.hpp"
+#include "zioop/gui/render/mystery_box_renderer.hpp"
 #include "zioop/gui/render/resource_renderer.hpp"
 #include "zioop/gui/render/effects/agent_lights.hpp"
 #include "zioop/gui/render/effects/level_aura.hpp"
 #include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/forge_steam.hpp"
+#include "zioop/gui/render/effects/lantern_light.hpp"
 #include "zioop/gui/render/effects/storm_bolt.hpp"
 #include "zioop/gui/render/effects/life_effects.hpp"
+#include "zioop/gui/render/effects/combat_effects.hpp"
 #include "zioop/gui/render/effects/history_trail.hpp"
 #include "zioop/gui/render/effects/look_beam.hpp"
 #include "zioop/gui/render/effects/ritual_effect.hpp"
 #include "zioop/gui/ui/agent_card.hpp"
+#include "zioop/gui/ui/combat_numbers.hpp"
 #include "zioop/gui/ui/hud.hpp"
 #include <raymath.h>
 
@@ -36,10 +41,14 @@ namespace gui {
         m_creatures(std::make_unique<CreatureShader>()),
         m_assets(LoadAssets([this] { m_loading.next(); })) {
         m_terrain.loadProps([this] { m_loading.next(); });
+        m_ambience.load();
+        m_trails.load();
         EnableCursor();
     }
 
     Renderer::~Renderer() {
+        m_trails.unload();
+        m_ambience.unload();
         m_terrain.unload();
         m_typography.unload();
     }
@@ -129,6 +138,9 @@ namespace gui {
             case app::Command::Slower:
                 m_dayCycle.slower();
                 break;
+            case app::Command::ToggleSound:
+                m_sound.toggleMute();
+                break;
         }
     }
 
@@ -141,9 +153,9 @@ namespace gui {
             m_selected = next->first;
             m_lastAgentClick = -1.0;
         }
-        if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) return;
-
         const Vector2 mouse = GetMousePosition();
+        if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || m_soundControl.contains(mouse)) return;
+
         const auto header = ui::ModelHeaderBounds(m_typography, ui::ModelSummary(m_dayCycle.clock(), m_models));
         if (CheckCollisionPointRec(mouse, header)) {
             m_showModels = !m_showModels;
@@ -171,6 +183,13 @@ namespace gui {
         m_lastClickPosition = mouse;
     }
 
+    void Renderer::prepareTerrain() {
+        if (m_terrain.ensure(m_matrix.width, m_matrix.height, m_assets.ground())) {
+            m_ambience.settle(m_terrain, m_matrix.width, m_matrix.height);
+            m_trails.settle(m_matrix.width, m_matrix.height);
+        }
+    }
+
     void Renderer::renderScene(const float deltaTime) {
         m_elapsed += deltaTime;
         m_dayCycle.update(deltaTime);
@@ -178,11 +197,20 @@ namespace gui {
         const FrameView view = frameView();
         const Camera3D &camera = m_camera.camera();
 
+        m_ambience.update(m_elapsed, environment.night);
+        m_ambience.prepare(*m_lighting);
+        m_trails.update(deltaTime, view);
+        m_trails.paint(*m_lighting, m_elapsed);
+
         std::vector<PointLight> lights;
         m_terrain.collectLights(lights, m_elapsed, environment.night);
+        m_ambience.collectLights(lights);
+        m_trails.collectLights(lights, environment.night);
         render::CollectHarvestLights(view, environment.night, lights);
         std::ranges::copy(render::AgentLights(view, environment.night), std::back_inserter(lights));
         std::ranges::copy(render::LifeLights(view, environment.night), std::back_inserter(lights));
+        std::ranges::copy(render::CombatLights(view, environment.night), std::back_inserter(lights));
+        render::CollectMysteryLights(view, environment.night, lights);
         m_lighting->setEnvironment(environment, camera, std::move(lights));
         m_lighting->setMarks(render::GroundMarks(view));
 
@@ -198,7 +226,10 @@ namespace gui {
 
             m_lighting->beginShadowPass(center, radius);
             m_terrain.drawShadowCasters(*m_lighting, m_elapsed);
+            m_ambience.draw(*m_lighting, camera);
+            m_trails.drawRocks(view);
             render::DrawAgents(view);
+            render::DrawMysteryBoxes(view);
             render::DrawResources(view, environment.night);
             m_lighting->endShadowPass();
         }
@@ -210,15 +241,26 @@ namespace gui {
         m_lighting->beginColorPass();
         m_creatures->prepare(*m_lighting);
         m_terrain.draw(*m_lighting, camera, m_elapsed);
+        m_ambience.draw(*m_lighting, camera);
+        m_trails.drawEarth(view);
+        m_trails.drawRocks(view);
         render::DrawAgents(view);
+        render::DrawMysteryBoxes(view);
         render::DrawResources(view, environment.night);
+        render::DrawBells(view);
         m_lighting->endColorPass();
         m_terrain.drawGlow(camera, m_elapsed, environment.night);
+        m_ambience.drawGlow(camera, m_assets.glow());
+        m_trails.drawEffects(view, environment.night);
         render::DrawHarvestGlow(view, environment.night);
+        render::DrawMysteryGlow(view, environment.night);
         render::DrawLevelAuras(view);
         render::DrawDragonFire(view, environment.night);
         render::DrawStorm(view, environment.night);
+        render::DrawForge(view, environment.night);
+        render::DrawLantern(view, environment.night);
         render::DrawLifeEffects(view, environment.night);
+        render::DrawCombatEffects(view, environment.night);
         render::DrawRitualEffects(view);
         render::DrawLookBeams(view);
         render::DrawGiftFlights(view);
@@ -233,7 +275,7 @@ namespace gui {
             const float deltaTime = GetFrameTime();
             updateMatrix();
 
-            m_terrain.ensure(m_matrix.width, m_matrix.height, m_assets.ground());
+            prepareTerrain();
 
             m_scene.update(deltaTime, m_terrain.obstacle());
 
@@ -246,6 +288,9 @@ namespace gui {
             const bool scrolled = m_chat.update(m_typography, GetMousePosition(), wheel);
             m_historyBar.update(m_history, rightEdge, GetMousePosition());
 
+            const auto header = ui::ModelHeaderBounds(m_typography, ui::ModelSummary(m_dayCycle.clock(), m_models));
+            m_soundControl.update(m_sound, {header.x + header.width + 6.0f, header.y});
+
             updateSelection();
             std::optional<Vector3> focus;
             if (m_following && m_selected) {
@@ -255,14 +300,18 @@ namespace gui {
             }
             m_camera.update(deltaTime, scrolled ? 0.0f : wheel, focus);
 
+            m_sound.update(deltaTime, m_camera.camera(), m_dayCycle.environment().night, m_terrain.soundSources(), m_scene);
+
             renderScene(deltaTime);
 
             m_historyBar.draw(frameView(), m_typography, m_models);
             m_cards.draw(frameView(), m_typography, m_models, rightEdge);
+            ui::DrawCombatNumbers(frameView(), m_typography);
             if (IsKeyDown(KEY_F1)) {
                 ui::DrawEnvironmentPanel(m_typography, m_dayCycle, m_input.moveKeys());
             } else {
                 ui::DrawModelBar(m_typography, m_models, ui::ModelSummary(m_dayCycle.clock(), m_models), m_showModels);
+                m_soundControl.draw(m_sound);
             }
             m_chat.draw(m_typography, m_models);
             m_loading.drawOver(deltaTime, m_hasSnapshot);

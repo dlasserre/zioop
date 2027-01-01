@@ -30,6 +30,23 @@ namespace gui::assets {
         int mouth{-1};
     };
 
+    // The same for the forge of the golem, with bones named "forge_...".
+    struct ForgeSockets {
+        std::array<int, 2> steam{}; // Tops of the chimneys.
+        int heart{-1};
+        int fist{-1};
+        int mouth{-1};
+    };
+
+    // The same for the lights of the lantern, with bones named "lamp_...".
+    struct LampSockets {
+        std::vector<int> hands{}; // Lanterns it carries: none, one or two.
+        std::vector<int> drops{}; // Pearls of light around the bell.
+        int flame{-1};
+        int tip{-1}; // Top of the flame.
+        int mouth{-1};
+    };
+
     struct ModelRender {
         Model model{};
         ModelAnimation *animations{};
@@ -48,6 +65,8 @@ namespace gui::assets {
         int levelUpAnimation{-1};
         FireSockets fire{};
         BoltSockets bolt{};
+        ForgeSockets forge{};
+        LampSockets lamp{};
     };
 
     void UnloadModelRender(const ModelRender &model);
@@ -60,6 +79,14 @@ namespace gui::assets {
         float zOffset{.095f};
         float minY{0.0f};
         float height{};
+    };
+
+    // A box that floats above a cell. Drawn at its own size: one unit for one cell, the ground at 0.
+    struct MysteryBoxModel {
+        OwnedModel body;
+        std::array<int, 6> clips{}; // Spawn, Idle, Open, Open_Idle, Give, Despawn.
+        int core{-1};               // Bone in the crystal.
+        int gift{-1};               // Bone that carries the gift to the monster.
     };
 
     // The spots that carry the resources, ten model units for one cell.
@@ -99,6 +126,10 @@ namespace gui::assets {
             return m_harvest[static_cast<std::size_t>(prop)].get();
         }
 
+        [[nodiscard]] const MysteryBoxModel &mysteryBox(const std::size_t rarity) const {
+            return m_mysteryBoxes.at(rarity);
+        }
+
         [[nodiscard]] Texture2D inventoryIcon(int type) const;
 
         [[nodiscard]] Texture2D ground() const {
@@ -111,7 +142,7 @@ namespace gui::assets {
 
     private:
         struct Creature {
-            std::string_view aiModel; // Family of the AI: "claude", "gpt"...
+            std::string_view aiModel; // Family of the AI: "claude", "gpt", "bot"...
             std::size_t level; // First level with this look.
             OwnedModel body;
         };
@@ -124,6 +155,7 @@ namespace gui::assets {
         OwnedTexture m_ground;
         OwnedModel m_agent;
         std::vector<Creature> m_creatures;
+        std::vector<MysteryBoxModel> m_mysteryBoxes;
         std::unordered_map<int, OwnedTexture> m_inventoryIcons;
     };
 }

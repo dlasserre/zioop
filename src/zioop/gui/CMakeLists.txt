@@ -11,6 +11,8 @@ if(ZIOOP_BUILD_GUI)
             pond.cpp
             island.cpp
             fountain.cpp
+            ambience.cpp
+            trails.cpp
             water_effects.cpp
             assets.cpp
             day_cycle.cpp
@@ -22,19 +24,28 @@ if(ZIOOP_BUILD_GUI)
             ui/hud.cpp
             ui/agent_card.cpp
             ui/chat.cpp
+            ui/combat_numbers.cpp
             ui/model_bar.cpp
+            ui/sound_control.cpp
             ui/history_bar.cpp
             assets/asset_library.cpp
+            audio/sound_scape.cpp
             scene/agent_animation.cpp
             scene/scene_state.cpp
             scene/harvest.cpp
+            scene/mystery_boxes.cpp
             net/snapshot_feed.cpp
             render/placement.cpp
             render/agent_renderer.cpp
+            render/mystery_box_renderer.cpp
             render/resource_renderer.cpp
             render/effects/look.cpp
+            render/effects/effect_tools.cpp
+            render/effects/combat_effects.cpp
             render/effects/level_aura.cpp
             render/effects/dragon_fire.cpp
+            render/effects/forge_steam.cpp
+            render/effects/lantern_light.cpp
             render/effects/storm_bolt.cpp
             render/effects/lightning.cpp
             render/effects/life_effects.cpp

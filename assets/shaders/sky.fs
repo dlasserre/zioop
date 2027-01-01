@@ -167,11 +167,20 @@ void main()
     color += vec3(0.85, 0.9, 1.0) * (smoothstep(0.9992, 0.9996, moonDot) * 1.6 + pow(moonDot, 60.0) * 0.06) * night;
 
     if (height > 0.0) {
-        vec3 cell = floor(direction * 220.0);
-        float seed = hash(cell);
-        float twinkle = 0.6 + 0.4 * sin(time * 2.5 + seed * 120.0);
-        float star = step(0.9972, seed) * twinkle;
-        color += vec3(star) * night * smoothstep(0.0, 0.25, height);
+        // One round star in some cells of the sky. The middle of the cell must be close to the sky,
+        // or the edge of the cell would cut the star.
+        const float CELLS = 110.0;
+        vec3 middle = floor(direction * CELLS) + 0.5;
+        float chance = hash(middle - 0.5);
+        if (chance > 0.90 && abs(length(middle) - CELLS) < 0.15) {
+            float seed = (chance - 0.90) / 0.10;
+            float size = mix(0.055, 0.105, seed * seed * seed);
+            float away = distance(direction, normalize(middle)) * CELLS / size;
+            float twinkle = 0.75 + 0.25 * sin(time * (1.0 + 2.0 * fract(seed * 7.0)) + seed * 120.0);
+            vec3 tone = mix(vec3(0.70, 0.82, 1.0), vec3(1.0, 0.90, 0.75), fract(seed * 13.0));
+            color += tone * exp(-0.5 * away * away) * mix(0.35, 1.5, seed * seed) * twinkle
+                     * night * smoothstep(0.0, 0.25, height);
+        }
     }
 
     if (height > 0.01) {

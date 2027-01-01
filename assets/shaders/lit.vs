@@ -10,6 +10,7 @@ uniform mat4 matModel;
 uniform mat4 matNormal;
 uniform float sway; // 0: still, 1: moves in the wind like the grass.
 uniform float time;
+uniform vec4 flap; // Only for wings: angle of the shoulder, curve of the outer part, where it begins, height of the shoulder.
 uniform vec3 swim; // Only for a fish: phase and width of its stroke, bend of its turn.
 
 out vec3 fragPosition;
@@ -66,12 +67,33 @@ void swimBody(inout vec3 position, inout vec3 normal)
     normal.xz = normal.x * across + normal.z * vec2(-across.y, across.x);
 }
 
+// Opens or closes two wings along the x axis. The outer part bends like an arc.
+void flapWings(inout vec3 position, inout vec3 normal)
+{
+    float side = position.x < 0.0 ? -1.0 : 1.0;
+    float inner = min(abs(position.x), flap.z);
+    float bend = flap.y * (abs(position.x) - inner);
+    vec2 wing = vec2(inner, position.y - flap.w);
+    if (abs(bend) > 0.0001) {
+        wing = vec2(inner + sin(bend) / flap.y, (1.0 - cos(bend)) / flap.y) + wing.y * vec2(-sin(bend), cos(bend));
+    } else {
+        wing.x = abs(position.x);
+    }
+    float shoulder = flap.x, turn = flap.x + bend;
+    position.x = side * (wing.x * cos(shoulder) - wing.y * sin(shoulder));
+    position.y = flap.w + wing.x * sin(shoulder) + wing.y * cos(shoulder);
+    normal.xy = vec2(normal.x * cos(turn) - side * normal.y * sin(turn), side * normal.x * sin(turn) + normal.y * cos(turn));
+}
+
 void main()
 {
     vec3 position = vertexPosition;
     vec3 normal = vertexNormal;
     if (swim.y > 0.0) {
         swimBody(position, normal);
+    }
+    if (flap.z > 0.0) {
+        flapWings(position, normal);
     }
     fragPosition = vec3(matModel * vec4(position, 1.0));
     vec3 offset = sway > 0.0 ? windOffset(fragPosition) : vec3(0.0);

@@ -52,11 +52,21 @@ namespace gui {
         Vector3 position{};
     };
 
+    struct MysteryBoxView {
+        std::size_t id{};
+        std::size_t x{};
+        std::size_t y{};
+        std::size_t rarity{};
+        std::optional<std::size_t> openedBy{};
+        std::vector<InventoryItem> content; // What the server gave, empty while the box is closed.
+    };
+
     struct MatrixSnapshot {
         std::size_t width{};
         std::size_t height{};
         std::map<std::size_t, AgentView> agents;
         std::vector<ResourceView> resources;
+        std::vector<MysteryBoxView> boxes;
     };
 }
 

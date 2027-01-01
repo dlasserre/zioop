@@ -4,7 +4,7 @@ import std;
 
 
 namespace gui::app {
-    enum class Command { Recenter, ToggleChat, TogglePause, SkipHalfDay, Faster, Slower };
+    enum class Command { Recenter, ToggleChat, TogglePause, SkipHalfDay, Faster, Slower, ToggleSound };
 
     class InputController {
     public:

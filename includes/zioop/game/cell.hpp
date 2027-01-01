@@ -2,6 +2,7 @@
 
 #include "zioop/game/resource.hpp"
 #include "zioop/game/matrix.hpp"
+#include "zioop/game/mystery_box.hpp"
 
 import std;
 
@@ -26,7 +27,7 @@ namespace game {
         Cell(const Cell &) = delete;
         Cell &operator=(const Cell &) = delete;
         Cell(Cell &&) = default;;
-        Cell &operator=(Cell &&) = default;;
+        Cell &operator=(Cell &&) = default;
 
         [[nodiscard]] bool isFull() const;
 
@@ -36,7 +37,7 @@ namespace game {
 
         [[nodiscard]] bool contains(const Agent &agent) const;
 
-        [[nodiscard]] bool contains(const core::Type resourceType) const;
+        [[nodiscard]] bool contains(core::Type resourceType) const;
 
         [[nodiscard]] auto getResources() const {
             return m_resources
@@ -80,14 +81,23 @@ namespace game {
             });
         }
 
+        [[nodiscard]] const std::optional<MysteryBox> &getMysteryBox() const {
+            return m_mystery;
+        }
+
+        std::optional<core::Position> setMysteryBox(MysteryBox box);
+
         void setPosition(const core::Position position) {
             this->m_pos = position;
         }
+
+        [[nodiscard]] std::optional<MysteryBox> takeMysteryBox();
 
     private:
         std::array<Agent *, MAX_AGENTS_PER_CELL> m_agents{};
         core::Position m_pos{};
         std::array<std::vector<Resource>, SUBCELL_COUNT> m_resources{};
+        std::optional<MysteryBox> m_mystery{};
         Clock::time_point m_nextRepop;
 
         [[nodiscard]] bool hasResources() const;

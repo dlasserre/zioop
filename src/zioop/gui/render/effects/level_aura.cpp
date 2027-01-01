@@ -2,6 +2,8 @@
 
 #include "zioop/gui/palette.hpp"
 #include "zioop/gui/render/effects/dragon_fire.hpp"
+#include "zioop/gui/render/effects/forge_steam.hpp"
+#include "zioop/gui/render/effects/lantern_light.hpp"
 #include "zioop/gui/render/effects/storm_bolt.hpp"
 #include "zioop/gui/render/effects/additive_scope.hpp"
 
@@ -31,12 +33,16 @@ namespace gui::render {
             }
 
             const auto tier = static_cast<float>(agent.level - 1);
-            // Fire and lightning already show the level: only the waves on the ground are left.
+            // Fire, lightning, steam and lanterns already show the level: only the waves on the ground are left.
             const bool burning = FireLevel(motion->second) > 0;
             const bool stormy = StormLevel(motion->second) > 0;
-            const bool ownEffects = burning || stormy;
+            const bool forging = ForgeLevel(motion->second) > 0;
+            const bool shining = LanternLevel(motion->second) > 0;
+            const bool ownEffects = burning || stormy || forging || shining;
             const Color color = burning  ? Color{255, 120, 40, 255}
                                 : stormy ? Color{50, 200, 255, 255}
+                                : forging ? Color{255, 165, 70, 255}
+                                : shining ? LanternPink
                                          : LevelColor(agent.level);
             const float seed = static_cast<float>(id);
             const float pulse = 0.8f + 0.2f * std::sin(view.elapsed * 3.0f + seed);

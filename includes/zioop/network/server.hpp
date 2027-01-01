@@ -179,25 +179,25 @@ namespace network {
             }
         }
 
-        std::mutex m_stateMutex;
+        std::mutex m_stateMutex{};
 
         game::World m_game;
         std::atomic_bool m_running{false};
 
-        std::string m_address;
+        std::string m_address{};
         std::uint16_t m_port{};
 
-        std::mutex m_disconnectionsMutex;
-        std::queue<Connection *> m_disconnections;
+        std::mutex m_disconnectionsMutex{};
+        std::queue<Connection *> m_disconnections{};
 
         SOCKET m_socket{INVALID_SOCKET};
 
         std::size_t m_nextClientId{0};
-        std::vector<std::shared_ptr<Connection> > m_connections;
+        std::vector<std::shared_ptr<Connection> > m_connections{};
 
         struct RequestScheduleElement {
             Handler handler{};
-            Request payload;
+            Request payload{};
         };
 
         using ScheduledRequest = std::pair<
@@ -214,7 +214,7 @@ namespace network {
             }
         };
 
-        std::mutex m_requestsMutex;
+        std::mutex m_requestsMutex{};
 
         std::priority_queue<
             ScheduledRequest,

@@ -27,10 +27,10 @@ namespace gui::scene {
         if (action == "ATTACK") {
             return mesh.attackAnimation;
         }
-        if (action == "TAKE") {
+        if (action == "TAKE" || action == "HEAL") {
             return mesh.takeAnimation;
         }
-        if (action == "RITUAL") {
+        if (action == "RITUAL" || action == "INVOCATION") {
             return mesh.ritualAnimation;
         }
         return -1;
@@ -85,8 +85,39 @@ namespace gui::scene {
         keepInside(motion.previousAnimation, motion.previousFrame);
     }
 
+    void TakeBlow(AgentMotion &motion, const Blow &blow) {
+        const float strength = 0.04f + 0.012f * static_cast<float>(std::min<std::size_t>(blow.level, 4));
+        motion.push = {blow.direction.x * strength, 0.0f, blow.direction.z * strength};
+        motion.pushTime = 0.0f;
+        // Too many marks would hide the skin: the oldest one makes room.
+        const auto open = std::ranges::find_if(motion.wounds, [](const Wound &wound) { return wound.closing < 0.0f; });
+        if (motion.wounds.size() >= Wound::Most) {
+            motion.wounds.erase(motion.wounds.begin());
+        } else if (motion.wounds.size() + 1 == Wound::Most && open != motion.wounds.end()) {
+            open->closing = 0.0f;
+        }
+        motion.wounds.push_back({.weapon = blow.weapon, .level = blow.level, .seed = blow.seed});
+    }
+
+    void CloseWounds(AgentMotion &motion) {
+        for (Wound &wound: motion.wounds) {
+            wound.closing = std::max(wound.closing, 0.0f);
+        }
+    }
+
+    static void AdvanceWounds(AgentMotion &motion, const float deltaTime) {
+        for (Wound &wound: motion.wounds) {
+            wound.age += deltaTime;
+            if (wound.closing >= 0.0f) {
+                wound.closing += deltaTime;
+            }
+        }
+        std::erase_if(motion.wounds, [](const Wound &wound) { return wound.closing >= Wound::CloseDuration; });
+    }
+
     void AdvanceMotion(AgentMotion &motion, const float deltaTime) {
         AdvanceEvolution(motion, deltaTime);
+        AdvanceWounds(motion, deltaTime);
         motion.age += deltaTime;
         const assets::ModelRender &model = *motion.body;
         motion.facing += std::remainder(motion.rotation - motion.facing, 360.0f) * (1.0f - std::exp(-TurnSpeed * deltaTime));
@@ -118,6 +149,12 @@ namespace gui::scene {
             motion.from.y + (motion.target.y - motion.from.y) * t,
             motion.from.z + (motion.target.z - motion.from.z) * t
         };
+        // Thrown back at once, then it slowly comes back to its place.
+        constexpr float PushPeak = 0.07f;
+        motion.pushTime += deltaTime;
+        const float push = motion.pushTime / PushPeak * std::exp(1.0f - motion.pushTime / PushPeak);
+        motion.current.x += motion.push.x * push;
+        motion.current.z += motion.push.z * push;
 
         const bool moving = motion.elapsed < MoveDuration;
         int animation = model.idleAnimation;

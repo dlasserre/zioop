@@ -16,7 +16,7 @@ uniform vec3 skyAmbient;
 uniform vec3 groundAmbient;
 uniform vec3 fogColor;
 uniform float fogDensity;
-uniform float matte; // 1: no shiny highlight, for the ground.
+uniform float matte; // No shiny highlight: 1 for the ground, 2 for the leaves.
 uniform float emissive;
 uniform vec3 glow;
 uniform vec2 waterHighlight; // World height of the band and its inverse half-width.
@@ -131,9 +131,41 @@ void main()
         albedo *= mix(mix(0.95, 0.58, smoothstep(-0.16, 0.0, above)), 1.0, smoothstep(0.012, 0.055, above)); // Wet ground is darker.
     }
     // The marks are only for the ground.
-    vec3 mark = matte > 0.5 && fragNormal.y > 0.5 ? markAt(fragPosition) : vec3(0.0);
-    albedo *= 1.0 - 0.88 * mark.x;
+    bool ground = matte > 0.5 && matte < 1.5 && fragNormal.y > 0.5;
+    vec3 mark = ground ? markAt(fragPosition) : vec3(0.0);
+    vec4 trail = ground ? trailAt(fragPosition.xz) : vec4(0.0);
     vec3 normal = normalize(fragNormal);
+    float photo = 1.0;
+    vec2 plate = vec2(0.0); // Piece of burnt ground.
+    if (trail.r + trail.g + trail.b > 0.0) {
+        if (trail.r > 0.0) {
+            plate = piecesAt(fragPosition.xz * 11.0, 0.0);
+        }
+        mark = max(mark, stepMark(fragPosition.xz, trail, plate));
+        // The small light and dark points of the photo of the ground, without its color.
+        const vec3 GREY = vec3(0.33);
+        photo = dot(toLinear(texture(texture0, fragTexCoord * 1.7).rgb), GREY) / max(dot(toLinear(textureLod(texture0, fragTexCoord, 7.0).rgb), GREY), 0.01);
+        photo = clamp(photo, 0.3, 2.2);
+    }
+    if (trail.g > 0.0) {
+        const float STEP = 0.006;
+        float height = ploughedAt(fragPosition.xz, trail.g);
+        float right = ploughedAt(fragPosition.xz + vec2(STEP, 0.0), trailAt(fragPosition.xz + vec2(STEP, 0.0)).g);
+        float front = ploughedAt(fragPosition.xz + vec2(0.0, STEP), trailAt(fragPosition.xz + vec2(0.0, STEP)).g);
+        float earth = dugAt(fragPosition.xz, trail.g);
+        normal = normalize(normal - vec3(right - height, 0.0, front - height) / STEP * 0.055 * earth);
+        // Dark and wet at the bottom of the furrows, dry on top.
+        albedo = mix(albedo, EARTH * (0.15 + 1.9 * height * height) * photo, earth);
+    }
+    albedo *= 1.0 - 0.88 * mark.x;
+    if (trail.r > 0.0) {
+        // Black pieces, each one with its own tone and slope, and some grey ash on top.
+        float top = smoothstep(0.02, 0.16, plate.x);
+        float ash = smoothstep(0.50, 0.72, soil(fragPosition.xz * 13.0 + 3.0)) * photo;
+        vec3 coal = mix(vec3(0.012, 0.010, 0.009), vec3(0.052, 0.049, 0.046), ash) * (0.5 + plate.y) * photo * (0.25 + 0.75 * top);
+        albedo = mix(albedo, coal, mark.x);
+        normal = normalize(normal + 0.7 * mark.x * vec3(plate.y - 0.5, 0.0, fract(plate.y * 7.0) - 0.5));
+    }
     if (!gl_FrontFacing) {
         normal = -normal;
     }
@@ -146,7 +178,7 @@ void main()
     vec3 diffuse = keyColor * ndl * shadow;
 
     vec3 halfway = normalize(keyDirection + view);
-    float specular = pow(max(dot(normal, halfway), 0.0), 48.0) * 0.12 * ndl * shadow * (1.0 - matte);
+    float specular = pow(max(dot(normal, halfway), 0.0), 48.0) * 0.12 * ndl * shadow * max(1.0 - matte, 0.0);
 
     vec3 local = vec3(0.0);
     for (int i = 0; i < MAX_POINT_LIGHTS; i++) {
@@ -180,6 +212,15 @@ void main()
     }
 
     color += MARK_EMBER * mark.y + MARK_STORM * mark.z;
+
+    // Shining roots in the ground, and in the low plants.
+    if (matte > 0.5 && fragNormal.y > 0.2) {
+        vec2 magic = magicAt(fragPosition.xz, trail) * vec2(1.0, smoothstep(0.35, 0.15, fragPosition.y));
+        float root = 1.0 - smoothstep(0.0, 0.10, abs(markNoise(fragPosition.xz * 13.0) - 0.5));
+        vec3 tone = mix(MAGIC_BLUE, MAGIC_VIOLET, smoothstep(0.55, 0.80, markNoise(fragPosition.xz * 2.6 + 40.0)));
+        color *= 1.0 - 0.7 * min(magic.x, 1.0); // In the sun, the light must hide the color of the ground.
+        color += tone * (magic.x * (0.20 + 0.80 * root) + magic.y * 0.09 * root);
+    }
 
     float distanceToEye = length(viewPos - fragPosition);
     float fog = 1.0 - exp(-pow(distanceToEye * fogDensity, 2.0));

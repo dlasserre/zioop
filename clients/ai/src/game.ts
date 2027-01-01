@@ -1,19 +1,23 @@
-import type { GameEvent, GameReply } from "./protocol.js";
+import { ErrorCode, type GameEvent, type GameReply } from "./protocol.js";
 
 export const RESOURCE_CODES = ["a", "c", "m", "w"];
 export const RESOURCE_NAMES = ["pomme", "gateau", "viande", "eau"];
 export const REQUIREMENTS: number[][] = [
-  [5, 3, 1, 1],
-  [10, 4, 2, 2],
-  [20, 5, 3, 3],
+  [8, 4, 2, 1],
+  [14, 6, 4, 2],
+  [22, 9, 6, 3],
 ];
 export const MAX_LEVEL = REQUIREMENTS.length + 1;
 export const INVOCATION_COSTS: number[][] = [
-  [10, 5, 3, 0],
-  [30, 6, 2, 0],
-  [40, 7, 3, 0],
-  [50, 8, 4, 0],
+  [16, 8, 4, 0],
+  [16, 8, 4, 0],
+  [16, 8, 4, 0],
+  [16, 8, 4, 0],
 ];
+/** Client limit, to contain paid calls: the server has none. */
+export const MAX_TEAM = 4;
+/** Copy of the level rule of World::attackRefusal: true when an agent cannot hit a higher level. */
+export const SERVER_LEVEL_RULE: boolean = false;
 export const RITUAL_SECONDS_PER_LEVEL = 5;
 export const RESOURCE_LIFETIME_SECONDS = 300;
 
@@ -39,17 +43,34 @@ const GIVE_REFUSALS: Record<number, string> = {
 };
 const BASE_HP = 100;
 const HP_PER_LEVEL = 25;
+/** Copy of the value World::heal passes to Agent::heal, which caps the health at the maximum of the level. */
+export const HEAL_POINTS = 50;
 
 export function maxHealth(level: number): number {
   return BASE_HP + (Math.max(1, level) - 1) * HP_PER_LEVEL;
 }
+/** Why the server refuses a MOVE because of the board. Its other errors say nothing about the target cell. */
+const MOVE_REFUSALS: Record<number, string> = {
+  [ErrorCode.CELL_FULL]: "case pleine",
+  [ErrorCode.CELL_OUT_OF_MATRIX]: "bord de carte",
+};
 const MAP_RADIUS = 5;
 const RECENT_LINES = 8;
 const RECENT_MESSAGES = 3;
 const MAX_KNOWN_RESOURCES = 12;
 const MAX_KNOWN_AGENTS = 8;
 
+/** What the client keeps doing on its own while the AI thinks. */
+export const OBJECTIVES = ["EXPLORE", "HARVEST", "RECRUIT", "FIGHT", "FLEE", "NONE"] as const;
+export type Objective = typeof OBJECTIVES[number];
+/** Beyond this distance from every known foe, FLEE stops running. */
+export const SAFE_DISTANCE = 4;
+/** A foe seen longer ago than this (in actions of the agent) is no longer chased nor avoided. */
+const FRESH_SIGHT = 30;
+export const MESSAGE_HEARD = "message reçu";
+
 export type KnownAgent = { level: number; health: number; x: number; y: number; seenAt: number };
+export type Member = { x: number; y: number; level: number; ritual: boolean };
 
 export type State = {
   agentId: number;
@@ -59,10 +80,17 @@ export type State = {
   y: number;
   inventory: number[];
   alive: boolean;
+  objective: Objective;
+  /** Oldest visit first. */
   visited: Set<string>;
   resources: Map<string, number[]>;
   agents: Map<number, KnownAgent>;
   allies: Set<number>;
+  /** Living agents of the team, shared by all of them. */
+  members: Map<number, Member>;
+  /** Attackers the AI has already been told about on this cell. */
+  attackers: Set<number>;
+  /** Last column and last row of the board, null until the server refuses a MOVE beyond them. */
   maxX: number | null;
   maxY: number | null;
   kills: number;
@@ -99,10 +127,13 @@ export function initialState(reply: GameReply): State {
     y: integer(position.y),
     inventory: [0, 0, 0, 0],
     alive: true,
+    objective: "NONE",
     visited: new Set(),
     resources: new Map(),
     agents: new Map(),
     allies: new Set(),
+    members: new Map(),
+    attackers: new Set(),
     maxX: null,
     maxY: null,
     kills: 0,
@@ -114,6 +145,7 @@ export function initialState(reply: GameReply): State {
   };
   state.visited.add(key(state.x, state.y));
   state.allies.add(state.agentId);
+  updateMember(state);
   return state;
 }
 
@@ -126,10 +158,13 @@ export function allyState(parent: State, agentId: number, x: number, y: number):
     y,
     inventory: [0, 0, 0, 0],
     alive: true,
+    objective: "NONE",
     visited: new Set([key(x, y)]),
     resources: new Map([...parent.resources].map(([where, types]) => [where, [...types]])),
     agents: new Map(),
     allies: parent.allies,
+    members: parent.members,
+    attackers: new Set(),
     maxX: parent.maxX,
     maxY: parent.maxY,
     kills: 0,
@@ -140,13 +175,37 @@ export function allyState(parent: State, agentId: number, x: number, y: number):
     ritualLevel: null,
   };
   state.allies.add(agentId);
+  updateMember(state);
   return state;
+}
+
+function updateMember(state: State): void {
+  state.members.set(state.agentId, { x: state.x, y: state.y, level: state.level, ritual: state.ritualLevel !== null });
+}
+
+function shortfall(state: State, cost: number[]): number[] {
+  return cost.map((needed, type) => Math.max(0, needed - (state.inventory[type] ?? 0)));
 }
 
 export function missing(state: State): number[] | null {
   const cost = REQUIREMENTS[state.level - 1];
-  if (!cost) return null;
-  return cost.map((needed, type) => Math.max(0, needed - (state.inventory[type] ?? 0)));
+  return cost ? shortfall(state, cost) : null;
+}
+
+/** What is missing to invoke a reinforcement, null when the team is full. */
+export function missingRecruit(state: State): number[] | null {
+  const cost = INVOCATION_COSTS[state.level - 1];
+  return cost && state.members.size < MAX_TEAM ? shortfall(state, cost) : null;
+}
+
+export function recruitReady(state: State): boolean {
+  const need = missingRecruit(state);
+  return need !== null && need.every((count) => count === 0);
+}
+
+/** What an objective collects for: a reinforcement under RECRUIT, otherwise the next ritual. */
+function needFor(state: State, objective: Objective): number[] | null {
+  return objective === "RECRUIT" ? missingRecruit(state) : missing(state);
 }
 
 export function ritualReady(state: State): boolean {
@@ -155,7 +214,7 @@ export function ritualReady(state: State): boolean {
 }
 
 export function wantedHere(state: State): number[] {
-  const need = missing(state);
+  const need = needFor(state, state.objective);
   const here = state.resources.get(key(state.x, state.y)) ?? [];
   if (!need) return [];
   const wanted: number[] = [];
@@ -167,6 +226,137 @@ export function wantedHere(state: State): number[] {
     }
   }
   return wanted;
+}
+
+/** Agents of other teams on the agent's cell, weakest first. */
+export function foesHere(state: State): [number, KnownAgent][] {
+  return [...state.agents].filter(([id, agent]) => agent.x === state.x && agent.y === state.y && !state.allies.has(id))
+    .sort(([, a], [, b]) => a.health - b.health);
+}
+
+/** An enemy shares the cell, or has just hit the agent: EXPLORE and HARVEST stop there. */
+export function threatened(state: State): boolean {
+  return state.attackers.size > 0 || foesHere(state).length > 0;
+}
+
+/** FIGHT and FLEE keep going when an enemy is on the cell. */
+export function facesFoes(objective: Objective): boolean {
+  return objective === "FIGHT" || objective === "FLEE";
+}
+
+/** Foes seen recently enough to be chased or avoided. */
+export function freshFoes(state: State): [number, KnownAgent][] {
+  return [...state.agents].filter(([id, agent]) => !state.allies.has(id) && state.actions - agent.seenAt <= FRESH_SIGHT);
+}
+
+/**
+ * A foe of higher level is left alone, unless the server allows the hit and the allies on its cell, added to the agent,
+ * reach its level.
+ */
+export function tooStrong(state: State, foe: KnownAgent): boolean {
+  if (foe.level <= state.level) return false;
+  if (SERVER_LEVEL_RULE) return true;
+  let group = state.level;
+  for (const [id, member] of state.members) {
+    if (id !== state.agentId && !member.ritual && member.x === foe.x && member.y === foe.y) group += member.level;
+  }
+  return group < foe.level;
+}
+
+const MOVES: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+
+export function cellAfter(x: number, y: number, move: string): { x: number; y: number } {
+  const [dx, dy] = MOVES[move]!;
+  return { x: x + dx, y: y + dy };
+}
+
+/** Moves that bring the agent closer to a cell. */
+function movesToward(state: State, x: number, y: number, blocked: Set<string>): string[] {
+  return Object.keys(MOVES).filter((move) => {
+    const next = cellAfter(state.x, state.y, move);
+    return Math.abs(next.x - x) + Math.abs(next.y - y) < distance(state, x, y) && !blocked.has(key(next.x, next.y));
+  });
+}
+
+/** Move that leads farthest from these foes, or null when they are far enough or when no move helps. */
+function escapeMove(state: State, foes: [number, KnownAgent][], blocked: Set<string>, heading: string | null): string | null {
+  const gap = (x: number, y: number) => Math.min(...foes.map(([, foe]) => Math.abs(foe.x - x) + Math.abs(foe.y - y)));
+  const exits = (x: number, y: number) => Object.keys(MOVES).filter((move) => {
+    const next = cellAfter(x, y, move);
+    const inside = next.x >= 0 && next.y >= 0 && (state.maxX === null || next.x <= state.maxX) && (state.maxY === null || next.y <= state.maxY);
+    return inside && !blocked.has(key(next.x, next.y));
+  });
+  const now = gap(state.x, state.y);
+  if (now >= SAFE_DISTANCE) return null;
+  let best: { move: string; score: number } | null = null;
+  for (const move of exits(state.x, state.y)) {
+    const next = cellAfter(state.x, state.y, move);
+    if (gap(next.x, next.y) <= now) continue;
+    // Equally far: prefer the cell with more ways out, so as not to end in a corner.
+    const score = gap(next.x, next.y) + exits(next.x, next.y).length / 10 + (move === heading ? 0.05 : 0);
+    if (!best || score > best.score) best = { move, score };
+  }
+  return best?.move ?? null;
+}
+
+/**
+ * Next move of an objective, or null when there is nothing left to do.
+ * `blocked` holds the cells that refused the agent; `heading` is the last move, kept when two cells are equally close.
+ * `skipped` holds the foes that FIGHT cannot hit for now.
+ */
+export function objectiveMove(state: State, objective: Objective, blocked: Set<string>, heading: string | null, skipped: Set<number> = new Set()): string | null {
+  if (objective === "NONE" || (objective === "HARVEST" && ritualReady(state))) return null;
+  if (objective === "RECRUIT" && (missingRecruit(state) === null || recruitReady(state))) return null;
+  if (objective === "FLEE") return escapeMove(state, freshFoes(state), blocked, heading);
+
+  function nearest(cells: string[]): string | null {
+    let best: { move: string; score: number } | null = null;
+    for (const cell of cells) {
+      if (blocked.has(cell)) continue;
+      const [x, y] = cell.split(",").map(Number) as [number, number];
+      const moves = movesToward(state, x, y, blocked);
+      if (moves.length === 0) continue;
+      const straight = heading !== null && moves.includes(heading);
+      const score = distance(state, x, y) - (straight ? 0.5 : 0);
+      if (!best || score < best.score) best = { move: straight ? heading : moves[0]!, score };
+    }
+    return best?.move ?? null;
+  }
+
+  if (objective === "FIGHT") {
+    const foes = freshFoes(state);
+    const stronger = foes.filter(([, foe]) => tooStrong(state, foe));
+    if (stronger.some(([, foe]) => foe.x === state.x && foe.y === state.y)) return escapeMove(state, stronger, blocked, heading);
+    blocked = new Set([...blocked, ...stronger.map(([, foe]) => key(foe.x, foe.y))]);
+    const move = nearest(foes.filter(([id, foe]) => !tooStrong(state, foe) && !skipped.has(id)).map(([, foe]) => key(foe.x, foe.y)));
+    if (move) return move;
+  } else {
+    // A resource or an unknown cell is not worth a fight that the AI has not chosen.
+    blocked = new Set([...blocked, ...freshFoes(state).map(([, foe]) => key(foe.x, foe.y))]);
+  }
+
+  if (objective === "HARVEST" || objective === "RECRUIT") {
+    const need = needFor(state, objective);
+    const useful = [...state.resources].filter(([, types]) => types.some((type) => (need?.[type] ?? 0) > 0)).map(([where]) => where);
+    const move = nearest(useful);
+    if (move) return move;
+  }
+
+  const seen = [...state.visited].map((where) => where.split(",").map(Number) as [number, number]);
+  const right = state.maxX ?? Math.max(...seen.map(([x]) => x)) + 1;
+  const bottom = state.maxY ?? Math.max(...seen.map(([, y]) => y)) + 1;
+  const unknown: string[] = [];
+  for (let x = 0; x <= right; ++x) {
+    for (let y = 0; y <= bottom; ++y) if (!state.visited.has(key(x, y))) unknown.push(key(x, y));
+  }
+  const move = nearest(unknown);
+  if (move) return move;
+  // Everything has been visited: resources grow back, so return to the cell left for the longest time.
+  for (const where of state.visited) {
+    const again = nearest([where]);
+    if (again) return again;
+  }
+  return null;
 }
 
 export function note(state: State, line: string): void {
@@ -230,10 +420,12 @@ function forgetHere(state: State, type: number): void {
 export function applyReply(state: State, action: string, arg: string, reply: GameReply): Outcome {
   ++state.actions;
   if (!reply.ok) {
-    const reason = String(reply.data);
-    if (action === "MOVE") {
-      if (arg === "E" && state.maxX === null) state.maxX = state.x;
-      if (arg === "S" && state.maxY === null) state.maxY = state.y;
+    let reason = String(reply.data);
+    if (action === "MOVE" && reply.errorCode !== undefined) {
+      const refusal = MOVE_REFUSALS[reply.errorCode];
+      if (refusal) reason += ` (${refusal})`;
+      if (reply.errorCode === ErrorCode.CELL_OUT_OF_MATRIX && arg === "E") state.maxX = state.x;
+      if (reply.errorCode === ErrorCode.CELL_OUT_OF_MATRIX && arg === "S") state.maxY = state.y;
     }
     if (action === "TAKE" && RESOURCE_GONE.test(reason)) forgetHere(state, RESOURCE_CODES.indexOf(arg));
     note(state, `${action} ${arg} KO: ${reason}`.replace(/\s+/g, " ").trim());
@@ -244,7 +436,9 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     const position = record(data.position);
     state.x = integer(position.x);
     state.y = integer(position.y);
+    state.visited.delete(key(state.x, state.y));
     state.visited.add(key(state.x, state.y));
+    updateMember(state);
     note(state, `MOVE ${arg} -> ${state.x},${state.y}`);
     return { interrupt: null };
   }
@@ -278,6 +472,7 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     const cost = REQUIREMENTS[state.level - 1] ?? [0, 0, 0, 0];
     state.inventory = state.inventory.map((count, type) => Math.max(0, count - (cost[type] ?? 0)));
     state.ritualLevel = state.level + 1;
+    updateMember(state);
     note(state, `RITUAL lancé vers niveau ${state.ritualLevel}`);
     return { interrupt: null };
   }
@@ -291,6 +486,8 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
       return { interrupt: null };
     }
     if (status === ATTACK_DAMAGED) {
+      const hit = state.agents.get(targetId);
+      if (hit) hit.seenAt = state.actions;
       note(state, `ATTACK #${targetId} touché`);
       return { interrupt: null };
     }
@@ -304,7 +501,7 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
       return { interrupt: "HEAL refusé" };
     }
     state.inventory[3] = Math.max(0, (state.inventory[3] ?? 0) - 1);
-    state.health = maxHealth(state.level);
+    state.health = Math.min(maxHealth(state.level), state.health + HEAL_POINTS);
     note(state, "HEAL ok");
     return { interrupt: null };
   }
@@ -314,6 +511,8 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
     state.inventory = state.inventory.map((count, type) => Math.max(0, count - (cost[type] ?? 0)));
     state.allies.add(spawned);
     const position = Array.isArray(data.position) && data.position.length === 2 ? data.position : null;
+    const at = position ? { x: integer(position[0]), y: integer(position[1]) } : { x: state.x, y: state.y };
+    state.members.set(spawned, { ...at, level: 1, ritual: false });
     note(state, `INVOCATION allié #${spawned}${position ? ` en ${String(position[0])},${String(position[1])}` : ""}`);
     if (!position) return { interrupt: null };
     return { interrupt: null, spawned: { agentId: spawned, x: integer(position[0]), y: integer(position[1]) } };
@@ -336,19 +535,21 @@ export function applyReply(state: State, action: string, arg: string, reply: Gam
   return { interrupt: null };
 }
 
-export type EventEffect = { interrupt: string | null; died: boolean; ritualDone: boolean };
+export type EventEffect = { interrupt: string | null; died: boolean; ritualDone: boolean; won: boolean };
 
 export function applyEvent(state: State, event: GameEvent): EventEffect {
-  const effect: EventEffect = { interrupt: null, died: false, ritualDone: false };
+  const effect: EventEffect = { interrupt: null, died: false, ritualDone: false, won: false };
   if (event.agentId !== state.agentId) return effect;
   if (event.type === "Died") {
     state.alive = false;
+    state.members.delete(state.agentId);
     effect.died = true;
     note(state, "MORT");
   } else if (event.type === "Ritual") {
     if (Number.isSafeInteger(event.level)) state.level = Number(event.level);
     state.health = maxHealth(state.level);
     state.ritualLevel = null;
+    updateMember(state);
     effect.ritualDone = true;
     note(state, `RITUEL terminé: niveau ${state.level}`);
   } else if (event.type === "RottenResources" && Array.isArray(event.resources)) {
@@ -364,7 +565,22 @@ export function applyEvent(state: State, event: GameEvent): EventEffect {
     const line = `#${String(event.speakerId)}${typeof event.direction === "number" ? ` (dir ${event.direction})` : " (ta case)"}: ${event.message.slice(0, 120)}`;
     state.messages.push(line);
     if (state.messages.length > RECENT_MESSAGES) state.messages.splice(0, state.messages.length - RECENT_MESSAGES);
-    effect.interrupt = "message reçu";
+    effect.interrupt = MESSAGE_HEARD;
+  } else if (event.type === "Damage") {
+    if (Number.isSafeInteger(event.health) && Number(event.health) >= 0) state.health = Number(event.health);
+    const attacker = Number.isSafeInteger(event.attackerId) ? Number(event.attackerId) : 0;
+    const hit = `attaqué par #${attacker}`;
+    // A series of hits keeps a single line, so that it does not flush the recent actions.
+    if (state.recent.at(-1)?.startsWith(`${hit} `)) state.recent.pop();
+    note(state, `${hit} (pv ${state.health})`);
+    // Only the first hit of an attacker calls the AI back: one call per hit would be costly.
+    if (!state.attackers.has(attacker)) {
+      state.attackers.add(attacker);
+      effect.interrupt = hit;
+    }
+  } else if (event.type === "Victory") {
+    effect.won = true;
+    note(state, "VICTOIRE");
   }
   return effect;
 }
@@ -405,6 +621,8 @@ function teamText(state: State, team: State[]): string {
 
 export function renderState(state: State, remainingCalls: number, interruption: string | null, team: State[] = []): string {
   const need = missing(state);
+  const recruit = missingRecruit(state);
+  const reinforcement = !recruit ? "équipe complète" : recruitReady(state) ? "possible" : inventoryText(recruit);
   const resources = [...state.resources.entries()]
     .map(([where, types]) => {
       const [x, y] = where.split(",").map(Number) as [number, number];
@@ -418,7 +636,7 @@ export function renderState(state: State, remainingCalls: number, interruption: 
     .slice(0, MAX_KNOWN_AGENTS)
     .map(([id, agent]) => `#${id}${state.allies.has(id) ? " allié" : ""} niv${agent.level} pv${agent.health} en ${agent.x},${agent.y} (vu il y a ${state.actions - agent.seenAt} act.)`);
   const lines = [
-    `agent=#${state.agentId} pos=${state.x},${state.y} niv=${state.level} pv=${state.health} inv=${inventoryText(state.inventory)} manque=${need ? inventoryText(need) : "niveau max"} tués=${state.kills}`,
+    `agent=#${state.agentId} pos=${state.x},${state.y} niv=${state.level} pv=${state.health} inv=${inventoryText(state.inventory)} manque=${need ? inventoryText(need) : "niveau max"} renfort=${reinforcement} tués=${state.kills}`,
     `bords: x max ${state.maxX ?? "?"}, y max ${state.maxY ?? "?"} ; cases visitées ${state.visited.size} ; appels restants ${remainingCalls}`,
     `carte (rayon ${MAP_RADIUS}, ligne 1 = y ${state.y - MAP_RADIUS}):`,
     localMap(state),
@@ -428,6 +646,7 @@ export function renderState(state: State, remainingCalls: number, interruption: 
   ];
   if (state.messages.length > 0) lines.push(`messages: ${state.messages.join(" | ")}`);
   lines.push(`dernières actions: ${state.recent.length > 0 ? state.recent.join(" ; ") : "aucune"}`);
+  lines.push(`objectif en cours: ${state.objective}`);
   if (interruption) lines.push(`rappel car: ${interruption}`);
   lines.push(`mémoire: ${state.memory || "(vide)"}`);
   return lines.join("\n");

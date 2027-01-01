@@ -3,6 +3,7 @@
 #include <raylib.h>
 
 #include "zioop/gui/assets/asset_library.hpp"
+#include "zioop/gui/scene/combat.hpp"
 
 import std;
 
@@ -12,6 +13,7 @@ namespace gui::scene {
     inline constexpr float BirthDuration = 1.7f;
     inline constexpr float DeathDuration = 2.1f;  // A monster killed in a fight vanishes at once, while standing.
     inline constexpr float LeaveDuration = 2.2f;  // The same without a fight, but slower.
+    inline constexpr float BurstDuration = 1.5f;  // The light of a level up.
     inline constexpr float MarkDuration = 12.0f;  // The burnt ground stays a little longer.
 
     struct AgentMotion {
@@ -44,6 +46,9 @@ namespace gui::scene {
         float growth{1.0f};                     // Drawn size: the new body starts as tall as the old one.
 
         float hitDelay{-1.0f}; // Time before it feels the blow, below 0 when none is coming.
+        Vector3 push{};         // The last blow throws it back a little.
+        float pushTime{1.0f};
+        std::vector<Wound> wounds{};
 
         std::size_t lookCount{0};
         std::size_t attackCount{0};
@@ -74,6 +79,12 @@ namespace gui::scene {
     void Face(AgentMotion &motion, Vector3 from, Vector3 to);
 
     void PlayOnce(AgentMotion &motion, int animation);
+
+    // The blow lands: it throws the monster back and marks its skin.
+    void TakeBlow(AgentMotion &motion, const Blow &blow);
+
+    // Its life is full again: the marks close.
+    void CloseWounds(AgentMotion &motion);
 
     void AdvanceMotion(AgentMotion &motion, float deltaTime);
 

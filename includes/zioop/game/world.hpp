@@ -1,9 +1,9 @@
 #pragma once
 
-
+#include "agent_registry.hpp"
 #include "zioop/game/matrix.hpp"
 #include "zioop/game/agent.hpp"
-#include "zioop/game/game_command.hpp"
+#include "zioop/game/rules.hpp"
 
 import std;
 import zioop.core.errors;
@@ -13,48 +13,8 @@ import zioop.core.snapshots;
 
 namespace game {
 
-    constexpr int MAX_MONSTERS = 5;
-
-    inline constexpr std::array<ResourceCount, MAX_MONSTERS> requirementsAgentInvocation{
-        {
-            {10, 5, 3 , 0},
-            {30, 6, 2, 0},
-            {40, 7, 3, 0},
-            {50, 8, 4, 0},
-            {60, 9, 5, 0}
-        }
-    };
-
-
-
-    constexpr std::chrono::milliseconds commandDuration(const GameCommand command) {
-        using namespace std::chrono_literals;
-        switch (command) {
-            case GameCommand::MOVE: return 700ms;
-            case GameCommand::LOOK:
-            case GameCommand::GIVE: return 300ms;
-            case GameCommand::HEAL: return 1000ms;
-            case GameCommand::TAKE:
-            case GameCommand::ATTACK: return 500ms;
-            case GameCommand::BROADCAST: return 200ms;
-            case GameCommand::INVOCATION: return 1000ms;
-            case GameCommand::INVENTORY:
-            case GameCommand::RITUAL: return 0ms;
-            case GameCommand::DROP: return 100ms;
-        }
-        return 0ms;
-    }
-
-    template<typename T>
-    concept RemovalEvent =
-        std::same_as<T, core::Event::Died> ||
-        std::same_as<T, core::Event::Disconnected>;
-
-
     class World {
     public:
-        static constexpr std::chrono::seconds RitualTimePerLevel{5};
-
         struct InitPlacement {
             core::AgentId agentId{};
             core::Position position{};
@@ -161,33 +121,15 @@ namespace game {
         );
 
         void removeClientAgent(core::ClientId clientId);
-
-        [[nodiscard]] std::size_t countMonsters(core::ClientId clientId);
     private:
-
-        struct AgentEntry {
-            core::ClientId clientId{};
-            std::weak_ptr<Agent> agent{};
-        };
 
         [[nodiscard]] std::optional<StatusAttack> attackRefusal(const Agent& agent, const Agent& target);
 
         void emitUnlocked(core::Event event);
 
-        std::optional<core::ClientId>  findOwnerUnlocked(core::AgentId agentId);
-
         std::queue<core::Event> m_events{};
 
-        [[nodiscard]] Agent* findAgentUnlocked(
-            core::ClientId clientId,
-            core::AgentId agentId
-        );
-
-        [[nodiscard]] Agent* findAgentUnlocked(core::AgentId agentId);
-
         void checkVictoryUnlocked();
-
-        void removeAgentUnlocked(Agent& agent, RemovalEvent auto event);
 
         template <typename F>
         auto withAgent(
@@ -208,7 +150,7 @@ namespace game {
 
         mutable std::mutex m_stateMutex{};
         Matrix m_matrix;
-        std::unordered_map<core::AgentId, Agent> m_agents{};
+        AgentRegistry m_agentRegistry;
         bool m_roundStarted{false};
     };
 }

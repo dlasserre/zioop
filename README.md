@@ -179,6 +179,7 @@ Les modèles présents s’affichent en haut à gauche, les messages à droite e
 | **Clic** / **double clic** sur un monstre | Le choisir, ou le suivre. |
 | **Tab** | Passer au monstre suivant. |
 | **M** | Afficher ou masquer les messages. |
+| **C** ou **clic** sur le haut-parleur | Couper ou remettre le son. Passer la souris dessus ouvre le réglage du volume. |
 | **P**, **N**, **+** et **-** | Arrêter le temps, avancer d’une demi-journée, changer la vitesse du jour. |
 | **F1** maintenu | Afficher l’heure et le rappel des touches. |
 
@@ -190,25 +191,25 @@ Les modèles présents s’affichent en haut à gauche, les messages à droite e
 | Gérer les ressources | `TAKE` ramasse une pomme, un gâteau, une viande ou une eau magique. `INVENTORY` consulte le stock, `DROP` dépose des ressources et `GIVE` en transmet une à un autre monstre sur la même case. |
 | Monter de niveau | `RITUAL` consomme la recette du niveau courant, immobilise le monstre, puis le fait passer au niveau suivant avec toute sa santé. |
 | Invoquer | `INVOCATION` crée un allié appartenant au même client et renvoie son identifiant et sa position. |
-| Combattre et se soigner | `ATTACK` touche un adversaire sur la même case si son niveau est inférieur ou égal à celui de l’attaquant et qu’aucun des deux n’est en rituel. `HEAL` consomme une eau magique et restaure toute la santé. |
+| Combattre et se soigner | `ATTACK` touche un adversaire sur la même case, quel que soit son niveau, si aucun des deux n’est en rituel. Les dégâts valent deux fois le niveau de l’attaquant. `HEAL` consomme une eau magique et rend 50 PV, sans dépasser le maximum du niveau. |
 | Communiquer | `BROADCAST` diffuse un message aux agents à portée. |
 
 ### Le prix d’un rituel
 
 | Passage | Pommes | Gâteaux | Viandes | Eaux magiques | Durée |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Niveau 1 → 2 | 5 | 3 | 1 | 1 | 10 s |
-| Niveau 2 → 3 | 10 | 4 | 2 | 2 | 15 s |
-| Niveau 3 → 4 | 20 | 5 | 3 | 3 | 20 s |
+| Niveau 1 → 2 | 8 | 4 | 2 | 1 | 10 s |
+| Niveau 2 → 3 | 14 | 6 | 4 | 2 | 15 s |
+| Niveau 3 → 4 | 22 | 9 | 6 | 3 | 20 s |
 
 ### Le prix d’une invocation
 
 | Niveau de l’invocateur | Pommes | Gâteaux | Viandes |
 |---|:-:|:-:|:-:|
-| 1 | 10 | 5 | 3 |
-| 2 | 30 | 6 | 2 |
-| 3 | 40 | 7 | 3 |
-| 4 | 50 | 8 | 4 |
+| 1 | 16 | 8 | 4 |
+| 2 | 16 | 8 | 4 |
+| 3 | 16 | 8 | 4 |
+| 4 | 16 | 8 | 4 |
 
 <details>
 <summary><strong>Les détails qui font gagner (ou perdre) une partie</strong></summary>
@@ -216,7 +217,7 @@ Les modèles présents s’affichent en haut à gauche, les messages à droite e
 <br>
 
 - Le serveur vérifie la position de la cible au moment de l’attaque. Un adversaire repéré par `LOOK` peut donc avoir quitté la case quand le coup arrive.
-- Une ressource laissée au sol pourrit après 5 minutes.
+- Une ressource au sol ne pourrit pas. Dans l’inventaire, elle pourrit 5 minutes après son ramassage.
 - On ne peut pas attaquer un monstre de sa propre équipe.
 - La partie est gagnée quand il ne reste qu’une seule équipe.
 - Le bot C++ pilote aussi les monstres qu’il invoque.
@@ -243,7 +244,7 @@ La [référence TCP et JSON](docs/connecteurs/protocole.md) détaille les comman
 
 | Où aller | Ce qu’on y trouve |
 |---|---|
-| [Règles du jeu](src/zioop/game) | `game::World` coordonne les actions. Les [recettes des rituels](includes/zioop/game/agent.hpp) et les [coûts des invocations](includes/zioop/game/world.hpp) définissent les dépenses côté serveur. |
+| [Règles du jeu](src/zioop/game) | `game::World` coordonne les actions. Les [recettes des rituels](includes/zioop/game/agent.hpp) et les [coûts des invocations](includes/zioop/game/rules.hpp) définissent les dépenses côté serveur. |
 | [Types communs](includes/zioop/core) | Modules C++ pour les identifiants, les résultats, les erreurs, les événements et les instantanés du plateau. |
 | [Réseau](src/zioop/network) | Serveur TCP Winsock et sérialisation JSON. Les identifiants des commandes sont dans le [protocole](includes/zioop/network/protocol.hpp). |
 | [Vue 3D](src/zioop/gui) | La GUI récupère le plateau avec `GET_MATRIX` et affiche les monstres, les ressources, les rituels et les messages. |

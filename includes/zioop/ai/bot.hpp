@@ -80,6 +80,12 @@ namespace ai {
         [[nodiscard]]
         virtual std::vector<int> takeRotten(std::size_t agentId) final;
 
+        [[nodiscard]]
+        virtual std::optional<int> takeDamage(std::size_t agentId) final;
+
+        [[nodiscard]]
+        virtual bool isDead(std::size_t agentId) const final;
+
     private:
 
         void listen(const std::string &payload);
@@ -90,6 +96,8 @@ namespace ai {
         std::unordered_set<std::size_t> m_waiting{};
         std::unordered_map<std::size_t, std::string> m_ritualEvents{};
         std::unordered_map<std::size_t, std::vector<int>> m_rotten{};
+        std::unordered_map<std::size_t, int> m_damage{};
+        std::unordered_set<std::size_t> m_dead{};
 
         struct Incoming {
             std::size_t agentId;
@@ -123,7 +131,7 @@ namespace ai {
         std::mutex m_mutex{};
         bool m_thinkStopped{false};
         std::condition_variable m_responseAvailable;
-        std::mutex m_stateMutex{};
+        mutable std::mutex m_stateMutex{};
         std::unordered_map<std::size_t, std::deque<Decision>> m_history{};
         std::deque<std::size_t> m_pending{};
     };

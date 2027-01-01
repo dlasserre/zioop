@@ -27,12 +27,11 @@ namespace core {
         CANT_INIT_CLIENT,
         CELL_FULL,
         RESOURCE_NOT_FOUND,
+        INVALID_QUANTITY,
+        INVALID_RESOURCE,
+        CELL_OUT_OF_MATRIX,
+        ALREADY_CURRENT_CELL,
         COUNT
-    };
-
-    struct ErrorEntry {
-        ErrorCode code{};
-        std::string_view reason{};
     };
 
     constexpr auto ERRORS = std::to_array<std::string_view>({
@@ -58,7 +57,11 @@ namespace core {
         "Message too long.",
         "Cant initialize client.",
         "Cell full",
-        "Resource not found"
+        "Resource not found",
+        "Invalid quantity '{}'",
+        "Resource {} invalid",
+        "Cell out of matrix",
+        "Cell target same from current cell",
     });
 
     static_assert(
