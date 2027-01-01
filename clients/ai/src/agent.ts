@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Brain, BrainReply } from "./brain.js";
 import { anywhere, direction, gameCommand, gift, MAX_HITS, MAX_PLAN, message, parseDecision, rebase, resource, type Decision, type Step } from "./commands.js";
-import { allyState, applyEvent, applyReply, cellAfter, facesFoes, foesHere, freshFoes, initialState, maxHealth, MESSAGE_HEARD, note, objectiveMove, renderState, ritualReady, snapshot, threatened, wantedHere, RESOURCE_CODES, RITUAL_SECONDS_PER_LEVEL, type State } from "./game.js";
+import { allyState, applyEvent, applyReply, cellAfter, facesFoes, foesHere, freshFoes, initialState, maxHealth, MESSAGE_HEARD, note, objectiveMove, recruitReady, renderState, ritualReady, snapshot, threatened, tooStrong, wantedHere, MAX_TEAM, RESOURCE_CODES, RITUAL_SECONDS_PER_LEVEL, type State } from "./game.js";
 import { Journal } from "./history.js";
 import { Meter } from "./metrics.js";
 import { GameConnection, Message, type GameEvent, type GameReply } from "./protocol.js";
@@ -62,6 +62,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
   const halt = new AbortController();
   const teamSignal = AbortSignal.any([signal, halt.signal]);
   let decisions = 0;
+  let invoking = 0;
   let overruns = 0;
   let stopRequested = false;
   let won = false;
@@ -141,9 +142,13 @@ export async function runAgent(options: AgentOptions): Promise<State> {
       }
       meter.countAction();
       await journal.append({ command: step.action, parameters: request.payload, reason, response: reply, durationMs: performance.now() - start });
+      // Hits still queued were dealt before this HEAL: the server healed from the health they left, so take it
+      // first, then keep those events from overwriting the healed one later.
+      if (step.action === "HEAL" && reply.ok) for (const event of events) if (event.type === "Damage") {
+        if (Number.isSafeInteger(event.health)) state.health = Number(event.health);
+        delete event.health;
+      }
       const outcome = applyReply(state, step.action, step.arg, reply);
-      // Hits still queued were dealt before this HEAL: their health must not overwrite the restored one.
-      if (step.action === "HEAL" && reply.ok) for (const event of events) if (event.type === "Damage") delete event.health;
       say(`  ${step.action}${step.arg ? ` ${step.arg}` : ""} ${reply.ok ? "OK" : `KO — ${String(reply.data)}`}${verbose && reply.ok ? ` ${JSON.stringify(reply.data)}` : ""}`);
       if (outcome.spawned) {
         const { agentId, x, y } = outcome.spawned;
@@ -210,10 +215,12 @@ export async function runAgent(options: AgentOptions): Promise<State> {
         if (won || stopRequested || !state.alive) break;
         // Useful resources can already lie here, for instance after a ritual changed the needs.
         const here = `${state.x},${state.y}`;
-        if (objective === "HARVEST" && !blocked.has(here) && (await autoTake())) blocked.add(here);
+        if ((objective === "HARVEST" || objective === "RECRUIT") && !blocked.has(here) && (await autoTake())) blocked.add(here);
         const move = objectiveMove(state, objective, blocked, heading);
         if (!move) {
           if (objective === "HARVEST" && ritualReady(state)) heard ??= "récolte terminée, rituel possible";
+          else if (objective === "RECRUIT" && recruitReady(state)) heard ??= "récolte terminée, renfort possible";
+          else if (objective === "RECRUIT" && state.members.size >= MAX_TEAM) heard ??= "équipe complète, renfort inutile";
           // Surrounded by foes to avoid: wait for them to leave instead of calling the AI for nothing.
           else if (!answered && moves === 0) heard ??= await watch();
           break;
@@ -284,9 +291,9 @@ export async function runAgent(options: AgentOptions): Promise<State> {
           canHeal = !(await act({ action: "HEAL", arg: "" }, why)).interrupt;
           continue;
         }
-        const chasing = objective === "FIGHT" && freshFoes(state).some(([id, foe]) => foe.level <= state.level && !skipped.has(id));
+        const chasing = objective === "FIGHT" && freshFoes(state).some(([id, foe]) => !tooStrong(state, foe) && !skipped.has(id));
         if (objective === "FIGHT") {
-          const stronger = foes.find(([, foe]) => foe.level > state.level);
+          const stronger = foes.find(([, foe]) => tooStrong(state, foe));
           if (stronger && !answered && !known.has(stronger[0])) {
             heard = `adversaire plus fort sur ta case: #${stronger[0]}`;
             break;
@@ -373,7 +380,7 @@ export async function runAgent(options: AgentOptions): Promise<State> {
           await act({ action: "LOOK", arg: "N" }, why);
           continue;
         }
-        const stronger = foes.find(([, foe]) => foe.level > state.level);
+        const stronger = foes.find(([, foe]) => tooStrong(state, foe));
         if (stronger) {
           await battle(answered, "FLEE");
           return { interrupt: state.alive ? `fuite devant #${stronger[0]}, plus fort que toi` : "mort", danger: true };
@@ -422,7 +429,13 @@ export async function runAgent(options: AgentOptions): Promise<State> {
         if (won) break;
         if (step.action === "STOP") return { interrupt: null, stop: true };
         if (step.action === "RITUAL") return { interrupt: await ritual(decision.why), stop: !state.alive };
-        const { interrupt, event } = await advance(step, decision.why);
+        const recruiting = step.action === "INVOCATION";
+        if (recruiting && state.members.size + invoking >= MAX_TEAM) {
+          note(state, `INVOCATION ignorée: équipe complète (${MAX_TEAM} agents)`);
+          return { interrupt: "équipe complète", stop: false };
+        }
+        if (recruiting) ++invoking;
+        const { interrupt, event } = await advance(step, decision.why).finally(() => { if (recruiting) --invoking; });
         if (!state.alive) return { interrupt: "mort", stop: true };
         const reason = interrupt ?? event ?? heard;
         if (reason) return { interrupt: reason, stop: false };

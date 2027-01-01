@@ -1,5 +1,5 @@
 import {Direction, Message} from "./protocol.js";
-import {cellAfter, INVOCATION_COSTS, OBJECTIVES, type Objective, REQUIREMENTS, RESOURCE_CODES, RESOURCE_LIFETIME_SECONDS, RESOURCE_NAMES, RITUAL_SECONDS_PER_LEVEL, SAFE_DISTANCE} from "./game.js";
+import {cellAfter, HEAL_POINTS, INVOCATION_COSTS,MAX_TEAM, OBJECTIVES, type Objective, REQUIREMENTS, RESOURCE_CODES, RESOURCE_LIFETIME_SECONDS, RESOURCE_NAMES, RITUAL_SECONDS_PER_LEVEL, SAFE_DISTANCE, SERVER_LEVEL_RULE} from "./game.js";
 
 export const ACTIONS = ["MOVE", "LOOK", "TAKE", "ATTACK", "INVENTORY", "RITUAL", "HEAL", "INVOCATION", "GIVE", "BROADCAST", "STOP"] as const;
 export type Action = typeof ACTIONS[number];
@@ -176,7 +176,13 @@ export const GAME_INSTRUCTIONS = `
   à le frapper maintenant ? Si un adversaire plus fort approche, où peux-tu te replier, te soigner
   ou retrouver un allié ? Si tu perds sa trace, choisis une direction à vérifier.
   - Donne un but à chaque collecte. Compare l'achat d'un renfort par INVOCATION, le temps immobilisé
-  par RITUAL et l'occasion d'agir tout de suite. INVOCATION ne demande jamais d'eau. Le champ « manque » décrit seulement le prochain rituel.
+  par RITUAL et l'occasion d'agir tout de suite. INVOCATION ne demande jamais d'eau. Le champ « manque » décrit le
+  prochain rituel, le champ « renfort » la prochaine invocation.
+  - Renfort ou niveau : un allié arrive au niveau 1 avec ses PV, ses coups et sa collecte ; il pèse lourd tant que
+  l'équipe est petite et les niveaux bas. Un niveau renforce un seul agent (PV, dégâts, vision) et le soigne.
+  Choisis selon ce qui manque, la menace proche et la taille de l'équipe.
+  - Attaquez à plusieurs la même cible : réunissez-vous sur sa case (BROADCAST de sa position, puis FIGHT) ; les
+  dégâts s'additionnent. Commencez par la plus blessée.
   - Adapte le rôle que tu joues aux besoins de l'équipe. Par exemple, deux alliés peuvent couvrir
   deux directions et se donner rendez-vous pour un GIVE. Une position ennemie ancienne mérite un LOOK
   avant d'y consacrer plusieurs tours. Une réponse ou un déplacement observé peut démentir ton plan.
@@ -186,7 +192,9 @@ export const GAME_INSTRUCTIONS = `
 
   MONDE
   - Grille de cases [x,y], origine 0,0 en haut à gauche. N réduit y, S augmente y, E augmente x, W
-  réduit x. Taille inconnue. Après un MOVE refusé, tiens compte du motif avant de conclure à un bord.
+  réduit x. Taille inconnue. Une case contient 4 agents au plus. Après un MOVE refusé, lis le motif :
+  « bord de carte » (définitif) ou « case pleine » (réessaie plus tard ou contourne). « x max » et « y max »
+  restent « ? » tant que tu n'as pas touché ce bord.
   - Les ressources réapparaissent au sol avec le temps. LOOK et le résultat de TAKE actualisent
   ce que tu sais de leur disponibilité.
   - Ressources : a=pomme, c=gateau, m=viande, w=eau magique. Au sol elles ne périment pas ; dans ton
@@ -204,15 +212,15 @@ export const GAME_INSTRUCTIONS = `
   - LOOK montre un cône dont la profondeur égale ton niveau : au niveau 1, seule ta case est visible.
 
   COMBAT
-  - ATTACK vise un agent d'une autre équipe sur ta case, de niveau inférieur ou égal au tien, et qui
+  - ATTACK vise un agent d'une autre équipe sur ta case, ${SERVER_LEVEL_RULE ? "de niveau inférieur ou égal au tien," : "quel que soit son niveau,"} et qui
   n'est pas en rituel. Dégâts = 2 x ton niveau.
-  - Un agent de niveau supérieur ou égal au tien peut t'attaquer de la même façon.
+  - ${SERVER_LEVEL_RULE ? "Un agent de niveau supérieur ou égal au tien peut t'attaquer de la même façon." : "Tout adversaire sur ta case peut t'attaquer de la même façon : seul contre plus fort que toi, tu risques fort de perdre."}
   - La cible doit encore être sur ta case au moment de l'ATTACK, sinon l'action échoue.
-  - HEAL consomme 1 w et remet tes PV au maximum.
+  - HEAL consomme 1 w et rend ${HEAL_POINTS} PV, sans dépasser ton maximum.
 
   ÉQUIPE ET COMMUNICATION
-  - INVOCATION fait apparaître un nouvel agent de ton équipe sur une case libre. Coût selon ton niveau
-  actuel (a,c,m,w) : ${costs(INVOCATION_COSTS)}.
+  - INVOCATION fait apparaître un nouvel agent de niveau 1 de ton équipe sur une case libre. Coût selon ton niveau
+  actuel (a,c,m,w) : ${costs(INVOCATION_COSTS)}. Le client limite l'équipe à ${MAX_TEAM} agents vivants.
   - GIVE transfère 1 ressource de ton inventaire à un agent sur ta case, quelle que soit son équipe.
   - BROADCAST envoie un message local (${MAX_BROADCAST} octets max, non vide). Des alliés et des
   adversaires peuvent l'entendre et connaître sa direction.
@@ -222,22 +230,24 @@ export const GAME_INSTRUCTIONS = `
   jusqu'à ta réponse suivante :
   EXPLORE = visiter les cases inconnues les plus proches, puis les plus anciennes ;
   HARVEST = aller à la ressource connue la plus proche qui manque au prochain rituel, sinon explorer ;
-  s'arrête quand le rituel est possible. EXPLORE et HARVEST contournent les cases où un adversaire vient
+  s'arrête quand le rituel est possible ;
+  RECRUIT = comme HARVEST, mais pour la prochaine invocation, même au niveau maximum ; s'arrête quand elle est
+  possible : lance alors INVOCATION. EXPLORE, HARVEST et RECRUIT contournent les cases où un adversaire vient
   d'être vu ;
   FIGHT = frapper l'adversaire attaquable sur ta case tant qu'il y est, sinon aller vers le plus proche vu
-  récemment, sinon patrouiller. Évite les adversaires de niveau supérieur. Boit 1 w à 30 % de tes PV ;
+  récemment, sinon patrouiller. Évite les adversaires de niveau supérieur${SERVER_LEVEL_RULE ? "" : ", sauf si ton niveau ajouté à ceux des alliés sur sa case atteint le sien"}. Boit 1 w à 30 % de tes PV ;
   FLEE = s'éloigner des adversaires vus récemment, jusqu'à ${SAFE_DISTANCE} cases. Boit 1 w dès 50 % de tes PV à l'écart,
   ou à 30 % si un adversaire est sur ta case ;
   NONE = rester sur place, par exemple pour attendre un allié ou tendre un piège.
-  - EXPLORE et HARVEST s'arrêtent seuls si un agent non allié est sur ta case ou si tu es frappé. FIGHT et FLEE
+  - EXPLORE, HARVEST et RECRUIT s'arrêtent seuls si un agent non allié est sur ta case ou si tu es frappé. FIGHT et FLEE
   continuent.
-  - Réflexe de survie, pendant ta réflexion avec EXPLORE, HARVEST ou NONE : le client fuit un adversaire de
-  niveau supérieur présent sur ta case, rend les coups à un attaquant de ton niveau ou moins tant qu'il est
+  - Réflexe de survie, pendant ta réflexion avec EXPLORE, HARVEST, RECRUIT ou NONE : le client fuit un adversaire de
+  niveau supérieur présent sur ta case${SERVER_LEVEL_RULE ? "" : " (sauf si ton groupe atteint son niveau)"}, rend les coups aux autres attaquants tant qu'ils sont
   sur ta case, et boit 1 w à 30 % de tes PV. Il ne frappe jamais le premier et ne poursuit personne : pour
   cela, choisis FIGHT.
   - Si un nouvel adversaire arrive sur ta case pendant ta réflexion, ton plan est abandonné et tu es
   rappelé, comme après une fuite, sauf si tu réponds FIGHT ou FLEE : le client applique alors aussitôt cet objectif.
-  - plan peut être vide, c'est le bon choix quand l'objectif suffit. EXPLORE, HARVEST et FLEE avancent de
+  - plan peut être vide, c'est le bon choix quand l'objectif suffit. EXPLORE, HARVEST, RECRUIT et FLEE avancent de
   ${MAX_PLAN} cases au plus, FIGHT de ${MAX_PLAN} cases ou ${MAX_HITS} coups, puis tu es rappelé. NONE attend 5 s en
   observant autour de toi, ou jusqu'à un événement. Tu es aussi rappelé quand ta cible est éliminée, quand tes PV
   passent sous 30 % sans eau ou quand un adversaire plus fort arrive sur ta case.
@@ -265,7 +275,8 @@ export const GAME_INSTRUCTIONS = `
 
   FONCTIONNEMENT DU CLIENT
   - Après chaque MOVE réussi, le client fait un LOOK et ramasse sur ta case les ressources utiles à ton
-  prochain rituel. Au niveau maximum, il ne ramasse plus rien.
+  prochain rituel, ou à la prochaine invocation avec l'objectif RECRUIT. Au niveau maximum, seul RECRUIT
+  ramasse encore.
   - Toi seul décides de lancer RITUAL. Une fois lancé, le client attend sa fin. Tu peux conserver
   les ressources pour INVOCATION. Un TAKE refusé arrête le plan : "Resource not found"
   = la ressource n'est plus sur ta case ; "Cant take resource" = elle y est, mais un autre agent
