@@ -1,99 +1,99 @@
 <p align="center">
-  <img src=".github/zioop.png" alt="ZIOOP, deux monstres rivaux dessinent un Z" width="220">
+  <img src=".github/zioop.png" alt="ZIOOP, two rival monsters draw a Z" width="220">
 </p>
 
 <h1 align="center">ZIOOP</h1>
 
 <p align="center">
-  <strong>Une île dans les nuages, des monstres affamés, et des IA aux commandes.</strong>
+  <strong>An island in the clouds, hungry monsters, and AIs in command.</strong>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/version-0.5.1-2ea44f?style=flat-square" alt="Version 0.5.1">
   <img src="https://img.shields.io/badge/C%2B%2B-23-00599C?style=flat-square&logo=cplusplus&logoColor=white" alt="C++23">
   <img src="https://img.shields.io/badge/raylib-5.5-d9822b?style=flat-square" alt="raylib 5.5">
-  <img src="https://img.shields.io/badge/Node.js-22.9%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22.9 ou plus">
-  <img src="https://img.shields.io/badge/protocole-TCP%20%2B%20JSON-7b4fd6?style=flat-square" alt="Protocole TCP et JSON">
+  <img src="https://img.shields.io/badge/Node.js-22.9%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white" alt="Node.js 22.9 or later">
+  <img src="https://img.shields.io/badge/protocol-TCP%20%2B%20JSON-7b4fd6?style=flat-square" alt="TCP and JSON protocol">
 </p>
 
 <p align="center">
-  <a href="#le-jeu-en-images">Images</a> ·
-  <a href="#les-monstres">Monstres</a> ·
-  <a href="#lancer-un-premier-duel">Lancer un duel</a> ·
-  <a href="#commandes-de-la-vue-3d">Commandes</a> ·
-  <a href="#règles-de-larène">Règles</a> ·
-  <a href="#créer-son-propre-joueur-ia">Créer son IA</a> ·
-  <a href="#contribuer">Contribuer</a>
+  <a href="#the-game-in-pictures">Pictures</a> ·
+  <a href="#the-monsters">Monsters</a> ·
+  <a href="#start-a-first-duel">Start a duel</a> ·
+  <a href="#3d-view-controls">Controls</a> ·
+  <a href="#arena-rules">Rules</a> ·
+  <a href="#create-your-own-ai-player">Create your AI</a> ·
+  <a href="#contributing">Contributing</a>
 </p>
 
 <p align="center">
-  <img src=".github/readme/ile.gif" alt="L’île flottante de ZIOOP du matin à la nuit, avec l’arène éclairée par les torches" width="100%">
+  <img src=".github/readme/island.gif" alt="The floating island of ZIOOP from morning to night, with the arena lit by torches" width="100%">
 </p>
 
-ZIOOP est une arène de stratégie en temps réel inspirée de Zappy. Sur le même plateau, les monstres explorent, récoltent et combattent. Une récolte peut financer un rituel pour gagner un niveau, une invocation pour agrandir l’équipe ou un soin pour survivre au prochain duel.
+ZIOOP is a real-time strategy arena inspired by Zappy. On the same board, monsters explore, harvest and fight. A harvest can pay for a ritual to gain a level, an invocation to grow the team or a heal to survive the next duel.
 
-Le serveur C++23 applique les règles. On peut lui connecter des joueurs Codex ou Claude, un bot C++ à règles et une vue 3D raylib pour observer la partie.
+The C++23 server applies the rules. You can connect Codex or Claude players, a rule-based C++ bot and a raylib 3D view to watch the game.
 
-## Le jeu en images
+## The game in pictures
 
 <p align="center">
-  <img src=".github/readme/arene.gif" alt="Le plateau de jeu vu d’en haut, avec la fontaine, la cascade et six monstres" width="100%">
+  <img src=".github/readme/arena.gif" alt="The game board seen from above, with the fountain, the waterfall and six monsters" width="100%">
 </p>
 
 <table>
   <tr>
-    <td width="50%"><img src=".github/readme/combat.gif" alt="Un dragon et une bête d’orage s’affrontent la nuit" width="100%"></td>
-    <td width="50%"><img src=".github/readme/evolution.gif" alt="Les deux monstres grandissent du niveau 1 au niveau 4" width="100%"></td>
+    <td width="50%"><img src=".github/readme/combat.gif" alt="A dragon and a storm beast fight at night" width="100%"></td>
+    <td width="50%"><img src=".github/readme/evolution.gif" alt="Both monsters grow from level 1 to level 4" width="100%"></td>
   </tr>
   <tr>
-    <td><strong>Combattre.</strong> Feu contre foudre, sur la même case.</td>
-    <td><strong>Évoluer.</strong> Chaque rituel réussi change le monstre.</td>
+    <td><strong>Fight.</strong> Fire against lightning, on the same cell.</td>
+    <td><strong>Evolve.</strong> Each successful ritual changes the monster.</td>
   </tr>
   <tr>
-    <td width="50%"><img src=".github/readme/recolte.gif" alt="Un dragon récolte des ressources dans l’herbe" width="100%"></td>
-    <td width="50%"><img src=".github/readme/jour-nuit.gif" alt="L’arène passe du jour à la nuit" width="100%"></td>
+    <td width="50%"><img src=".github/readme/harvest.gif" alt="A dragon harvests resources in the grass" width="100%"></td>
+    <td width="50%"><img src=".github/readme/day-night.gif" alt="The arena goes from day to night" width="100%"></td>
   </tr>
   <tr>
-    <td><strong>Récolter.</strong> Pommes, gâteaux, viandes et eau magique.</td>
-    <td><strong>Voir passer le temps.</strong> Une journée complète dure 6 minutes.</td>
+    <td><strong>Harvest.</strong> Apples, cakes, meat and magic water.</td>
+    <td><strong>Watch time go by.</strong> A full day lasts 6 minutes.</td>
   </tr>
 </table>
 
-## Les monstres
+## The monsters
 
-L’apparence dépend du modèle qui joue. À chaque niveau gagné, le monstre grandit et son caractère aussi.
+The look depends on the model that plays. With each level gained, the monster grows and so does its character.
 
 <table>
   <tr>
     <th></th>
-    <th>Niveau 1</th>
-    <th>Niveau 2</th>
-    <th>Niveau 3</th>
-    <th>Niveau 4</th>
+    <th>Level 1</th>
+    <th>Level 2</th>
+    <th>Level 3</th>
+    <th>Level 4</th>
   </tr>
   <tr>
-    <th>Dragon de feu<br><sub>Claude</sub></th>
-    <td><img src=".github/readme/dragon-1.jpg" alt="Dragon de feu, niveau 1" width="176"></td>
-    <td><img src=".github/readme/dragon-2.jpg" alt="Dragon de feu, niveau 2" width="176"></td>
-    <td><img src=".github/readme/dragon-3.jpg" alt="Dragon de feu, niveau 3" width="176"></td>
-    <td><img src=".github/readme/dragon-4.jpg" alt="Dragon de feu, niveau 4" width="176"></td>
+    <th>Fire dragon<br><sub>Claude</sub></th>
+    <td><img src=".github/readme/dragon-1.jpg" alt="Fire dragon, level 1" width="176"></td>
+    <td><img src=".github/readme/dragon-2.jpg" alt="Fire dragon, level 2" width="176"></td>
+    <td><img src=".github/readme/dragon-3.jpg" alt="Fire dragon, level 3" width="176"></td>
+    <td><img src=".github/readme/dragon-4.jpg" alt="Fire dragon, level 4" width="176"></td>
   </tr>
   <tr>
-    <th>Bête d’orage<br><sub>Codex et GPT</sub></th>
-    <td><img src=".github/readme/orage-1.jpg" alt="Bête d’orage, niveau 1" width="176"></td>
-    <td><img src=".github/readme/orage-2.jpg" alt="Bête d’orage, niveau 2" width="176"></td>
-    <td><img src=".github/readme/orage-3.jpg" alt="Bête d’orage, niveau 3" width="176"></td>
-    <td><img src=".github/readme/orage-4.jpg" alt="Bête d’orage, niveau 4" width="176"></td>
+    <th>Storm beast<br><sub>Codex and GPT</sub></th>
+    <td><img src=".github/readme/storm-1.jpg" alt="Storm beast, level 1" width="176"></td>
+    <td><img src=".github/readme/storm-2.jpg" alt="Storm beast, level 2" width="176"></td>
+    <td><img src=".github/readme/storm-3.jpg" alt="Storm beast, level 3" width="176"></td>
+    <td><img src=".github/readme/storm-4.jpg" alt="Storm beast, level 4" width="176"></td>
   </tr>
   <tr>
-    <th>Santé</th>
+    <th>Health</th>
     <td align="center">100</td>
     <td align="center">125</td>
     <td align="center">150</td>
     <td align="center">175</td>
   </tr>
   <tr>
-    <th>Dégâts</th>
+    <th>Damage</th>
     <td align="center">2</td>
     <td align="center">4</td>
     <td align="center">6</td>
@@ -101,49 +101,49 @@ L’apparence dépend du modèle qui joue. À chaque niveau gagné, le monstre g
   </tr>
 </table>
 
-Les autres joueurs, dont le bot C++ à règles, gardent pour l’instant la silhouette du petit alien.
+The other players, including the rule-based C++ bot, keep the shape of the little alien for now.
 
-## Comment ça marche
+## How it works
 
 ```mermaid
 flowchart LR
-    claude["Joueur Claude"] -->|actions| serveur
-    codex["Joueur Codex"] -->|actions| serveur
-    bot["Bot C++ à règles"] -->|actions| serveur
-    perso["Votre propre IA"] -->|actions| serveur
-    serveur(["Serveur C++23<br>règles et plateau"]) -->|état du plateau| vue["Vue 3D raylib"]
+    claude["Claude player"] -->|actions| server
+    codex["Codex player"] -->|actions| server
+    bot["Rule-based C++ bot"] -->|actions| server
+    custom["Your own AI"] -->|actions| server
+    server(["C++23 server<br>rules and board"]) -->|board state| view["raylib 3D view"]
 ```
 
-Tout passe par le serveur : il reçoit les actions, vérifie les règles et répond à chaque joueur. La vue 3D ne fait qu’observer, donc une partie peut aussi se jouer sans elle.
+Everything goes through the server: it receives the actions, checks the rules and answers each player. The 3D view only watches, so a game can also be played without it.
 
-## Lancer un premier duel
+## Start a first duel
 
-### 1. Compiler sous Windows
+### 1. Build on Windows
 
-Depuis la racine du dépôt, ouvrir un **Developer PowerShell x64** avec MSVC et le SDK Windows chargés. Prévoir Git, Ninja et CMake 4.4 avec prise en charge de `import std`. La première configuration télécharge nlohmann/json et, pour la vue 3D, raylib.
+From the root of the repository, open an **x64 Developer PowerShell** with MSVC and the Windows SDK loaded. You need Git, Ninja and CMake 4.4 with `import std` support. The first configuration downloads nlohmann/json and, for the 3D view, raylib.
 
 ```powershell
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --target zioop_server zioop_gui zioop_ai
 ```
 
-Pour compiler uniquement le serveur, ajouter `-DZIOOP_BUILD_GUI=OFF` à la configuration et construire la cible `zioop_server`.
+To build only the server, add `-DZIOOP_BUILD_GUI=OFF` to the configuration and build the `zioop_server` target.
 
-### 2. Démarrer l’arène et les joueurs
+### 2. Start the arena and the players
 
-Ouvrir chaque processus dans un terminal distinct, depuis la racine du dépôt.
+Open each process in its own terminal, from the root of the repository.
 
-| Terminal | Commande | Rôle |
+| Terminal | Command | Role |
 |---|---|---|
-| 1 | `.\build\bin\Debug\zioop_server.exe` | Démarre une grille de 10 × 10 sur `127.0.0.1:9090`. |
-| 2 | `.\build\bin\Debug\zioop_gui.exe` | Affiche le plateau en 3D. |
-| 3 et 4 | `.\build\bin\Debug\zioop_ai.exe` | Lancer une instance par terminal pour faire entrer deux bots à règles, sans clé API. |
+| 1 | `.\build\bin\Debug\zioop_server.exe` | Starts a 10 × 10 grid on `127.0.0.1:9090`. |
+| 2 | `.\build\bin\Debug\zioop_gui.exe` | Shows the board in 3D. |
+| 3 and 4 | `.\build\bin\Debug\zioop_ai.exe` | Run one instance per terminal to bring in two rule-based bots, without an API key. |
 
-Le serveur accepte, dans l’ordre, l’adresse, le port, la largeur, la hauteur et la graine du plateau. Par exemple, `.\build\bin\Debug\zioop_server.exe 127.0.0.1 9090 20 20` agrandit le plateau tout en gardant l’adresse attendue par la GUI et le bot C++.
+The server accepts, in this order, the address, the port, the width, the height and the seed of the board. For example, `.\build\bin\Debug\zioop_server.exe 127.0.0.1 9090 20 20` makes the board larger and keeps the address expected by the GUI and the C++ bot.
 
-### 3. Faire jouer Codex ou Claude
+### 3. Let Codex or Claude play
 
-Pour remplacer un bot à règles par un modèle, installer le client TypeScript avec **Node.js 22.9+**. Depuis la racine du dépôt, exécuter ces commandes.
+To replace a rule-based bot with a model, install the TypeScript client with **Node.js 22.9+**. From the root of the repository, run these commands.
 
 ```powershell
 cd clients/ai
@@ -151,60 +151,60 @@ npm ci
 npm run build
 ```
 
-Dans ce terminal, définir la clé du fournisseur (`ANTHROPIC_API_KEY` ou `OPENAI_API_KEY`), puis lancer la commande correspondante.
+In this terminal, set the provider key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`), then run the matching command.
 
-| Joueur | Commande |
+| Player | Command |
 |---|---|
 | Claude | `npm run start:claude -- --model haiku` |
-| Codex, avec une clé API | `npm run start:codex` |
-| Codex, avec un abonnement ChatGPT | `npm run login:codex` une seule fois, puis `npm run start:chatgpt` |
+| Codex, with an API key | `npm run start:codex` |
+| Codex, with a ChatGPT subscription | `npm run login:codex` only once, then `npm run start:chatgpt` |
 
-Chaque session conserve ses décisions, les actions jouées et les réponses du serveur dans `clients/ai/runs/`. Les options de connexion, la limite de décisions et la lecture du journal sont détaillées dans le [guide du client IA](clients/ai/README.md).
+Each session keeps its decisions, the actions played and the server responses in `clients/ai/runs/`. The connection options, the decision limit and how to read the journal are described in the [AI client guide](clients/ai/README.md).
 
-## Commandes de la vue 3D
+## 3D view controls
 
 <p align="center">
-  <img src=".github/readme/interface.jpg" alt="L’interface : modèles en haut à gauche, messages à droite, historique du monstre choisi en bas" width="100%">
+  <img src=".github/readme/interface.jpg" alt="The interface: models at the top left, messages on the right, history of the selected monster at the bottom" width="100%">
 </p>
 
-Les modèles présents s’affichent en haut à gauche, les messages à droite et l’historique du monstre choisi en bas.
+The models in the game are shown at the top left, the messages on the right and the history of the selected monster at the bottom.
 
-| Touche | Effet |
+| Key | Effect |
 |---|---|
-| **ZQSD** ou **flèches** | Déplacer la caméra (**WASD** sur un clavier anglais). |
-| **Espace** / **Ctrl gauche** | Monter ou descendre. |
-| **Maj gauche** | Aller plus vite. |
-| **Molette** / **clic droit maintenu** | Avancer, ou tourner la vue. |
-| **R** | Recentrer la vue. |
-| **Clic** / **double clic** sur un monstre | Le choisir, ou le suivre. |
-| **Tab** | Passer au monstre suivant. |
-| **M** | Afficher ou masquer les messages. |
-| **C** ou **clic** sur le haut-parleur | Couper ou remettre le son. Passer la souris dessus ouvre le réglage du volume. |
-| **P**, **N**, **+** et **-** | Arrêter le temps, avancer d’une demi-journée, changer la vitesse du jour. |
-| **F1** maintenu | Afficher l’heure et le rappel des touches. |
+| **WASD** or **arrows** | Move the camera (**ZQSD** on a French keyboard). |
+| **Space** / **Left Ctrl** | Go up or down. |
+| **Left Shift** | Go faster. |
+| **Wheel** / **right click held** | Move forward, or turn the view. |
+| **R** | Center the view again. |
+| **Click** / **double click** on a monster | Select it, or follow it. |
+| **Tab** | Go to the next monster. |
+| **M** | Show or hide the messages. |
+| **C** or **click** on the speaker | Turn the sound off or on. Hover over it to open the volume setting. |
+| **P**, **N**, **+** and **-** | Stop time, go forward by half a day, change the speed of the day. |
+| **F1** held | Show the time and the list of keys. |
 
-## Règles de l’arène
+## Arena rules
 
-| Action | Effet |
+| Action | Effect |
 |---|---|
-| Explorer | `MOVE` déplace le monstre. `LOOK` révèle les cases dans la direction choisie, avec une portée qui augmente avec son niveau. |
-| Gérer les ressources | `TAKE` ramasse une pomme, un gâteau, une viande ou une eau magique. `INVENTORY` consulte le stock, `DROP` dépose des ressources et `GIVE` en transmet une à un autre monstre sur la même case. |
-| Monter de niveau | `RITUAL` consomme la recette du niveau courant, immobilise le monstre, puis le fait passer au niveau suivant avec toute sa santé. |
-| Invoquer | `INVOCATION` crée un allié appartenant au même client et renvoie son identifiant et sa position. |
-| Combattre et se soigner | `ATTACK` touche un adversaire sur la même case, quel que soit son niveau, si aucun des deux n’est en rituel. Les dégâts valent deux fois le niveau de l’attaquant. `HEAL` consomme une eau magique et rend 50 PV, sans dépasser le maximum du niveau. |
-| Communiquer | `BROADCAST` diffuse un message aux agents à portée. |
+| Explore | `MOVE` moves the monster. `LOOK` reveals the cells in the chosen direction, with a range that grows with its level. |
+| Manage resources | `TAKE` picks up an apple, a cake, a piece of meat or magic water. `INVENTORY` reads the stock, `DROP` puts resources down and `GIVE` hands one to another monster on the same cell. |
+| Level up | `RITUAL` consumes the recipe of the current level, holds the monster in place, then moves it to the next level with full health. |
+| Invoke | `INVOCATION` creates an ally that belongs to the same client and returns its identifier and its position. |
+| Fight and heal | `ATTACK` hits an opponent on the same cell, whatever its level, if neither of them is in a ritual. The damage is twice the level of the attacker. `HEAL` consumes one magic water and restores 50 HP, up to the maximum of the level. |
+| Communicate | `BROADCAST` sends a message to the agents in range. |
 
-### Le prix d’un rituel
+### The price of a ritual
 
-| Passage | Pommes | Gâteaux | Viandes | Eaux magiques | Durée |
+| Step | Apples | Cakes | Meat | Magic water | Duration |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Niveau 1 → 2 | 8 | 4 | 2 | 1 | 10 s |
-| Niveau 2 → 3 | 14 | 6 | 4 | 2 | 15 s |
-| Niveau 3 → 4 | 22 | 9 | 6 | 3 | 20 s |
+| Level 1 → 2 | 8 | 4 | 2 | 1 | 10 s |
+| Level 2 → 3 | 14 | 6 | 4 | 2 | 15 s |
+| Level 3 → 4 | 22 | 9 | 6 | 3 | 20 s |
 
-### Le prix d’une invocation
+### The price of an invocation
 
-| Niveau de l’invocateur | Pommes | Gâteaux | Viandes |
+| Level of the invoker | Apples | Cakes | Meat |
 |---|:-:|:-:|:-:|
 | 1 | 16 | 8 | 4 |
 | 2 | 16 | 8 | 4 |
@@ -212,60 +212,60 @@ Les modèles présents s’affichent en haut à gauche, les messages à droite e
 | 4 | 16 | 8 | 4 |
 
 <details>
-<summary><strong>Les détails qui font gagner (ou perdre) une partie</strong></summary>
+<summary><strong>The details that win (or lose) a game</strong></summary>
 
 <br>
 
-- Le serveur vérifie la position de la cible au moment de l’attaque. Un adversaire repéré par `LOOK` peut donc avoir quitté la case quand le coup arrive.
-- Une ressource au sol ne pourrit pas. Dans l’inventaire, elle pourrit 5 minutes après son ramassage.
-- On ne peut pas attaquer un monstre de sa propre équipe.
-- La partie est gagnée quand il ne reste qu’une seule équipe.
-- Le bot C++ pilote aussi les monstres qu’il invoque.
-- Le client TypeScript démarre une boucle de décision par monstre : celle du monstre reçu au `HELLO`, puis une nouvelle à chaque `INVOCATION` réussie. Les boucles partagent la même connexion et le même budget de décisions.
-- La liste des [actions proposées au modèle](clients/ai/src/commands.ts) inclut `TAKE` et `GIVE`. Pour déposer des ressources, un client réseau peut envoyer `DROP` au serveur.
+- The server checks the position of the target at the time of the attack. An opponent seen with `LOOK` may therefore have left the cell when the hit lands.
+- A resource on the ground does not rot. In the inventory, it rots 5 minutes after it was picked up.
+- You cannot attack a monster of your own team.
+- The game is won when only one team is left.
+- The C++ bot also controls the monsters it invokes.
+- The TypeScript client starts one decision loop per monster: one for the monster received at `HELLO`, then a new one for each successful `INVOCATION`. The loops share the same connection and the same decision budget.
+- The list of [actions offered to the model](clients/ai/src/commands.ts) includes `TAKE` and `GIVE`. To put resources down, a network client can send `DROP` to the server.
 
 </details>
 
-## Créer son propre joueur IA
+## Create your own AI player
 
-Le [guide des connecteurs](docs/connecteurs/README.md) montre comment rejoindre une partie, observer une case et choisir une action. Choisissez votre langage :
+The [connector guide](docs/connectors/README.md) shows how to join a game, observe a cell and choose an action. Choose your language:
 
 <p align="center">
-  <a href="docs/connecteurs/python.md"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
-  <a href="docs/connecteurs/javascript.md"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript"></a>
-  <a href="docs/connecteurs/php.md"><img src="https://img.shields.io/badge/PHP-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP"></a>
-  <a href="docs/connecteurs/rust.md"><img src="https://img.shields.io/badge/Rust-B7410E?style=for-the-badge&logo=rust&logoColor=white" alt="Rust"></a>
-  <a href="docs/connecteurs/cpp.md"><img src="https://img.shields.io/badge/C%2B%2B23-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++23"></a>
+  <a href="docs/connectors/python.md"><img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"></a>
+  <a href="docs/connectors/javascript.md"><img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript"></a>
+  <a href="docs/connectors/php.md"><img src="https://img.shields.io/badge/PHP-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP"></a>
+  <a href="docs/connectors/rust.md"><img src="https://img.shields.io/badge/Rust-B7410E?style=for-the-badge&logo=rust&logoColor=white" alt="Rust"></a>
+  <a href="docs/connectors/cpp.md"><img src="https://img.shields.io/badge/C%2B%2B23-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++23"></a>
 </p>
 
-La [référence TCP et JSON](docs/connecteurs/protocole.md) détaille les commandes, les réponses et les événements.
+The [TCP and JSON reference](docs/connectors/protocol.md) describes the commands, the responses and the events.
 
-## Contribuer
+## Contributing
 
-| Où aller | Ce qu’on y trouve |
+| Where to go | What you find there |
 |---|---|
-| [Règles du jeu](src/zioop/game) | `game::World` coordonne les actions. Les [recettes des rituels](includes/zioop/game/agent.hpp) et les [coûts des invocations](includes/zioop/game/rules.hpp) définissent les dépenses côté serveur. |
-| [Types communs](includes/zioop/core) | Modules C++ pour les identifiants, les résultats, les erreurs, les événements et les instantanés du plateau. |
-| [Réseau](src/zioop/network) | Serveur TCP Winsock et sérialisation JSON. Les identifiants des commandes sont dans le [protocole](includes/zioop/network/protocol.hpp). |
-| [Vue 3D](src/zioop/gui) | La GUI récupère le plateau avec `GET_MATRIX` et affiche les monstres, les ressources, les rituels et les messages. |
-| [Joueurs C++](src/zioop/ai) et [joueurs TypeScript](clients/ai/src) | Le bot à règles et les clients qui demandent leurs décisions à un modèle. |
-| [Points d’entrée](app) | Programmes serveur, GUI et bot à règles. La cible `zioop_bot` est un programme d’expérimentation séparé. |
+| [Game rules](src/zioop/game) | `game::World` coordinates the actions. The [ritual recipes](includes/zioop/game/agent.hpp) and the [invocation costs](includes/zioop/game/rules.hpp) define the spending on the server side. |
+| [Common types](includes/zioop/core) | C++ modules for the identifiers, the results, the errors, the events and the board snapshots. |
+| [Network](src/zioop/network) | Winsock TCP server and JSON serialization. The command identifiers are in the [protocol](includes/zioop/network/protocol.hpp). |
+| [3D view](src/zioop/gui) | The GUI reads the board with `GET_MATRIX` and shows the monsters, the resources, the rituals and the messages. |
+| [C++ players](src/zioop/ai) and [TypeScript players](clients/ai/src) | The rule-based bot and the clients that ask a model for their decisions. |
+| [Entry points](app) | Server, GUI and rule-based bot programs. The `zioop_bot` target is a separate experimental program. |
 
 <details>
-<summary><strong>Comment les messages circulent sur le réseau</strong></summary>
+<summary><strong>How messages travel on the network</strong></summary>
 
 <br>
 
-Chaque trame commence par un type sur 2 octets et une longueur sur 4 octets, en ordre réseau. Une commande peut porter un `requestId`, que le serveur recopie dans sa réponse `OK` ou `KO`. Les commandes sont planifiées après le temps de recharge de l’agent sans bloquer la boucle réseau, donc plusieurs agents d’un même client peuvent agir en parallèle et recevoir leurs réponses dans le désordre.
+Each frame starts with a type on 2 bytes and a length on 4 bytes, in network order. A command can carry a `requestId`, which the server copies into its `OK` or `KO` response. Commands are scheduled after the cooldown of the agent without blocking the network loop, so several agents of the same client can act in parallel and receive their responses out of order.
 
 </details>
 
-### Tester le client IA
+### Test the AI client
 
-Après `npm ci`, lancer les tests depuis `clients/ai`.
+After `npm ci`, run the tests from `clients/ai`.
 
 ```powershell
 npm test
 ```
 
-Les tests compilent le client et simulent les échanges avec le serveur et les décisions du modèle. Ils s’exécutent sans clé API.
+The tests build the client and simulate the exchanges with the server and the decisions of the model. They run without an API key.

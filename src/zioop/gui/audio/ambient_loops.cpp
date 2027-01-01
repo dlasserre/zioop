@@ -16,11 +16,11 @@ namespace gui::audio {
         };
 
         constexpr std::array<Voice, 5> LANDSCAPE{{
-            {"cascade", 3.2f, 2.1f},
-            {"fontaine", 1.9f, 2.1f},
-            {"ruisseau", 1.5f, 1.26f},
-            {"feu_camp", 1.7f, 3.36f},
-            {"torche", 0.9f, 1.68f}
+            {"waterfall", 3.2f, 2.1f},
+            {"fountain", 1.9f, 2.1f},
+            {"stream", 1.5f, 1.26f},
+            {"campfire", 1.7f, 3.36f},
+            {"torch", 0.9f, 1.68f}
         }};
 
         constexpr float DAY_GAIN = 1.25f;
@@ -42,8 +42,8 @@ namespace gui::audio {
     }
 
     void AmbientLoops::load() {
-        m_day.music = loadLoop("jour");
-        m_night.music = loadLoop("nuit");
+        m_day.music = loadLoop("day");
+        m_night.music = loadLoop("night");
         for (std::size_t kind = 0; kind < m_landscape.size(); ++kind) {
             m_landscape[kind].music = loadLoop(LANDSCAPE[kind].name);
         }

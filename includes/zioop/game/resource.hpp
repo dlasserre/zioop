@@ -22,10 +22,10 @@ namespace game {
     };
 
     inline constexpr std::array<std::string_view, RESOURCE_KIND> names{
-        "Pomme",
-        "Gateau",
-        "Viande",
-        "Eau magique"
+        "Apple",
+        "Cake",
+        "Meat",
+        "Magic water"
     };
 
     static_assert(lifetimes.size() == RESOURCE_KIND);

@@ -56,8 +56,8 @@ namespace gui::assets {
 
     LampSockets FindLampSockets(const Model &model) {
         const auto find = [&](const std::string_view name) { return FindBone(model, name); };
-        LampSockets lamp{.flame = find("lamp_flame"), .tip = find("flamme2")};
-        for (const std::string_view name: {"lamp_hand_G", "lamp_hand_D"}) {
+        LampSockets lamp{.flame = find("lamp_flame"), .tip = find("flame2")};
+        for (const std::string_view name: {"lamp_hand_L", "lamp_hand_R"}) {
             if (const int bone = find(name); bone >= 0) {
                 lamp.hands.push_back(bone);
             }

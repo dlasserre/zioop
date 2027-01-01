@@ -34,7 +34,7 @@ namespace gui::ui {
 
     std::string ModelSummary(const std::string &clock, const ModelRoster &roster) {
         const auto count = std::ranges::distance(ActiveModels(roster));
-        return std::format("{}   ·   {} modèle{}", clock, count, count > 1 ? "s" : "");
+        return std::format("{}   ·   {} model{}", clock, count, count > 1 ? "s" : "");
     }
 
     Rectangle ModelHeaderBounds(const Typography &type, const std::string &summary) {
@@ -58,7 +58,7 @@ namespace gui::ui {
         float row = ModelListBounds(roster).y;
         for (const auto &entry : ActiveModels(roster)) {
             DrawCircleV({20, row + 8}, 4.0f, entry.color);
-            const auto name = type.fit(entry.name.empty() ? "Inconnu" : entry.name, 14, 177, Weight::Medium);
+            const auto name = type.fit(entry.name.empty() ? "Unknown" : entry.name, 14, 177, Weight::Medium);
             type.drawShadowed(name, {31, row}, 14, TextPrimary, Weight::Medium);
             type.drawShadowed(std::format("×{}", entry.count), {213, row}, 14, TextPrimary, Weight::Medium);
             row += 21.0f;

@@ -15,16 +15,16 @@ namespace gui::audio {
         };
 
         constexpr std::array<std::array<CueSound, 5>, 10> CUES{{
-            {{{"griffe_coup"}, {"feu_souffle"}, {"foudre_charge"}, {"forge_coup"}, {"lueur_coup"}}},
-            {{{"griffe_impact"}, {"feu_impact"}, {"foudre_impact"}, {"forge_impact"}, {"lueur_impact"}}},
-            {{{"mort_lumiere", 1.25f}, {"mort_feu"}, {"mort_orage"}, {"mort_forge"}, {"mort_lumiere", 1.25f}}},
-            {{{"nait_lumiere"}, {"nait_feu"}, {"nait_orage"}, {"nait_forge", 0.75f}, {"nait_lumiere"}}},
-            {{{"niveau_gagne"}}},
-            {{{"soin", 1.15f}}},
-            {{{"appel", 1.15f}}},
-            {{{"ramasse"}}},
-            {{{"cadeau"}}},
-            {{{"pas", 0.4f}}}
+            {{{"claw_strike"}, {"fire_breath"}, {"lightning_charge"}, {"forge_strike"}, {"glow_strike"}}},
+            {{{"claw_impact"}, {"fire_impact"}, {"lightning_impact"}, {"forge_impact"}, {"glow_impact"}}},
+            {{{"death_light", 1.25f}, {"death_fire"}, {"death_storm"}, {"death_forge"}, {"death_light", 1.25f}}},
+            {{{"birth_light"}, {"birth_fire"}, {"birth_storm"}, {"birth_forge", 0.75f}, {"birth_light"}}},
+            {{{"level_up"}}},
+            {{{"heal", 1.15f}}},
+            {{{"call", 1.15f}}},
+            {{{"pickup"}}},
+            {{{"gift"}}},
+            {{{"step", 0.4f}}}
         }};
 
         constexpr float CUE_GAIN = 0.68f;

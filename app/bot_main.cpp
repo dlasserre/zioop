@@ -8,7 +8,7 @@ int main()
    constexpr int height = 450;
    constexpr int fps = 60;
 
-   InitWindow(width, height, "Mon premier shader");
+   InitWindow(width, height, "My first shader");
    SetTargetFPS(fps);
 
    const Shader shader = LoadShader(nullptr, "./assets/shaders/test.fs");

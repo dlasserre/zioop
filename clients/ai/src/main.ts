@@ -14,7 +14,7 @@ let apiKey = "";
 const stop = new AbortController();
 const connection = new GameConnection();
 let userInterrupted = false;
-const interrupt = () => { userInterrupted = true; stop.abort(new Error("Arrêt demandé")); connection.close(); };
+const interrupt = () => { userInterrupted = true; stop.abort(new Error("Stop requested")); connection.close(); };
 process.once("SIGINT", interrupt);
 process.once("SIGTERM", interrupt);
 
@@ -24,38 +24,38 @@ try {
   const subscription = config.auth === "chatgpt";
   apiKey = subscription ? "" : (config.provider === "codex" ? (process.env.OPENAI_API_KEY?.trim() || process.env.CODEX_API_KEY) : process.env.ANTHROPIC_API_KEY)?.trim() ?? "";
   if (config.help) {
-    console.log(`Agents Zioop avec les SDK Codex et Claude
+    console.log(`Zioop agents with the Codex and Claude SDKs
 
-Codex : OPENAI_API_KEY ; Claude : ANTHROPIC_API_KEY.
-Clés dans l'environnement ou .env.
-Abonnement ChatGPT sans clé API : npm run login:codex une fois, puis --auth chatgpt.
+Codex: OPENAI_API_KEY; Claude: ANTHROPIC_API_KEY.
+Keys come from the environment or .env.
+ChatGPT subscription without an API key: npm run login:codex once, then --auth chatgpt.
 
 npm start -- [--provider codex|claude] [--host 127.0.0.1] [--port 9090]
              [--auth api|chatgpt] [--model ${MODEL_ALIASES.join("|")}|ID] [--effort low|medium|high|xhigh|max]
-             [--max-decisions 100] [--decision-time secondes] [--log-dir runs] [-v]
+             [--max-decisions 100] [--decision-time seconds] [--log-dir runs] [-v]
 
---model  Claude : alias ou identifiant complet (défaut opus). Codex : identifiant du modèle.
---auth   Codex : api (défaut, clé OpenAI) ou chatgpt (abonnement).
---effort Claude : profondeur de réflexion (défaut low, le moins coûteux).
---max-decisions nombre maximal d'appels à l'IA (chaque appel produit un plan de plusieurs actions).
---decision-time durée fixe de chaque décision, de 1 à 300 s (défaut : aucune). Une réponse plus rapide
-         attend la fin du délai ; une réponse plus lente est jouée et comptée comme dépassement.
--v       affiche le prompt envoyé, les réponses du serveur et les tokens par appel.
+--model  Claude: alias or full identifier (default opus). Codex: model identifier.
+--auth   Codex: api (default, OpenAI key) or chatgpt (subscription).
+--effort Claude: thinking depth (default low, the cheapest).
+--max-decisions maximum number of AI calls (each call produces a plan of several actions).
+--decision-time fixed duration of each decision, from 1 to 300 s (default: none). A faster answer
+         waits for the end of the delay; a slower answer is played and counted as an overrun.
+-v       shows the prompt sent, the server responses and the tokens per call.
 
-Raccourcis : npm run start:codex / npm run start:chatgpt / npm run start:claude
-Ctrl+C arrête le client. Une nouvelle connexion crée un nouvel agent.`);
+Shortcuts: npm run start:codex / npm run start:chatgpt / npm run start:claude
+Ctrl+C stops the client. A new connection creates a new agent.`);
   } else {
     if (subscription) {
-      if (!isLoggedIn()) throw new Error("Aucune connexion ChatGPT. Lance d'abord : npm run login:codex");
-    } else if (!apiKey) throw new Error(`${keyVariable} manquante. Renseigne-la dans ton environnement ou dans clients/ai/.env (ignoré par Git).`);
+      if (!isLoggedIn()) throw new Error("No ChatGPT login. Run this first: npm run login:codex");
+    } else if (!apiKey) throw new Error(`${keyVariable} is missing. Set it in your environment or in clients/ai/.env (ignored by Git).`);
     const runDirectory = join(config.logDirectory, `${config.provider}-${new Date().toISOString().replaceAll(":", "-")}-${randomUUID().slice(0, 8)}`);
     await mkdir(runDirectory, { recursive: true });
     const brain = config.claudeModel ? createClaudeBrain(apiKey, config.claudeModel, config.effort) : await createCodexBrain(
       subscription ? { method: "chatgpt", home: CHATGPT_HOME } : { method: "api", apiKey }, runDirectory, config.model);
     const journal = new Journal(join(runDirectory, "history.jsonl"));
     await connection.connect(config.host, config.port, stop.signal);
-    connection.onDisconnect = () => stop.abort(new Error("Connexion au jeu fermée"));
-    console.log(`Historique : ${journal.path}`);
+    connection.onDisconnect = () => stop.abort(new Error("Game connection closed"));
+    console.log(`History: ${journal.path}`);
     await runAgent({ connection, brain, journal, runDirectory, maxDecisions: config.maxDecisions, decisionTimeMs: config.decisionTimeMs, signal: stop.signal, verbose: config.verbose,
       log: (line) => console.log(redact(line, apiKey)) });
   }

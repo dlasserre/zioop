@@ -45,10 +45,10 @@ export class Meter {
     ++this.calls;
     this.latency += latencyMs;
     this.promptChars += promptChars;
-    if (!usage) return `appel ${this.calls}: ${Math.round(latencyMs)} ms, usage indisponible`;
+    if (!usage) return `call ${this.calls}: ${Math.round(latencyMs)} ms, usage unavailable`;
     for (const key of Object.keys(this.total) as (keyof Usage)[]) this.total[key] += usage[key];
     const callCost = cost(usage, this.pricing);
-    return `appel ${this.calls}: in=${usage.input} cache_lu=${usage.cacheRead} cache_écrit=${usage.cacheWrite} out=${usage.output} (réflexion ${usage.thinking}) prompt=${promptChars} car. ${Math.round(latencyMs)} ms coût=${dollars(callCost)} total=${dollars(cost(this.total, this.pricing))}`;
+    return `call ${this.calls}: in=${usage.input} cache_read=${usage.cacheRead} cache_write=${usage.cacheWrite} out=${usage.output} (thinking ${usage.thinking}) prompt=${promptChars} chars ${Math.round(latencyMs)} ms cost=${dollars(callCost)} total=${dollars(cost(this.total, this.pricing))}`;
   }
 
   countAction(): void {
@@ -73,6 +73,6 @@ export class Meter {
     const s = this.summary();
     const read = s.usage.cacheRead + s.usage.cacheWrite + s.usage.input;
     const hit = read === 0 ? 0 : Math.round((100 * s.usage.cacheRead) / read);
-    return `${s.calls} appels IA pour ${s.actions} actions de jeu (${s.calls === 0 ? 0 : (s.actions / s.calls).toFixed(1)} actions/appel), tokens in=${s.usage.input} cache_lu=${s.usage.cacheRead} (${hit}%) cache_écrit=${s.usage.cacheWrite} out=${s.usage.output}, coût=${dollars(s.costUsd)} soit ${dollars(s.costPerCallUsd)}/appel et ${dollars(s.costPerActionUsd)}/action, latence moyenne ${s.averageLatencyMs} ms`;
+    return `${s.calls} AI calls for ${s.actions} game actions (${s.calls === 0 ? 0 : (s.actions / s.calls).toFixed(1)} actions/call), tokens in=${s.usage.input} cache_read=${s.usage.cacheRead} (${hit}%) cache_write=${s.usage.cacheWrite} out=${s.usage.output}, cost=${dollars(s.costUsd)} or ${dollars(s.costPerCallUsd)}/call and ${dollars(s.costPerActionUsd)}/action, average latency ${s.averageLatencyMs} ms`;
   }
 }

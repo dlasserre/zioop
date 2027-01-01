@@ -8,7 +8,7 @@ import std;
 
 namespace gui::audio {
     std::string SoundPath(const std::string_view name) {
-        return assets::assetPath(std::format("sons/{}.ogg", name));
+        return assets::assetPath(std::format("sounds/{}.ogg", name));
     }
 
     std::vector<std::string> SoundFiles(const std::string_view name) {

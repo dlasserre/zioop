@@ -19,8 +19,8 @@ namespace gui::world {
             SetTextureWrap(texture, TEXTURE_WRAP_REPEAT);
             return texture;
         };
-        m_stone = picture("ile/Roche.jpg");
-        m_relief = picture("ile/Roche_relief.jpg");
+        m_stone = picture("island/Rock.jpg");
+        m_relief = picture("island/Rock_Relief.jpg");
 
         const std::string fragment = "#version 330\n" + assets::readText("shaders/pond_light.glsl") + assets::readText("shaders/rock.fs");
         m_shader = LoadShaderFromMemory(assets::readText("shaders/pond.vs").c_str(), fragment.c_str());

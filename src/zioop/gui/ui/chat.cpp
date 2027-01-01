@@ -108,7 +108,7 @@ namespace gui::ui {
         };
 
         if (m_entries.empty()) {
-            alignRight("Aucun message pour l'instant", screenBottom - BOTTOM_MARGIN - LINE_HEIGHT, TEXT_SIZE, TimeText);
+            alignRight("No message yet", screenBottom - BOTTOM_MARGIN - LINE_HEIGHT, TEXT_SIZE, TimeText);
             return;
         }
 
@@ -154,7 +154,7 @@ namespace gui::ui {
                 y += LINE_HEIGHT;
             }
             const auto age = Age(static_cast<std::int64_t>((now - entry->at) * 1000.0));
-            alignRight(entry->live ? "direct" : age, y, 12, fading(entry->live ? Gold : TimeText, y));
+            alignRight(entry->live ? "live" : age, y, 12, fading(entry->live ? Gold : TimeText, y));
 
             DrawAgentBadge(type, entry->agentId, roster.color(entry->model), {thread, top + entry->height() / 2},
                            10.5f, 13);

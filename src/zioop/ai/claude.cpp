@@ -36,11 +36,11 @@ namespace {
     constexpr std::array<std::size_t, 4> InvocationCost{16, 8, 4, 0};
     constexpr bool LevelProtects = false;
 
-    constexpr std::array<std::string_view, 4> RequestNames{"pomme", "gateau", "viande", "eau"};
+    constexpr std::array<std::string_view, 4> RequestNames{"apple", "cake", "meat", "water"};
 
     constexpr std::array<int, 4> ShelfLife{30, 15, 12, (std::numeric_limits<int>::max)()};
 
-    constexpr std::array<const char *, 4> ResourceNames{"une pomme", "un gâteau", "de la viande", "de l'eau magique"};
+    constexpr std::array<const char *, 4> ResourceNames{"an apple", "a cake", "some meat", "some magic water"};
 
     std::mt19937 &rng() {
         static thread_local std::mt19937 generator{std::random_device{}()};
@@ -224,7 +224,7 @@ void Claude::absorbLook(Memory &memory, const nlohmann::json &payload) {
                 const int level = other.value("level", 1);
                 memory.enemies[id] = {.position = *position, .level = level, .health = health, .seenAt = memory.clock};
                 if (level > memory.level && memory.clock - memory.lastShout > ShoutCooldown) {
-                    memory.pendingShout = std::format("Attention, ennemi niveau {} en {},{}", level,
+                    memory.pendingShout = std::format("Watch out, level {} enemy at {},{}", level,
                                                       position->first, position->second);
                 }
             }
@@ -241,7 +241,7 @@ void Claude::absorbLook(Memory &memory, const nlohmann::json &payload) {
     }
 
     if (richestCount >= 2 && memory.clock - memory.lastShout > ShoutCooldown) {
-        memory.pendingShout = std::format("Ressources en {},{}", richest.first, richest.second);
+        memory.pendingShout = std::format("Resources at {},{}", richest.first, richest.second);
     }
 }
 
@@ -254,7 +254,7 @@ bool Claude::absorbRitualEvent(Memory &memory, const nlohmann::json &payload) {
     memory.needInventory = true;
     if (payload.contains("level") && payload["level"].is_number_integer()) {
         memory.level = payload["level"].get<int>();
-        memory.pendingShout = std::format("Niveau {} atteint !", memory.level);
+        memory.pendingShout = std::format("Level {} reached!", memory.level);
     }
     memory.health = maxHealth(memory.level);
     return true;
@@ -271,7 +271,7 @@ void Claude::absorbRotten(Memory &memory, const std::vector<int> &lost) {
 
 void Claude::absorbRumors(const std::size_t agentId, Memory &memory) {
     static const std::regex coordinates(R"((\d+)\s*,\s*(\d+))");
-    static const std::regex request(R"(Besoin de (\w+) x(\d+) en (\d+)\s*,\s*(\d+))");
+    static const std::regex request(R"(Need (\w+) x(\d+) at (\d+)\s*,\s*(\d+))");
 
     std::erase_if(memory.requests, [&memory](const auto &entry) {
         return memory.clock > entry.second.heardAt + RequestLifetime;
@@ -293,12 +293,12 @@ void Claude::absorbRumors(const std::size_t agentId, Memory &memory) {
                 .where = where,
                 .heardAt = memory.clock
             };
-            std::println("[{}] L'allie #{} demande {} en {}", agentId, *heard->speakerId, *kind, describe(where));
+            std::println("[{}] Ally #{} asks for {} at {}", agentId, *heard->speakerId, *kind, describe(where));
         }
         return;
     }
 
-    if (heard->message.find("ennemi") != std::string::npos || !std::regex_search(heard->message, match, coordinates)) {
+    if (heard->message.find("enemy") != std::string::npos || !std::regex_search(heard->message, match, coordinates)) {
         return;
     }
 
@@ -308,7 +308,7 @@ void Claude::absorbRumors(const std::size_t agentId, Memory &memory) {
         cell.resources.fill(1);
         cell.seenAt = memory.clock;
     }
-    std::println("[{}] Rumeur entendue : ressources en {}", agentId, describe(point));
+    std::println("[{}] Heard a rumor: resources at {}", agentId, describe(point));
 }
 
 void Claude::remember(Memory &memory, const Decision &previous, const bool ok, const nlohmann::json &payload) {
@@ -356,7 +356,7 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
                 if (previous.command == MessageType::TAKE && type >= 0 && type < static_cast<int>(ResourceKinds) &&
                     payload.value("message", std::string{}) == "Type not found") {
                     memory.untakeable[static_cast<std::size_t>(type)] = true;
-                    std::println("[{}] Type {} refuse par le serveur, je l'ignore desormais.",
+                    std::println("[{}] Type {} rejected by the server, ignoring it from now on.",
                                  previous.parameters.value("agentID", 0), type);
                 }
                 break;
@@ -473,13 +473,13 @@ void Claude::rememberAttack(Memory &memory, const Decision &previous, const bool
     if (ok && (status == Status::KILLED || status == Status::DAMAGED)) {
         if (status == Status::KILLED) {
             memory.enemies.erase(target);
-            memory.pendingShout = std::format("Ennemi #{} vaincu !", target);
-            std::println("[{}] Ennemi #{} vaincu.", self, target);
+            memory.pendingShout = std::format("Enemy #{} defeated!", target);
+            std::println("[{}] Enemy #{} defeated.", self, target);
         } else {
             if (const auto enemy = memory.enemies.find(target); enemy != memory.enemies.end()) {
                 enemy->second.health -= memory.level * Damage;
             }
-            std::println("[{}] Touche l'ennemi #{}.", self, target);
+            std::println("[{}] Hit enemy #{}.", self, target);
         }
         return;
     }
@@ -596,7 +596,7 @@ std::optional<std::string> Claude::resourceRequest(const Memory &memory) const {
         return std::nullopt;
     }
 
-    return std::format("Besoin de {} x{} en {},{}", RequestNames[worst], missing[worst],
+    return std::format("Need {} x{} at {},{}", RequestNames[worst], missing[worst],
                        memory.position->first, memory.position->second);
 }
 
@@ -607,7 +607,7 @@ void Claude::rememberGive(Memory &memory, const Decision &previous, const bool o
 
     if (!ok || payload.value("status", -1) != std::to_underlying(core::Result::GiveStatus::GIVEN)) {
         memory.nextGive = memory.clock + GiveBackoff;
-        std::println(std::cerr, "[{}] Don refuse : {}", self, payload.value("message", std::string{}));
+        std::println(std::cerr, "[{}] Gift refused: {}", self, payload.value("message", std::string{}));
         return;
     }
 
@@ -623,7 +623,7 @@ void Claude::rememberGive(Memory &memory, const Decision &previous, const bool o
             memory.requests.erase(targetId);
         }
     }
-    std::println("[{}] J'ai donne {} a l'allie #{}.", self, ResourceNames[static_cast<std::size_t>(type)], targetId);
+    std::println("[{}] Gave {} to ally #{}.", self, ResourceNames[static_cast<std::size_t>(type)], targetId);
 }
 
 void Claude::rememberInvocation(Memory &memory, const Decision &previous, const bool ok, const nlohmann::json &payload) {
@@ -636,7 +636,7 @@ void Claude::rememberInvocation(Memory &memory, const Decision &previous, const 
     if (!ok) {
         memory.nextInvocation = memory.clock + InvocationBackoff;
         memory.needInventory = true;
-        std::println(std::cerr, "[{}] Invocation refusee : {}", self, payload.value("message", std::string{}));
+        std::println(std::cerr, "[{}] Invocation refused: {}", self, payload.value("message", std::string{}));
         return;
     }
 
@@ -647,7 +647,7 @@ void Claude::rememberInvocation(Memory &memory, const Decision &previous, const 
     memory.nextInvocation = memory.clock + InvocationCooldown;
     const auto spawned = payload.value("spawnedAgentId", std::size_t{0});
     if (spawned != 0) {
-        memory.pendingShout = std::format("Renfort #{} invoque", spawned);
+        memory.pendingShout = std::format("Reinforcement #{} summoned", spawned);
     }
 }
 
@@ -743,7 +743,7 @@ void Claude::rememberHeal(Memory &memory, const Decision &previous, const bool o
     if (!ok || !payload.value("success", false)) {
         memory.nextHeal = memory.clock + HealBackoff;
         memory.needInventory = true;
-        std::println(std::cerr, "[{}] Soin refuse : {}", self, payload.value("message", std::string{"pas d'eau magique"}));
+        std::println(std::cerr, "[{}] Healing refused: {}", self, payload.value("message", std::string{"no magic water"}));
         return;
     }
 
@@ -754,7 +754,7 @@ void Claude::rememberHeal(Memory &memory, const Decision &previous, const bool o
                         ? health->get<int>()
                         : (std::min)(maxHealth(memory.level), memory.health + HealPoints);
     memory.hurtAt = 0;
-    std::println("[{}] Soigne avec de l'eau magique, {} PV.", self, memory.health);
+    std::println("[{}] Healed with magic water, {} HP.", self, memory.health);
 }
 
 std::optional<Claude::Point> Claude::losingFight(const Memory &memory) const {
@@ -899,14 +899,14 @@ void Claude::decide(
     }
 
     if (wantsHeal(memory)) {
-        std::println("[{}] Blesse ({}/{} PV), je bois de l'eau magique.", agentId, memory.health, maxHealth(memory.level));
+        std::println("[{}] Wounded ({}/{} HP), drinking magic water.", agentId, memory.health, maxHealth(memory.level));
         heal(agentId);
         return;
     }
 
     if (const auto danger = losingFight(memory)) {
         if (memory.clock >= memory.fleeUntil) {
-            std::println("[{}] Combat perdu d'avance ({} PV), je fuis {}.", agentId, memory.health, describe(*danger));
+            std::println("[{}] Hopeless fight ({} HP), fleeing from {}.", agentId, memory.health, describe(*danger));
         }
         memory.fleeUntil = memory.clock + FleeDuration;
         memory.fleeFrom = *danger;
@@ -948,13 +948,13 @@ void Claude::decide(
 
     if (wantsReinforcement(memory)) {
         ++m_pendingInvocations;
-        std::println("[{}] J'invoque un renfort (equipe {}/{}).", agentId, livingAgents(), MaxTeamSize);
+        std::println("[{}] Summoning a reinforcement (team {}/{}).", agentId, livingAgents(), MaxTeamSize);
         invocation(agentId);
         return;
     }
 
     if (canPerformRitual(memory)) {
-        std::println("[{}] J'ai tout ce qu'il faut, je lance le rituel.", agentId);
+        std::println("[{}] I have everything I need, starting the ritual.", agentId);
         ritual(agentId);
         return;
     }
@@ -966,7 +966,7 @@ void Claude::decide(
 
     if (memory.position) {
         if (const auto type = wantedResourceAt(memory, *memory.position)) {
-            std::println("[{}] Je ramasse {} en {}", agentId, ResourceNames[static_cast<std::size_t>(*type)],
+            std::println("[{}] Picking up {} at {}", agentId, ResourceNames[static_cast<std::size_t>(*type)],
                          describe(*memory.position));
             take(agentId, *type);
             return;
@@ -988,14 +988,14 @@ void Claude::decide(
     const bool chasingResources = memory.target.and_then(wantedAt).has_value();
     if (const auto ally = allyInNeed(agentId, memory); ally && !chasingResources) {
         if (memory.target != ally) {
-            std::println("[{}] Je rejoins un allie en {} qui a demande des ressources.", agentId, describe(*ally));
+            std::println("[{}] Joining an ally at {} who asked for resources.", agentId, describe(*ally));
         }
         memory.target = ally;
     } else if (!chasingResources) {
         memory.target = chooseTarget(memory);
         if (memory.target && memory.position) {
-            std::println("[{}] Objectif : {} en {} (distance {})", agentId,
-                         wantedAt(*memory.target) ? "ressources" : "exploration", describe(*memory.target),
+            std::println("[{}] Target: {} at {} (distance {})", agentId,
+                         wantedAt(*memory.target) ? "resources" : "exploration", describe(*memory.target),
                          distance(*memory.position, *memory.target));
         }
     }
@@ -1004,7 +1004,7 @@ void Claude::decide(
         const bool resourceTarget = memory.target.and_then(wantedAt).has_value();
         if (!resourceTarget || distance(*memory.position, prey->second) <= distance(*memory.position, *memory.target)) {
             if (memory.target != prey->second) {
-                std::println("[{}] Je chasse l'ennemi #{} en {}", agentId, prey->first, describe(prey->second));
+                std::println("[{}] Hunting enemy #{} at {}", agentId, prey->first, describe(prey->second));
             }
             memory.target = prey->second;
         }
@@ -1012,7 +1012,7 @@ void Claude::decide(
 
     if (const auto fight = allyFighting(memory)) {
         if (memory.target != fight) {
-            std::println("[{}] Je rejoins un allie au combat en {}", agentId, describe(*fight));
+            std::println("[{}] Joining a fighting ally at {}", agentId, describe(*fight));
         }
         memory.target = fight;
     }
@@ -1049,7 +1049,7 @@ void Claude::think(
     }
 
     if (!ok) {
-        std::println(std::cerr, "[{}] KO: {}", agentId, response.payload);
+        std::println(std::cerr, "[{}] Failed: {}", agentId, response.payload);
     }
 
     if (const auto health = takeDamage(agentId)) {
@@ -1058,7 +1058,7 @@ void Claude::think(
 
     try {
         if (previously->command != network::Protocol::MessageType::RITUAL && absorbRitualEvent(memory, payload)) {
-            std::println("[{}] Rituel termine, niveau {}", agentId, memory.level);
+            std::println("[{}] Ritual completed, level {}", agentId, memory.level);
         } else {
             remember(memory, *previously, ok, payload.is_object() ? payload : nlohmann::json::object());
         }

@@ -10,11 +10,11 @@ import std;
 namespace gui::world {
     void Pond::load(const std::function<void()> &loaded) {
         constexpr std::array<std::string_view, static_cast<std::size_t>(PondItem::Count)> names{
-            "Falaise", "Epave", "Coffre", "Nenuphar_1", "Nenuphar_2", "Nenuphar_3", "Lotus_1", "Lotus_2", "Lotus_3",
-            "Roseau_1", "Roseau_2", "Roseau_3", "Koi_1", "Koi_2", "Koi_3", "Koi_4"
+            "Cliff", "Wreck", "Chest", "LilyPad_1", "LilyPad_2", "LilyPad_3", "Lotus_1", "Lotus_2", "Lotus_3",
+            "Reed_1", "Reed_2", "Reed_3", "Koi_1", "Koi_2", "Koi_3", "Koi_4"
         };
         for (std::size_t i = 0; i < names.size(); ++i) {
-            m_models[i] = assets::loadModel(std::format("etang/{}.glb", names[i]));
+            m_models[i] = assets::loadModel(std::format("pond/{}.glb", names[i]));
             loaded();
         }
         m_water.load(loaded);

@@ -1567,7 +1567,7 @@
 									}
 								}
 							],
-							"stereotype": "déclaré",
+							"stereotype": "declared",
 							"attributes": [
 								{
 									"_type": "UMLAttribute",
@@ -2395,7 +2395,7 @@
 									}
 								}
 							],
-							"stereotype": "ancien code",
+							"stereotype": "old code",
 							"operations": [
 								{
 									"_type": "UMLOperation",
@@ -3166,7 +3166,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Vue d’ensemble",
+					"name": "Overview",
 					"defaultDiagram": true,
 					"ownedViews": [
 						{
@@ -4094,7 +4094,7 @@
 											"top": 75,
 											"width": 181,
 											"height": 12,
-											"text": "«déclaré»"
+											"text": "«declared»"
 										},
 										{
 											"_type": "LabelView",
@@ -13465,7 +13465,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Moteur C++",
+					"name": "C++ engine",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",
@@ -18683,7 +18683,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Réseau C++",
+					"name": "C++ network",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",
@@ -19608,7 +19608,7 @@
 											"top": 1181,
 											"width": 341,
 											"height": 12,
-											"text": "«déclaré»"
+											"text": "«declared»"
 										},
 										{
 											"_type": "LabelView",
@@ -21806,7 +21806,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "GUI et bots C++",
+					"name": "C++ GUI and bots",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",
@@ -23617,7 +23617,7 @@
 											"top": 229,
 											"width": 341,
 											"height": 12,
-											"text": "«ancien code»"
+											"text": "«old code»"
 										},
 										{
 											"_type": "LabelView",
@@ -26138,7 +26138,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Client IA TypeScript",
+					"name": "TypeScript AI client",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",

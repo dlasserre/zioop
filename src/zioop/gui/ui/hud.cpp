@@ -10,12 +10,12 @@ namespace gui::ui {
         const auto environment = dayCycle.environment();
         const bool night = environment.night > 0.5f;
         const auto clock = dayCycle.clock();
-        const auto period = night ? std::string{"Nuit"} : std::string{"Jour"};
-        const auto speed = dayCycle.paused() ? std::string{"En pause"} : std::format("Vitesse x{:g}", dayCycle.speed());
+        const auto period = night ? std::string{"Night"} : std::string{"Day"};
+        const auto speed = dayCycle.paused() ? std::string{"Paused"} : std::format("Speed x{:g}", dayCycle.speed());
 
         const std::pair<std::string, std::string> hints[] = {
-            {moveKeys, "Déplacer"}, {"P", "Pause"}, {"-/+", "Vitesse"}, {"N", "Jour/Nuit"},
-            {"M", "Messages"}, {"C", "Son"}, {"R", "Recentrer"}
+            {moveKeys, "Move"}, {"P", "Pause"}, {"-/+", "Speed"}, {"N", "Day/Night"},
+            {"M", "Messages"}, {"C", "Sound"}, {"R", "Recenter"}
         };
         float hintsWidth = 0.0f;
         for (const auto &[key, label]: hints) {

@@ -63,11 +63,11 @@ namespace gui::world {
     }
 
     void Fountain::load(const std::function<void()> &loaded) {
-        m_stone = assets::loadModel("fontaine/Fontaine.glb");
+        m_stone = assets::loadModel("fountain/Fountain.glb");
         loaded();
-        m_streams = LoadModel(assets::assetPath("fontaine/Fontaine_eau.glb").c_str());
+        m_streams = LoadModel(assets::assetPath("fountain/Fountain_Water.glb").c_str());
         loaded();
-        m_mosaic = LoadTexture(assets::assetPath("fontaine/Mosaique.jpg").c_str());
+        m_mosaic = LoadTexture(assets::assetPath("fountain/Mosaic.jpg").c_str());
         if (m_streams.meshCount == 0 || m_mosaic.id == 0) {
             throw std::runtime_error("Unable to load the fountain");
         }

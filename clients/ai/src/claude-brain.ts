@@ -32,10 +32,10 @@ export function readUsage(usage: Anthropic.Beta.Messages.BetaUsage): Usage {
 }
 
 export function readDecision(message: Anthropic.Beta.Messages.BetaMessage): string {
-  if (message.stop_reason === "refusal") throw new Error(`Claude a refusé la requête (${message.stop_details?.category ?? "sans catégorie"})`);
-  if (message.stop_reason === "max_tokens") throw new Error("Claude a atteint max_tokens avant de terminer sa décision");
+  if (message.stop_reason === "refusal") throw new Error(`Claude refused the request (${message.stop_details?.category ?? "no category"})`);
+  if (message.stop_reason === "max_tokens") throw new Error("Claude reached max_tokens before finishing its decision");
   const text = message.content.filter((block) => block.type === "text").map((block) => block.text).join("");
-  if (!text) throw new Error("Claude n'a renvoyé aucune décision");
+  if (!text) throw new Error("Claude returned no decision");
   return text;
 }
 

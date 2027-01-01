@@ -51,15 +51,15 @@ namespace gui::world {
         }
 
         const auto addArena = [this, &loaded](const Kind kind, const std::string &name) {
-            m_props.push_back(assets::loadModel("recolte/" + name + ".glb"));
+            m_props.push_back(assets::loadModel("harvest/" + name + ".glb"));
             m_kinds[static_cast<std::size_t>(kind)].push_back(m_props.size() - 1);
             loaded();
         };
         for (int i = 1; i <= 3; ++i) {
-            addArena(Kind::Slab, "Dalle_" + std::to_string(i));
+            addArena(Kind::Slab, "Slab_" + std::to_string(i));
             addArena(Kind::Menhir, "Menhir_" + std::to_string(i));
         }
-        addArena(Kind::Medallion, "Rosace");
+        addArena(Kind::Medallion, "Rosette");
     }
 
     void Scenery::clear() {

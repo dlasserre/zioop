@@ -575,61 +575,61 @@
   ],
   "images": [
     {
-      "uri": "textures/Adorno_baseColor.png"
+      "uri": "textures/Ornament_baseColor.png"
     },
     {
-      "uri": "textures/Adorno_metallicRoughness.png"
+      "uri": "textures/Ornament_metallicRoughness.png"
     },
     {
-      "uri": "textures/Adorno_normal.png"
+      "uri": "textures/Ornament_normal.png"
     },
     {
-      "uri": "textures/Aros_baseColor.png"
+      "uri": "textures/Rings_baseColor.png"
     },
     {
-      "uri": "textures/Aros_metallicRoughness.png"
+      "uri": "textures/Rings_metallicRoughness.png"
     },
     {
-      "uri": "textures/Aros_normal.png"
+      "uri": "textures/Rings_normal.png"
     },
     {
-      "uri": "textures/Botellas_baseColor.png"
+      "uri": "textures/Bottles_baseColor.png"
     },
     {
-      "uri": "textures/Botellas_metallicRoughness.png"
+      "uri": "textures/Bottles_metallicRoughness.png"
     },
     {
-      "uri": "textures/Botellas_normal.png"
+      "uri": "textures/Bottles_normal.png"
     },
     {
-      "uri": "textures/Corcho_baseColor.png"
+      "uri": "textures/Cork_baseColor.png"
     },
     {
-      "uri": "textures/Corcho_metallicRoughness.png"
+      "uri": "textures/Cork_metallicRoughness.png"
     },
     {
-      "uri": "textures/Corcho_normal.png"
+      "uri": "textures/Cork_normal.png"
     },
     {
-      "uri": "textures/Etiqueta_baseColor.png"
+      "uri": "textures/Label_baseColor.png"
     },
     {
-      "uri": "textures/Etiqueta_metallicRoughness.png"
+      "uri": "textures/Label_metallicRoughness.png"
     },
     {
-      "uri": "textures/Etiqueta_normal.png"
+      "uri": "textures/Label_normal.png"
     },
     {
-      "uri": "textures/Liquido_baseColor.png"
+      "uri": "textures/Liquid_baseColor.png"
     },
     {
-      "uri": "textures/Liquido_metallicRoughness.png"
+      "uri": "textures/Liquid_metallicRoughness.png"
     },
     {
-      "uri": "textures/Liquido_normal.png"
+      "uri": "textures/Liquid_normal.png"
     },
     {
-      "uri": "textures/Liquido_transmission.png"
+      "uri": "textures/Liquid_transmission.png"
     },
     {
       "uri": "textures/material_baseColor.png"
@@ -644,7 +644,7 @@
   "materials": [
     {
       "doubleSided": true,
-      "name": "Adorno",
+      "name": "Ornament",
       "normalTexture": {
         "index": 2
       },
@@ -662,7 +662,7 @@
     },
     {
       "doubleSided": true,
-      "name": "Aros",
+      "name": "Rings",
       "normalTexture": {
         "index": 5
       },
@@ -681,7 +681,7 @@
     {
       "alphaMode": "BLEND",
       "doubleSided": true,
-      "name": "Botellas",
+      "name": "Bottles",
       "normalTexture": {
         "index": 8
       },
@@ -699,7 +699,7 @@
     },
     {
       "doubleSided": true,
-      "name": "Corcho",
+      "name": "Cork",
       "normalTexture": {
         "index": 11
       },
@@ -717,7 +717,7 @@
     },
     {
       "doubleSided": true,
-      "name": "Etiqueta",
+      "name": "Label",
       "normalTexture": {
         "index": 14
       },
@@ -744,7 +744,7 @@
           }
         }
       },
-      "name": "Liquido",
+      "name": "Liquid",
       "normalTexture": {
         "index": 17
       },

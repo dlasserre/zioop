@@ -15,19 +15,19 @@ namespace gui::assets {
         constexpr std::array<ResourceFile, 4> resourceFiles = {{
             {
                 .type = core::Type::APPLE,
-                .path = "recolte/Pomme.glb",
+                .path = "harvest/Apple.glb",
                 .scale = .11f, .zOffset = .095f
             },{
                 .type = core::Type::CAKE,
-                .path = "recolte/Gateau.glb",
+                .path = "harvest/Cake.glb",
                 .scale = .085f, .zOffset = .095f
             },{
                 .type = core::Type::MEAT,
-                .path = "recolte/Gigot.glb",
+                .path = "harvest/Meat.glb",
                 .scale = .10f, .zOffset = .095f
             },{
                 .type = core::Type::MAGIC_WATER,
-                .path = "recolte/Fiole.glb",
+                .path = "harvest/Vial.glb",
                 .scale = .10f, .zOffset = .095f
             }
         }};
@@ -40,22 +40,22 @@ namespace gui::assets {
         };
 
         constexpr std::array<CreatureFile, 16> creatureFiles{{
-            {.aiModel = "claude", .level = 1, .path = "monstres/Claude_1.glb", .size = 0.42f},
-            {.aiModel = "claude", .level = 2, .path = "monstres/Claude_2.glb", .size = 0.48f},
-            {.aiModel = "claude", .level = 3, .path = "monstres/Claude_3.glb", .size = 0.56f},
-            {.aiModel = "claude", .level = 4, .path = "monstres/Claude_4.glb", .size = 0.62f},
-            {.aiModel = "gpt", .level = 1, .path = "monstres/Gpt_1.glb", .size = 0.42f},
-            {.aiModel = "gpt", .level = 2, .path = "monstres/Gpt_2.glb", .size = 0.48f},
-            {.aiModel = "gpt", .level = 3, .path = "monstres/Gpt_3.glb", .size = 0.55f},
-            {.aiModel = "gpt", .level = 4, .path = "monstres/Gpt_4.glb", .size = 0.62f},
-            {.aiModel = "bot", .level = 1, .path = "monstres/Bot_1.glb", .size = 0.42f},
-            {.aiModel = "bot", .level = 2, .path = "monstres/Bot_2.glb", .size = 0.50f},
-            {.aiModel = "bot", .level = 3, .path = "monstres/Bot_3.glb", .size = 0.59f},
-            {.aiModel = "bot", .level = 4, .path = "monstres/Bot_4.glb", .size = 0.68f},
-            {.aiModel = "alien", .level = 1, .path = "monstres/Alien_1.glb", .size = 0.44f},
-            {.aiModel = "alien", .level = 2, .path = "monstres/Alien_2.glb", .size = 0.52f},
-            {.aiModel = "alien", .level = 3, .path = "monstres/Alien_3.glb", .size = 0.62f},
-            {.aiModel = "alien", .level = 4, .path = "monstres/Alien_4.glb", .size = 0.74f}
+            {.aiModel = "claude", .level = 1, .path = "monsters/Claude_1.glb", .size = 0.42f},
+            {.aiModel = "claude", .level = 2, .path = "monsters/Claude_2.glb", .size = 0.48f},
+            {.aiModel = "claude", .level = 3, .path = "monsters/Claude_3.glb", .size = 0.56f},
+            {.aiModel = "claude", .level = 4, .path = "monsters/Claude_4.glb", .size = 0.62f},
+            {.aiModel = "gpt", .level = 1, .path = "monsters/Gpt_1.glb", .size = 0.42f},
+            {.aiModel = "gpt", .level = 2, .path = "monsters/Gpt_2.glb", .size = 0.48f},
+            {.aiModel = "gpt", .level = 3, .path = "monsters/Gpt_3.glb", .size = 0.55f},
+            {.aiModel = "gpt", .level = 4, .path = "monsters/Gpt_4.glb", .size = 0.62f},
+            {.aiModel = "bot", .level = 1, .path = "monsters/Bot_1.glb", .size = 0.42f},
+            {.aiModel = "bot", .level = 2, .path = "monsters/Bot_2.glb", .size = 0.50f},
+            {.aiModel = "bot", .level = 3, .path = "monsters/Bot_3.glb", .size = 0.59f},
+            {.aiModel = "bot", .level = 4, .path = "monsters/Bot_4.glb", .size = 0.68f},
+            {.aiModel = "alien", .level = 1, .path = "monsters/Alien_1.glb", .size = 0.44f},
+            {.aiModel = "alien", .level = 2, .path = "monsters/Alien_2.glb", .size = 0.52f},
+            {.aiModel = "alien", .level = 3, .path = "monsters/Alien_3.glb", .size = 0.62f},
+            {.aiModel = "alien", .level = 4, .path = "monsters/Alien_4.glb", .size = 0.74f}
         }};
 
         std::string_view FindFamily(const std::string_view aiModel) {
@@ -130,18 +130,18 @@ namespace gui::assets {
 
     std::expected<void, AssetError> AssetLibrary::loadHarvest(const std::function<void()> &loaded) {
         constexpr std::array<std::string_view, static_cast<std::size_t>(HarvestProp::Count)> props{
-            "Pommier_1", "Pommier_2", "Pommier_3", "Source", "Broche", "Table", "Rondin", "Pierre"
+            "AppleTree_1", "AppleTree_2", "AppleTree_3", "Spring", "Spit", "Table", "Log", "Stone"
         };
         for (std::size_t i = 0; i < props.size(); ++i) {
             try {
-                m_harvest[i] = OwnedProp{loadModel(std::format("recolte/{}.glb", props[i]), {"Fire", "Eau"})};
+                m_harvest[i] = OwnedProp{loadModel(std::format("harvest/{}.glb", props[i]), {"Fire", "Water"})};
             } catch (const std::runtime_error &error) {
                 return std::unexpected(AssetError{error.what()});
             }
             loaded();
         }
 
-        m_ground = OwnedTexture{LoadTexture(assetPath("sol.jpg").c_str())};
+        m_ground = OwnedTexture{LoadTexture(assetPath("ground.jpg").c_str())};
         loaded();
         return {};
     }
@@ -166,7 +166,7 @@ namespace gui::assets {
     }
 
     std::expected<void, AssetError> AssetLibrary::loadMysteryBoxes(const std::function<void()> &loaded) {
-        for (const std::string_view rarity: {"Commune", "Rare", "Legendaire"}) {
+        for (const std::string_view rarity: {"Common", "Rare", "Legendary"}) {
             auto box = LoadMysteryBox(rarity);
             if (!box) {
                 return std::unexpected(std::move(box).error());

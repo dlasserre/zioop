@@ -113,7 +113,7 @@ namespace gui::render {
             const auto found = std::ranges::find_if(bones, [&](const BoneInfo &bone) { return name == bone.name; });
             return found == bones.end() ? other * height : body.model.bindPose[found - bones.begin()].translation.y;
         };
-        const float back = heightOf("dos", 0.34f), neck = heightOf("cou", 0.56f);
+        const float back = heightOf("back", 0.34f), neck = heightOf("neck", 0.56f);
         const Vector2 limit{neck + 0.05f * height, 0.06f * height};
         SetShaderValue(m_skin, m_woundNeckLoc, &limit, SHADER_UNIFORM_VEC2);
 

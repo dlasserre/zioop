@@ -11,10 +11,10 @@ import std;
 
 namespace gui::world {
     void PondWater::load(const std::function<void()> &loaded) {
-        const auto path = assets::assetPath("etang/Cascade.glb");
+        const auto path = assets::assetPath("pond/Waterfall.glb");
         m_fall = LoadModel(path.c_str());
         loaded();
-        m_pebbles = LoadTexture(assets::assetPath("etang/Galets.jpg").c_str());
+        m_pebbles = LoadTexture(assets::assetPath("pond/Pebbles.jpg").c_str());
         if (m_fall.meshCount == 0 || m_pebbles.id == 0) {
             throw std::runtime_error("Unable to load the waterfall");
         }
