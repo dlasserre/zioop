@@ -20,11 +20,11 @@ namespace ai {
 
     protected:
 
-        const std::array<core::Direction, 4> directions{
-            core::Direction::NORTH,
-            core::Direction::SOUTH,
-            core::Direction::EAST,
-            core::Direction::WEST
+        const std::array<core::Direction, 4> m_directions{
+            core::Direction::North,
+            core::Direction::South,
+            core::Direction::East,
+            core::Direction::West
         };
 
         struct Decision {

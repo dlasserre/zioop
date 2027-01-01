@@ -2,12 +2,13 @@
 
 #include <raymath.h>
 #include "zioop/gui/render/effects/additive_scope.hpp"
+#include "zioop/gui/world/noise.hpp"
 
 import std;
 
 
 namespace gui::render {
-    void DrawRitualEffects(const FrameView &view) {
+    void drawRitualEffects(const FrameView &view) {
         const bool active = std::ranges::any_of(view.scene.motions() | std::views::values, [](const scene::AgentMotion &motion) {
             return motion.ritual || motion.burst > 0.0f;
         });
@@ -85,8 +86,8 @@ namespace gui::render {
                               0.6f + progress * 2.5f, Fade(gold, fade * fade));
 
                 for (int k = 0; k < 20; ++k) {
-                    const float spread = hash01(static_cast<int>(id), k, 907);
-                    const float rise = hash01(static_cast<int>(id), k, 911);
+                    const float spread = world::hash01(static_cast<int>(id), k, 907);
+                    const float rise = world::hash01(static_cast<int>(id), k, 911);
                     const float angle = static_cast<float>(k) * 2.39996f;
                     const Vector3 spark{
                         base.x + std::cos(angle) * progress * 0.9f * spread,

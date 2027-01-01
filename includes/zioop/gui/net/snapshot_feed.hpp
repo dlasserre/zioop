@@ -1,13 +1,13 @@
 #pragma once
 
-#include "zioop/gui/history.hpp"
-#include "zioop/gui/snapshot.hpp"
+#include "zioop/gui/scene/history.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
 
 import std;
 
 
 namespace zioop {
-    inline constexpr auto REFRESH_INTERVAL = std::chrono::milliseconds(250);
+    inline constexpr auto RefreshInterval = std::chrono::milliseconds(250);
 }
 
 namespace gui {
@@ -18,8 +18,8 @@ namespace gui::net {
     using Clock = std::chrono::steady_clock;
 
     struct Update {
-        MatrixSnapshot snapshot;
-        std::optional<HistoryBatch> history{};
+        scene::MatrixSnapshot snapshot;
+        std::optional<scene::HistoryBatch> history{};
     };
 
     class SnapshotFeed {
@@ -34,8 +34,7 @@ namespace gui::net {
 
         [[nodiscard]] std::optional<Update> receive();
 
-        // Also asks for the actions of the followed agent, if there is one.
-        void requestIfDue(Clock::time_point now, const AgentHistory &history);
+        void requestIfDue(Clock::time_point now, const scene::AgentHistory &history);
 
         void retryLater();
 
@@ -45,8 +44,7 @@ namespace gui::net {
         std::unique_ptr<MatrixConnection> m_connection;
         std::future<Update> m_request;
         Clock::time_point m_nextRequest{Clock::now()};
-        bool m_restartHistory{false}; // After a cut, the server may have restarted: its numbers too.
-        // Only touched by the request in flight.
+        bool m_restartHistory{false};
         Clock::time_point m_nextHistory{};
         std::string m_historyError{};
     };

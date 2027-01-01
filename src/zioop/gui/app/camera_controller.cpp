@@ -81,21 +81,20 @@ namespace gui::app {
         m_camera.target = Vector3Add(m_camera.target, shift);
     }
 
-    void CameraController::arrive(const MatrixSnapshot &matrix) {
+    void CameraController::arrive(const scene::MatrixSnapshot &matrix) {
         centerOn(matrix);
-        m_arrival = -0.8f; // The loading screen still hides the game.
+        m_arrival = -0.8f;
         m_hurried = false;
         playArrival(0.0f);
     }
 
     void CameraController::playArrival(const float deltaTime) {
         m_hurried = m_hurried || (m_arrival > 0.0f && touched());
-        m_arrival += std::min(deltaTime, 0.05f) * (m_hurried ? 6.0f : 1.0f); // The first frames are slow.
+        m_arrival += std::min(deltaTime, 0.05f) * (m_hurried ? 6.0f : 1.0f);
 
         const float x = Clamp(m_arrival / ArrivalTime, 0.0f, 1.0f);
         const float t = x * x * (3.0f - 2.0f * x);
 
-        // Turns around the island and comes closer.
         const Vector3 last = Vector3Subtract(m_home.position, m_home.target);
         const float angle = std::atan2(last.z, last.x) + Lerp(75.0f * DEG2RAD, 0.0f, t);
         const float distance = Lerp(m_span * 0.7f + 30.0f, std::hypot(last.x, last.z), t);
@@ -116,11 +115,11 @@ namespace gui::app {
         m_arrival = ArrivalTime;
     }
 
-    void CameraController::centerOn(const MatrixSnapshot &matrix) {
-        const float span = static_cast<float>(std::max(matrix.width, matrix.height)) * zioop::CELL_SIZE;
+    void CameraController::centerOn(const scene::MatrixSnapshot &matrix) {
+        const float span = static_cast<float>(std::max(matrix.width, matrix.height)) * zioop::CellSize;
         m_camera.target = {
-            static_cast<float>(matrix.width - 1) * zioop::CELL_SIZE / 2.0f, 0.0f,
-            static_cast<float>(matrix.height - 1) * zioop::CELL_SIZE / 2.0f
+            static_cast<float>(matrix.width - 1) * zioop::CellSize / 2.0f, 0.0f,
+            static_cast<float>(matrix.height - 1) * zioop::CellSize / 2.0f
         };
         const float distance = std::max(span, 4.0f);
         m_camera.position = {

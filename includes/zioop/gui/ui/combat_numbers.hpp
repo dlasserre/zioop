@@ -1,10 +1,9 @@
 #pragma once
 
-#include "zioop/gui/frame_view.hpp"
-#include "zioop/gui/typography.hpp"
+#include "zioop/gui/render/frame_view.hpp"
+#include "zioop/gui/ui/typography.hpp"
 
 
 namespace gui::ui {
-    // Lost and gained life, written above the monsters while they fight.
-    void DrawCombatNumbers(const FrameView &view, const Typography &typography);
+    void drawCombatNumbers(const render::FrameView &view, const Typography &typography);
 }

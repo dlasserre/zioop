@@ -9,26 +9,30 @@ import std;
 
 
 namespace gui::render {
-    float Ramp(const float value, const float from, const float to) {
+    float ramp(const float value, const float from, const float to) {
         const float t = std::clamp((value - from) / (to - from), 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
 
-    float Wave(const float value, const float start, const float full, const float fade, const float end) {
-        return Ramp(value, start, full) * (1.0f - Ramp(value, fade, end));
+    float wave(const float value, const float start, const float full, const float fade, const float end) {
+        return ramp(value, start, full) * (1.0f - ramp(value, fade, end));
     }
 
-    Vector3 Around(const float angle, const float radius, const float height) {
+    Vector3 around(const float angle, const float radius, const float height) {
         return {std::cos(angle) * radius, height, std::sin(angle) * radius};
     }
 
-    std::vector<Vector3> BonePlaces(const FrameView &view, const scene::AgentMotion &motion, const Vector3 feet) {
+    float attackTime(const scene::AgentMotion &motion) {
+        const bool attacking = motion.animation >= 0 && motion.animation == motion.body->attackAnimation;
+        return attacking ? static_cast<float>(motion.frame) / 60.0f + motion.animationTimer : -1.0f;
+    }
+
+    std::vector<Vector3> bonePlaces(const FrameView &view, const scene::AgentMotion &motion, const Vector3 feet) {
         const auto &body = *motion.body;
-        // The pose is shared by all the monsters of the same kind: it is set again for each of them.
         view.creatures.setPose(body, FrameView::agentPose(motion));
         const Vector3 place = Vector3Add(feet, {0.0f, body.baseY * motion.growth, 0.0f});
         const Matrix world = MatrixMultiply(body.model.transform,
-                                            PlacementTransform(place, motion.facing, body.scale * motion.growth));
+                                            placementTransform(place, motion.facing, body.scale * motion.growth));
         std::vector<Vector3> points;
         for (int bone = 0; bone < body.model.boneCount; ++bone) {
             const Vector3 rest = body.model.bindPose[bone].translation;
@@ -37,11 +41,11 @@ namespace gui::render {
         return points;
     }
 
-    void DrawGlow(const FrameView &view, const Vector3 position, const float size, const Color color, const float strength) {
+    void drawGlow(const FrameView &view, const Vector3 position, const float size, const Color color, const float strength) {
         DrawBillboard(view.camera, view.assets.glow(), position, size, Fade(color, std::clamp(strength, 0.0f, 1.0f)));
     }
 
-    void DrawFlake(const Vector3 middle, const float size, const float spin, const Color color) {
+    void drawFlake(const Vector3 middle, const float size, const float spin, const Color color) {
         const Vector3 across = Vector3Scale({std::cos(spin), std::sin(spin * 1.7f) * 0.6f, std::sin(spin)}, size);
         const Vector3 along = Vector3Scale({-std::sin(spin * 0.6f), std::cos(spin * 1.3f), 0.5f * std::cos(spin)}, size * 0.7f);
         const auto corner = [&](const Vector3 offset) {
@@ -49,7 +53,6 @@ namespace gui::render {
         };
         rlBegin(RL_QUADS);
         rlColor4ub(color.r, color.g, color.b, color.a);
-        // Both sides: a flake shows its back half of the time.
         corner(across);
         corner(along);
         corner(Vector3Negate(across));
@@ -61,7 +64,7 @@ namespace gui::render {
         rlEnd();
     }
 
-    void DrawBand(const FrameView &view, const std::span<const Vector3> points, const std::span<const float> widths,
+    void drawBand(const FrameView &view, const std::span<const Vector3> points, const std::span<const float> widths,
                   const Color color) {
         const auto side = [&](const std::size_t i) {
             const Vector3 along = Vector3Subtract(points[std::min(i + 1, points.size() - 1)], points[i > 0 ? i - 1 : 0]);
@@ -89,10 +92,10 @@ namespace gui::render {
         rlSetTexture(0);
     }
 
-    void DrawGroundRing(const FrameView &view, const Vector3 center, const float radius, const float width, const Color color) {
+    void drawGroundRing(const FrameView &view, const Vector3 center, const float radius, const float width, const Color color) {
         constexpr int steps = 48;
         const auto corner = [&](const int step, const float r, const float v) {
-            Vector3 point = Vector3Add(center, Around(static_cast<float>(step) * 2.0f * PI / steps, r, 0.0f));
+            Vector3 point = Vector3Add(center, around(static_cast<float>(step) * 2.0f * PI / steps, r, 0.0f));
             point.y = view.terrain.heightAt(point.x, point.z) + 0.025f;
             rlTexCoord2f(0.5f, v);
             rlVertex3f(point.x, point.y, point.z);

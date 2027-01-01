@@ -1,8 +1,7 @@
-// Water of the fountain. fragTexCoord: position in the basin, in cells.
-uniform sampler2D texture0; // Mosaic at the bottom of the large basin.
-uniform vec4 basin;         // Radius, depth, half width of the stone in the middle, size of the lobes.
-uniform int number;         // 0: large basin, 1: bowl, 2: small bowl at the top.
-uniform vec2 turn;          // Sine and cosine of the angle of the fountain.
+uniform sampler2D texture0;
+uniform vec4 basin;
+uniform int number;
+uniform vec2 turn;
 
 const float PI = 3.14159265;
 
@@ -11,7 +10,6 @@ vec2 toLocal(vec2 p)
     return vec2(p.x * turn.y - p.y * turn.x, p.x * turn.x + p.y * turn.y);
 }
 
-// Distance to the nearest of "count" streams falling in a circle, and the number of this stream.
 vec2 stream(vec2 p, float count, float radius)
 {
     float slice = 2.0 * PI / count;
@@ -62,7 +60,6 @@ void main()
     float distance = length(toEye);
     vec3 view = toEye / distance;
 
-    // The ripples flatten out far away, where they would only flicker.
     float e = 0.0016 + distance * 0.00035;
     float h = heightAt(p);
     vec2 slope = vec2(heightAt(p + vec2(e, 0.0)) - h, heightAt(p + vec2(0.0, e)) - h) / e;
@@ -72,14 +69,13 @@ void main()
     vec3 eye = vec3(toLocal(view.xz), view.y).xzy;
     vec3 sun = vec3(toLocal(keyDirection.xz), keyDirection.y).xzy;
 
-    // Follows the look under the water, to the bottom, the edge or the stone in the middle.
     vec3 ray = refract(-eye, normal, 0.75);
     ray.y = min(ray.y, -0.05);
     float reach = basin.y / -ray.y;
     float edge = basin.x * (1.0 + basin.w * cos(8.0 * atan(p.y, p.x)));
     float a = dot(ray.xz, ray.xz), b = dot(p, ray.xz), c = r * r - edge * edge;
     float wall = (-b + sqrt(max(b * b - a * c, 0.0))) / max(a, 0.0001);
-    float middle = 1000.0; // The stone in the middle: square in the large basin, round in the bowls.
+    float middle = 1000.0;
     vec2 inverse = 1.0 / (ray.xz + vec2(equal(ray.xz, vec2(0.0))) * 0.0001);
     vec2 t1 = (-basin.z - p) * inverse, t2 = (basin.z - p) * inverse;
     float enter = max(min(t1.x, t2.x), min(t1.y, t2.y)), leave = min(max(t1.x, t2.x), max(t1.y, t2.y));
@@ -105,7 +101,6 @@ void main()
         if (number == 0) {
             vec2 uv = hit.xz / 0.610 + 0.5;
             color = toLinear(textureGrad(texture0, uv, dFdx(p) / 0.610, dFdy(p) / 0.610).rgb) * 1.15;
-            // A veil of dust and algae gathers against the stone.
             float dust = smoothstep(0.245, 0.30, length(hit.xz)) + smoothstep(basin.z + 0.035, basin.z, max(abs(hit.x), abs(hit.z)));
             color = mix(color, vec3(0.10, 0.105, 0.045), clamp(dust * 0.6 * cloud(hit.xz * 30.0) * 1.5, 0.0, 0.8));
         } else {
@@ -119,14 +114,12 @@ void main()
         color *= mix(0.55, 1.0, smoothstep(-basin.y, -basin.y + 0.05, hit.y));
     }
 
-    // The deeper, the greener.
     float travel = path + (number == 0 ? basin.y : 0.0) * 0.6;
     vec3 kept = exp(-travel * vec3(4.4, 1.7, 1.5));
     vec3 body = vec3(0.020, 0.105, 0.110) * (skyAmbient * 1.6 + keyColor * 0.5 * day * mix(0.5, 1.0, lit) + above * 0.5);
     color = color * kept + body * (1.0 - kept.r);
     color += vec3(0.010, 0.085, 0.090) * night * (number == 0 ? 1.0 : 0.6) * (0.7 + 0.5 * caustics(hit.xz));
 
-    // What is reflected: the sky, or the stone above the large basin.
     vec3 bounce = reflect(-eye, normal);
     bounce.y = max(abs(bounce.y), 0.02);
     vec3 sky = mix(fogColor * 0.9 + skyAmbient * 0.25, skyAmbient * 1.6, smoothstep(0.0, 0.7, bounce.y));
@@ -143,7 +136,6 @@ void main()
     float mirror = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
     color = mix(color, sky, mirror);
 
-    // Sparkles of the sun, and of the torches.
     float glint = max(dot(normal, normalize(sun + eye)), 0.0);
     color += keyColor * lit * (pow(glint, 380.0) * 3.0 + pow(glint, 60.0) * 0.04);
     for (int i = 0; i < min(pointCount, MAX_POINT_LIGHTS); i++) {
@@ -154,7 +146,6 @@ void main()
         color += pointColor[i] * fade * fade * pow(max(dot(normal, normalize(lamp + eye)), 0.0), 220.0) * 0.7;
     }
 
-    // White water where the streams fall, and a few bubbles drifting away.
     float bubbles = noise(p * 260.0 + time * 1.5) * 0.5 + noise(p * 520.0 - time * 2.0) * 0.5;
     float foam = 0.0;
     if (number == 0) {
@@ -167,7 +158,6 @@ void main()
     } else {
         foam = 0.7 * smoothstep(0.012, 0.002, abs(r - 0.063) + 0.010 * bubbles);
     }
-    // A thin line of light where the water touches the stone.
     foam = max(foam, 0.22 * smoothstep(0.006, 0.0, edge - r) * smoothstep(0.35, 0.65, cloud(p * 40.0 + time * 0.2)));
     vec3 white = vec3(0.72, 0.81, 0.83) * (0.65 + 0.5 * bubbles) * (skyAmbient * 1.1 + above + keyColor * 0.5 * day * lit);
     color = mix(color, white, clamp(foam, 0.0, 1.0) * 0.9);

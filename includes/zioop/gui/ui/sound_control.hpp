@@ -8,7 +8,6 @@ import std;
 
 
 namespace gui::ui {
-    // The little speaker beside the clock: a click cuts the sound, and a slider opens under the mouse.
     class SoundControl {
     public:
         void update(audio::SoundScape &sound, Vector2 place);

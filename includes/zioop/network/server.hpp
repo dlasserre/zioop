@@ -10,13 +10,13 @@
 import std;
 
 namespace network {
-    constexpr int MAX_MESSAGE_SIZE{255};
-    constexpr int MAX_MODEL_SIZE{64};
+    constexpr int MaxMessageSize{255};
+    constexpr int MaxModelSize{64};
 
     struct Request {
-        core::AgentId agent_id{0};
-        core::ClientId client_id{0};
-        std::optional<core::RequestId> request_id{};
+        core::AgentId agentId{0};
+        core::ClientId clientId{0};
+        std::optional<core::RequestId> requestId{};
         nlohmann::json body;
     };
 
@@ -38,15 +38,15 @@ namespace network {
 
         Server &operator=(Server &&) = delete;
 
-        void Start();
+        void start();
 
         void stop();
 
         void tick();
 
         std::expected<void, core::Error> validateAgent(
-            core::AgentId agent_id,
-            core::ClientId client_id
+            core::AgentId agentId,
+            core::ClientId clientId
         );
 
         using Handler = void (Server::*)(
@@ -168,11 +168,11 @@ namespace network {
                 return;
             }
             if (std::is_void_v<T>) {
-                connection.send(Protocol::encode(Protocol::ResponseType::OK, {}));
+                connection.send(Protocol::encode(Protocol::ResponseType::Ok, {}));
             } else {
                 connection.send(
                     Protocol::encode(
-                        Protocol::ResponseType::OK,
+                        Protocol::ResponseType::Ok,
                         withRequestId(serialize(*result), request)
                     )
                 );

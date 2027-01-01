@@ -1,9 +1,8 @@
 import { Socket } from "node:net";
 
-export const Message = { HELLO: 0, MOVE: 1, LOOK: 2, TAKE: 3, ATTACK: 5, BROADCAST: 6, INVENTORY: 7, RITUAL: 8, DISCONNECT: 9, INVOCATION: 12, GIVE: 13, HEAL: 14 } as const;
+export const Message = { HELLO: 0, MOVE: 1, LOOK: 2, TAKE: 3, ATTACK: 5, BROADCAST: 6, INVENTORY: 7, RITUAL: 8, DISCONNECT: 9, INVOCATION: 12, GIVE: 13, HEAL: 14, THINKING: 16 } as const;
 export const Response = { OK: 0, KO: 1, EVENT: 5 } as const;
 export const Direction = { NORTH: 0, SOUTH: 90, EAST: 180, WEST: 270 } as const;
-/** core::ErrorCode values that the client tells apart. */
 export const ErrorCode = { CELL_FULL: 21, CELL_OUT_OF_MATRIX: 25 } as const;
 export type GameReply = { ok: boolean; data: unknown; errorCode?: number };
 const MAX_PAYLOAD = 1024 * 1024;
@@ -74,6 +73,8 @@ export class GameConnection {
   private readonly socket = new Socket();
   private readonly decoder = new FrameDecoder();
   private readonly pending = new Map<number, Pending>();
+  private readonly notices = new Map<number, (accepted: boolean) => void>();
+  private noticeEchoed = false;
   private nextRequestId = 1;
   private failure: Error | undefined;
   private connected = false;
@@ -91,7 +92,13 @@ export class GameConnection {
             continue;
           }
           if (frame.type !== Response.OK && frame.type !== Response.KO) throw new Error(`Unknown response type ${frame.type}`);
-          const pending = this.claim(requestIdOf(frame.payload));
+          const requestId = requestIdOf(frame.payload);
+          const notice = this.claimNotice(frame.type, requestId);
+          if (notice) {
+            notice(frame.type === Response.OK);
+            continue;
+          }
+          const pending = this.claim(requestId);
           const reply: GameReply = { ok: frame.type === Response.OK, data: frame.type === Response.OK ? JSON.parse(frame.payload) : failureReason(frame.payload) };
           const errorCode = reply.ok ? undefined : errorCodeOf(frame.payload);
           if (errorCode !== undefined) reply.errorCode = errorCode;
@@ -131,7 +138,6 @@ export class GameConnection {
     const requestId = this.nextRequestId++;
     const frame = encode(type, { ...payload, requestId });
     return new Promise<GameReply>((resolve, reject) => {
-      // A timeout closes the connection: replaying a TAKE/RITUAL could apply it twice.
       const timeout = setTimeout(() => this.fail(new Error("Game response timed out; command outcome is unknown")), timeoutMs);
       const abort = () => this.fail(new Error("Game command cancelled"));
       this.pending.set(requestId, { resolve, reject, cleanup: () => {
@@ -143,10 +149,33 @@ export class GameConnection {
     });
   }
 
-  /** The server requires `reason`, a free text that it writes in its log. */
+  notify(type: number, payload: Record<string, unknown>, timeoutMs: number): Promise<boolean> {
+    if (!this.connected || this.failure) return Promise.resolve(false);
+    const requestId = this.nextRequestId++;
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => resolve(false), timeoutMs);
+      this.notices.set(requestId, (accepted) => {
+        clearTimeout(timeout);
+        resolve(accepted);
+      });
+      this.socket.write(encode(type, { ...payload, requestId }));
+    });
+  }
+
   close(reason = "Client stopped"): void {
     if (this.connected && !this.failure) this.socket.write(encode(Message.DISCONNECT, { reason }));
     this.fail(new Error("Game connection stopped"));
+  }
+
+  private claimNotice(type: number, requestId: number | undefined): ((accepted: boolean) => void) | undefined {
+    const id = requestId ?? (type === Response.KO && !this.noticeEchoed ? this.notices.keys().next().value : undefined);
+    if (id === undefined) return undefined;
+    const notice = this.notices.get(id);
+    if (notice) {
+      this.notices.delete(id);
+      this.noticeEchoed ||= requestId !== undefined;
+    }
+    return notice;
   }
 
   private claim(requestId: number | undefined): Pending {
@@ -182,6 +211,9 @@ export class GameConnection {
       entry.cleanup();
       entry.reject(error);
     }
+    const notices = [...this.notices.values()];
+    this.notices.clear();
+    for (const notice of notices) notice(false);
     this.socket.destroy();
     this.onDisconnect?.();
   }

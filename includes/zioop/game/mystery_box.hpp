@@ -20,7 +20,7 @@ namespace game {
         ) : m_id(id),
             m_boxType(type),
             m_resources(std::move(resources)),
-            m_expiresAt(now + LIFETIME) {
+            m_expiresAt(now + Lifetime) {
         }
 
         [[nodiscard]] core::BoxId getId() const {
@@ -42,10 +42,10 @@ namespace game {
         void open(Agent &agent, Clock::time_point now);
 
     private:
-        static constexpr auto LIFETIME = std::chrono::seconds{120};
+        static constexpr auto Lifetime = std::chrono::seconds{120};
 
         core::BoxId m_id{};
-        core::BoxType m_boxType = core::BoxType::COMMON;
+        core::BoxType m_boxType = core::BoxType::Common;
         Resources m_resources{};
         Clock::time_point m_expiresAt{};
     };

@@ -39,7 +39,7 @@ function rawFrame(type: number, text: string): Buffer {
   return Buffer.concat([header, body]);
 }
 
-async function fixture(t: TestContext, handler: (type: number, data: Record<string, unknown>, socket: Socket) => void) {
+async function fixture(t: TestContext, handler: (type: number, data: Record<string, unknown>, socket: Socket) => void, { thinking = false } = {}) {
   const sockets = new Set<Socket>();
   const server = createServer((socket) => {
     sockets.add(socket);
@@ -47,7 +47,10 @@ async function fixture(t: TestContext, handler: (type: number, data: Record<stri
     socket.on("error", () => {});
     const decoder = new FrameDecoder();
     socket.on("data", (chunk: Buffer) => {
-      for (const frame of decoder.push(chunk)) handler(frame.type, JSON.parse(frame.payload) as Record<string, unknown>, socket);
+      for (const frame of decoder.push(chunk)) {
+        if (frame.type === Message.THINKING && !thinking) socket.write(encode(1, "Unknown or unsupported message type"));
+        else handler(frame.type, JSON.parse(frame.payload) as Record<string, unknown>, socket);
+      }
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -70,14 +73,14 @@ async function directory(t: TestContext): Promise<string> {
 }
 
 test("binary protocol supports fragmented and coalesced UTF-8 frames", () => {
-  const first = encode(0, { message: "récolté" });
-  assert.equal(first.readUInt32BE(2), Buffer.byteLength(JSON.stringify({ message: "récolté" })));
-  const combined = Buffer.concat([first, encode(1, "refusé")]);
+  const first = encode(0, { message: "harvested ✓" });
+  assert.equal(first.readUInt32BE(2), Buffer.byteLength(JSON.stringify({ message: "harvested ✓" })));
+  const combined = Buffer.concat([first, encode(1, "refused ✗")]);
   const decoder = new FrameDecoder();
   const frames = [];
   for (const byte of combined) frames.push(...decoder.push(Buffer.from([byte])));
   assert.equal(frames.length, 2);
-  assert.deepEqual(JSON.parse(frames[0]!.payload), { message: "récolté" });
+  assert.deepEqual(JSON.parse(frames[0]!.payload), { message: "harvested ✓" });
   assert.equal(frames[1]!.type, 1);
   const bad = Buffer.alloc(6);
   bad.writeUInt32BE(2 * 1024 * 1024, 2);
@@ -85,7 +88,7 @@ test("binary protocol supports fragmented and coalesced UTF-8 frames", () => {
 });
 
 test("plans restrict actions and arguments", () => {
-  const decision = parseDecision(plan([["MOVE", "W"], ["TAKE", "pomme"], ["ATTACK", "#7"], ["LOOK", "north"]]));
+  const decision = parseDecision(plan([["MOVE", "W"], ["TAKE", "apple"], ["ATTACK", "#7"], ["LOOK", "north"]]));
   assert.deepEqual(gameCommand(decision.plan[0]!, 12), { type: 1, payload: { agentID: 12, direction: 270 } });
   assert.deepEqual(gameCommand(decision.plan[1]!, 12), { type: 3, payload: { agentID: 12, type: 0 } });
   assert.deepEqual(gameCommand(decision.plan[2]!, 12), { type: 5, payload: { agentID: 12, targetId: 7 } });
@@ -172,7 +175,7 @@ test("history paginates older events and persists actual replies", async (t) => 
 
 test("state follows server replies, rituals and events", () => {
   const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 3 } } });
-  assert.equal(applyReply(state, "MOVE", "E", { ok: false, data: "Unable to move agent" }).interrupt, "MOVE refusé");
+  assert.equal(applyReply(state, "MOVE", "E", { ok: false, data: "Unable to move agent" }).interrupt, "MOVE refused");
   assert.equal(state.maxX, null, "a refusal without an error code says nothing about the board");
   applyReply(state, "MOVE", "W", { ok: true, data: { agentId: 12, position: { x: 1, y: 3 } } });
   assert.equal(state.x, 1);
@@ -191,7 +194,7 @@ test("state follows server replies, rituals and events", () => {
   applyEvent(state, { type: "RottenResources", agentId: 12, resources: [2, 0] });
   assert.deepEqual(state.inventory, [2, 0, 0, 0]);
   assert.equal(applyEvent(state, { type: "Died", agentId: 99 }).died, false);
-  assert.equal(applyEvent(state, { type: "Message", agentId: 12, speakerId: 4, message: "salut", direction: 0 }).interrupt, "message reçu");
+  assert.equal(applyEvent(state, { type: "Message", agentId: 12, speakerId: 4, message: "hello", direction: 0 }).interrupt, "message received");
   assert.equal(applyEvent(state, { type: "Died", agentId: 12 }).died, true);
   assert.equal(state.alive, false);
 });
@@ -214,10 +217,10 @@ test("the client uses the error codes of core::ErrorCode", () => {
 for (const [side, axis, other] of [["E", "maxX", "maxY"], ["S", "maxY", "maxX"]] as const) {
   test(`the ${side === "E" ? "east" : "south"} edge is known from the first refusal`, () => {
     const state = at(2, 2);
-    assert.equal(applyReply(state, "MOVE", side, EDGE).interrupt, "MOVE refusé");
+    assert.equal(applyReply(state, "MOVE", side, EDGE).interrupt, "MOVE refused");
     assert.equal(state[axis], 2);
     assert.equal(state[other], null);
-    assert.equal(state.recent.at(-1), `MOVE ${side} KO: Cell out of matrix (bord de carte)`);
+    assert.equal(state.recent.at(-1), `MOVE ${side} failed: Cell out of matrix (map edge)`);
     assert.match(renderState(state, 5, null), side === "E" ? /x max 2, y max \?/ : /x max \?, y max 2/);
     const ally = allyState(state, 13, 1, 1);
     assert.deepEqual([ally.maxX, ally.maxY], [state.maxX, state.maxY], "an invoked ally knows the same edges");
@@ -228,7 +231,7 @@ test("the north and west edges are named, and leave the size of the board unknow
   const state = at(0, 0);
   for (const side of ["N", "W"]) {
     applyReply(state, "MOVE", side, EDGE);
-    assert.match(state.recent.at(-1)!, /\(bord de carte\)$/);
+    assert.match(state.recent.at(-1)!, /\(map edge\)$/);
   }
   assert.deepEqual([state.x, state.y, state.maxX, state.maxY], [0, 0, null, null]);
 });
@@ -238,8 +241,8 @@ test("a full cell never changes the size of the board", () => {
   for (const y of [2, 3]) {
     applyReply(state, "MOVE", "S", moved(2, y));
     for (const side of ["E", "S", "N", "W", "E"]) {
-      assert.equal(applyReply(state, "MOVE", side, FULL).interrupt, "MOVE refusé");
-      assert.equal(state.recent.at(-1), `MOVE ${side} KO: Cell full (case pleine)`);
+      assert.equal(applyReply(state, "MOVE", side, FULL).interrupt, "MOVE refused");
+      assert.equal(state.recent.at(-1), `MOVE ${side} failed: Cell full (cell full)`);
     }
   }
   assert.deepEqual([state.maxX, state.maxY], [null, null]);
@@ -254,10 +257,10 @@ test("a ritual in progress, an unknown agent and other errors never change the s
     const state = at(2, 2);
     for (const y of [2, 3]) {
       applyReply(state, "MOVE", "S", moved(2, y));
-      for (const side of ["E", "S"]) assert.equal(applyReply(state, "MOVE", side, { ok: false, data, errorCode }).interrupt, "MOVE refusé");
+      for (const side of ["E", "S"]) assert.equal(applyReply(state, "MOVE", side, { ok: false, data, errorCode }).interrupt, "MOVE refused");
     }
     assert.deepEqual([state.maxX, state.maxY], [null, null], data);
-    assert.equal(state.recent.at(-1), `MOVE S KO: ${data}`, "the AI reads the reason of the server");
+    assert.equal(state.recent.at(-1), `MOVE S failed: ${data}`, "the AI reads the reason of the server");
   }
 });
 
@@ -278,9 +281,9 @@ test("a refused MOVE costs no other command, and the AI is told what it means", 
     await runAgent({ connection, brain: brain([plan([["RITUAL"]]), plan([["MOVE", "E"], ["INVOCATION"]])], prompts),
       journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory, maxDecisions: 3, signal: new AbortController().signal, log: () => {} });
     assert.deepEqual(sent, [Message.HELLO, Message.LOOK, Message.RITUAL, Message.MOVE], "no LOOK after the refusal, and the rest of the plan is dropped");
-    assert.match(prompts[2]!, /rappel car: MOVE refusé/);
+    assert.match(prompts[2]!, /called because: MOVE refused/);
     assert.match(prompts[2]!, full ? /x max \?, y max \?/ : /x max 2, y max \?/);
-    assert.match(prompts[2]!, full ? /MOVE E KO: Cell full \(case pleine\)/ : /MOVE E KO: Cell out of matrix \(bord de carte\)/);
+    assert.match(prompts[2]!, full ? /MOVE E failed: Cell full \(cell full\)/ : /MOVE E failed: Cell out of matrix \(map edge\)/);
     connection.close();
   }
 });
@@ -313,8 +316,8 @@ test("an invoked ally gets its own state and shows up in the team line", () => {
   assert.equal(leader.inventory[0], 0);
   const look = applyReply(leader, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], agents: [{ id: 13, level: 1, health: 100 }] }] } });
   assert.equal(look.interrupt, null);
-  assert.match(renderState(leader, 3, null, [leader, ally]), /agent=#12 .*\n[\s\S]*équipe: #13 niv1 pv100 en 5,6/);
-  assert.match(renderState(ally, 3, null, [leader, ally]), /équipe: #12 niv1/);
+  assert.match(renderState(leader, 3, null, [leader, ally]), /agent=#12 .*\n[\s\S]*team: #13 lvl1 hp100 at 5,6/);
+  assert.match(renderState(ally, 3, null, [leader, ally]), /team: #12 lvl1/);
 });
 
 test("LOOK feeds known resources, agents and the compact prompt", () => {
@@ -329,7 +332,7 @@ test("LOOK feeds known resources, agents and the compact prompt", () => {
   applyReply(state, "ATTACK", "7", { ok: true, data: { agentId: 12, targetId: 7, killed: 0 } });
   assert.equal(state.kills, 1);
   const prompt = renderState(state, 5, "test");
-  assert.match(prompt, /pos=2,2 niv=1/);
+  assert.match(prompt, /pos=2,2 lvl=1/);
   assert.match(prompt, /2,1:c/);
   assert.match(prompt, /@/);
   assert.ok(prompt.length < 1500, `prompt too long: ${prompt.length}`);
@@ -339,10 +342,10 @@ test("a TAKE answered OK without a resource counts as a refusal", () => {
   const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
   applyReply(state, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], resources: [{ type: 0 }, { type: 0 }, { type: 1 }] }] } });
   const outcome = applyReply(state, "TAKE", "a", { ok: true, data: { taken: false, inventory: { resources: [{ type: 2, quantity: 1 }] } } });
-  assert.equal(outcome.interrupt, "TAKE refusé");
+  assert.equal(outcome.interrupt, "TAKE refused");
   assert.deepEqual(state.inventory, [0, 0, 1, 0]);
   assert.deepEqual(state.resources.get("2,2"), [1]);
-  assert.match(state.recent.at(-1)!, /TAKE a KO/);
+  assert.match(state.recent.at(-1)!, /TAKE a failed/);
 });
 
 test("a refused TAKE forgets the resource only when the server no longer finds it", () => {
@@ -355,7 +358,7 @@ test("a refused TAKE forgets the resource only when the server no longer finds i
   for (const [reason, expected] of cases) {
     const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
     applyReply(state, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], resources: [{ type: 0 }, { type: 0 }, { type: 1 }] }] } });
-    assert.equal(applyReply(state, "TAKE", "a", { ok: false, data: reason }).interrupt, "TAKE refusé");
+    assert.equal(applyReply(state, "TAKE", "a", { ok: false, data: reason }).interrupt, "TAKE refused");
     assert.deepEqual(state.resources.get("2,2"), expected, reason);
     assert.ok(state.recent.at(-1)!.includes(reason));
   }
@@ -368,10 +371,10 @@ test("ATTACK statuses separate kills, hits and refusals", () => {
     return applyReply(state, "ATTACK", "7", { ok: true, data: { targetId: 7, killed } }).interrupt;
   };
   assert.equal(attack(6), null);
-  assert.match(state.recent.at(-1)!, /touché/);
+  assert.match(state.recent.at(-1)!, /hit/);
   assert.equal(state.kills, 0);
   for (const [status, known] of [[1, true], [2, false], [3, true], [4, false], [5, true], [7, false], [42, true]] as const) {
-    assert.equal(attack(status), "ATTACK refusé");
+    assert.equal(attack(status), "ATTACK refused");
     assert.equal(state.agents.has(7), known);
   }
   assert.equal(state.kills, 0);
@@ -384,7 +387,7 @@ test("GIVE uses the server field and only spends a resource when it is given", (
   assert.deepEqual(gameCommand({ action: "GIVE", arg: "7:w" }, 12), { type: 13, payload: { agentID: 12, target: 7, type: 3 } });
   const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
   state.inventory = [0, 0, 0, 2];
-  assert.equal(applyReply(state, "GIVE", "7:w", { ok: true, data: { targetId: 7, status: 1, resource: 3 } }).interrupt, "GIVE refusé");
+  assert.equal(applyReply(state, "GIVE", "7:w", { ok: true, data: { targetId: 7, status: 1, resource: 3 } }).interrupt, "GIVE refused");
   assert.deepEqual(state.inventory, [0, 0, 0, 2]);
   assert.equal(applyReply(state, "GIVE", "7:w", { ok: true, data: { targetId: 7, status: 0, resource: 3 } }).interrupt, null);
   assert.deepEqual(state.inventory, [0, 0, 0, 1]);
@@ -393,18 +396,18 @@ test("GIVE uses the server field and only spends a resource when it is given", (
 test("LOOK refreshes the agent's own health", () => {
   const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
   applyReply(state, "LOOK", "N", { ok: true, data: { cells: [{ position: [2, 2], agents: [{ id: 12, level: 1, health: 64 }] }] } });
-  assert.match(renderState(state, 5, null), /pv=64/);
+  assert.match(renderState(state, 5, null), /hp=64/);
 });
 
 test("instructions state the current rules and only existing actions", () => {
-  assert.match(GAME_INSTRUCTIONS, /niveau 1 = 8,4,2,1 ; niveau 2 = 14,6,4,2 ; niveau 3 = 22,9,6,3/);
-  assert.match(GAME_INSTRUCTIONS, /niveau 1 = 16,8,4,0 ;/);
+  assert.match(GAME_INSTRUCTIONS, /level 1 = 8,4,2,1 ; level 2 = 14,6,4,2 ; level 3 = 22,9,6,3/);
+  assert.match(GAME_INSTRUCTIONS, /level 1 = 16,8,4,0 ;/);
   assert.match(GAME_INSTRUCTIONS, /RECRUIT = /);
-  assert.match(GAME_INSTRUCTIONS, /quel que soit son niveau/);
-  assert.match(GAME_INSTRUCTIONS, /5 s x \(niveau actuel\+1\)/);
+  assert.match(GAME_INSTRUCTIONS, /whatever its level/);
+  assert.match(GAME_INSTRUCTIONS, /5 s x \(current level\+1\)/);
   assert.doesNotMatch(GAME_INSTRUCTIONS, /DISCONNECT/);
-  assert.match(GAME_INSTRUCTIONS, /La victoire est détectée par le client, qui arrête la partie seul/);
-  assert.match(GAME_INSTRUCTIONS, /Un seul rappel par attaquant tant que tu n'as pas changé de case/);
+  assert.match(GAME_INSTRUCTIONS, /Victory is detected by the client, which stops the game by itself/);
+  assert.match(GAME_INSTRUCTIONS, /Only one call per attacker as long as you have not changed cell/);
 });
 
 test("config reads the fixed decision time in seconds", () => {
@@ -541,7 +544,7 @@ test("auto-take leaves the inventory available until the agent orders a ritual",
   assert.equal(state.level, 2);
   assert.deepEqual(sent, [Message.HELLO, Message.LOOK, Message.MOVE, Message.LOOK, Message.MOVE, Message.LOOK, Message.TAKE, Message.MOVE, Message.LOOK, Message.RITUAL]);
   assert.equal(prompts.length, 2);
-  assert.match(prompts[1]!, /rituel terminé, niveau 2/);
+  assert.match(prompts[1]!, /ritual completed, level 2/);
   assert.match(prompts[1]!, /Remember the fruit/);
   const session = JSON.parse(await readFile(join(runDirectory, "session.json"), "utf8"));
   assert.equal(session.status, "stopped");
@@ -576,7 +579,7 @@ for (const automatic of [false, true]) {
       signal: new AbortController().signal, log: () => {} });
     assert.ok(sent.includes(Message.TAKE));
     assert.ok(!sent.includes(Message.INVOCATION));
-    assert.match(prompts[1]!, /rappel car: TAKE refusé/);
+    assert.match(prompts[1]!, /called because: TAKE refused/);
   });
 }
 
@@ -650,8 +653,8 @@ test("an INVOCATION starts a second decision loop that drives the ally in parall
   assert.ok(sent.some((entry) => entry.type === Message.MOVE && entry.agent === 13));
   const allyPrompt = prompts.find((prompt) => prompt.startsWith("agent=#13"));
   assert.ok(allyPrompt);
-  assert.match(allyPrompt, /tu viens d'être invoqué/);
-  assert.match(allyPrompt, /équipe: #12/);
+  assert.match(allyPrompt, /you have just been summoned/);
+  assert.match(allyPrompt, /team: #12/);
   const session = JSON.parse(await readFile(join(runDirectory, "session.json"), "utf8"));
   assert.equal(session.status, "decision_limit");
   assert.deepEqual(session.team.map((member: { agentId: number }) => member.agentId), [12, 13]);
@@ -660,22 +663,22 @@ test("an INVOCATION starts a second decision loop that drives the ally in parall
 test("a series of hits calls the AI back once per attacker and keeps one history line", () => {
   const state = initialState({ ok: true, data: { agentId: 12, position: { x: 2, y: 2 } } });
   const hit = (attackerId: number, health: unknown, agentId = 12) => applyEvent(state, { type: "Damage", agentId, attackerId, health }).interrupt;
-  assert.equal(hit(7, 98), "attaqué par #7");
+  assert.equal(hit(7, 98), "attacked by #7");
   assert.equal(hit(7, 96), null);
   assert.equal(hit(7, 94), null);
   assert.equal(state.health, 94);
-  assert.deepEqual(state.recent, ["attaqué par #7 (pv 94)"]);
-  assert.equal(hit(8, 92), "attaqué par #8");
+  assert.deepEqual(state.recent, ["attacked by #7 (hp 94)"]);
+  assert.equal(hit(8, 92), "attacked by #8");
   assert.equal(hit(7, 90), null);
-  assert.equal(hit(7, "beaucoup"), null);
+  assert.equal(hit(7, "plenty"), null);
   assert.equal(hit(7, -1), null);
   assert.equal(hit(9, 10, 99), null);
   assert.equal(state.health, 90);
-  assert.match(renderState(state, 5, null), /pv=90/);
+  assert.match(renderState(state, 5, null), /hp=90/);
   const victory = applyEvent(state, { type: "Victory", agentId: 12 });
   assert.equal(victory.won, true);
   assert.equal(state.alive, true);
-  assert.equal(state.recent.at(-1), "VICTOIRE");
+  assert.equal(state.recent.at(-1), "VICTORY");
 });
 
 test("repeated hits interrupt one plan only, until the agent leaves the cell", async (t) => {
@@ -703,9 +706,9 @@ test("repeated hits interrupt one plan only, until the agent leaves the cell", a
   const move = sent.indexOf(Message.MOVE);
   assert.equal(count(0, move), 4, "1 step for the interrupted plan, then the 3 steps of the next one");
   assert.equal(count(move, sent.length), 1, "after a move, the same attacker interrupts again");
-  assert.match(prompts[1]!, /rappel car: attaqué par #7/);
-  assert.match(prompts[2]!, /rappel car: plan terminé/);
-  assert.match(prompts[2]!, /pv=92/);
+  assert.match(prompts[1]!, /called because: attacked by #7/);
+  assert.match(prompts[2]!, /called because: plan completed/);
+  assert.match(prompts[2]!, /hp=92/);
 });
 
 test("a queued hit does not overwrite the health restored by HEAL", async (t) => {
@@ -775,7 +778,6 @@ test("one Victory stops every agent of the team", async (t) => {
     if (type === Message.LOOK) reply({ agentId: data.agentID, cells: [] });
     if (type === Message.INVOCATION) reply({ agentId: 12, spawnedAgentId: 13, position: [4, 4] });
     if (type === Message.INVENTORY) {
-      // Only the leader receives the event here: the ally has to stop as well.
       socket.write(encode(5, { type: "Victory", agentId: 12 }));
       reply({ agentId: data.agentID, resources: [] });
     }
@@ -785,7 +787,7 @@ test("one Victory stops every agent of the team", async (t) => {
       await delay(50);
       return { text: plan([["MOVE", "E"]]), usage: null };
     }
-    return { text: prompt.includes("équipe: #13") ? plan([["INVENTORY"]]) : plan([["INVOCATION"]]), usage: null };
+    return { text: prompt.includes("team: #13") ? plan([["INVENTORY"]]) : plan([["INVOCATION"]]), usage: null };
   } };
   const runDirectory = await directory(t);
   await runAgent({ connection, brain: team, journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory,
@@ -850,18 +852,18 @@ test("RECRUIT collects for a reinforcement, even at the top level, until the tea
   assert.deepEqual(wantedHere(state), [], "nothing to collect at the top level without RECRUIT");
   state.objective = "RECRUIT";
   assert.deepEqual(wantedHere(state), [0], "an invocation needs no water");
-  assert.match(renderState(state, 3, null), /manque=niveau max renfort=a16 c8 m4 w0 /);
+  assert.match(renderState(state, 3, null), /missing=max level reinforcement=a16 c8 m4 w0 /);
   state.inventory = [16, 8, 4, 0];
   assert.equal(objectiveMove(state, "RECRUIT", none, null), null);
-  assert.match(renderState(state, 3, null), /renfort=possible /);
+  assert.match(renderState(state, 3, null), /reinforcement=possible /);
   for (const id of [2, 3, 4]) {
     applyReply(state, "INVOCATION", "", { ok: true, data: { agentId: 1, spawnedAgentId: id, position: [0, id] } });
   }
   assert.equal(objectiveMove(state, "RECRUIT", none, null), null);
-  assert.match(renderState(state, 3, null), /renfort=équipe complète /);
+  assert.match(renderState(state, 3, null), /reinforcement=team complete /);
   const ally = allyState(state, 2, 0, 2);
   applyEvent(ally, { type: "Died", agentId: 2 });
-  assert.match(renderState(state, 3, null), /renfort=a16 c8 m4 w0 /, "a dead ally leaves a place");
+  assert.match(renderState(state, 3, null), /reinforcement=a16 c8 m4 w0 /, "a dead ally leaves a place");
 });
 
 test("FIGHT joins allies on a stronger foe only when their levels add up to its level", () => {
@@ -904,10 +906,9 @@ test("the client does not invoke beyond four living agents", async (t) => {
   await runAgent({ connection, brain: recruiter, journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory,
     maxDecisions: 30, signal: new AbortController().signal, log: () => {} });
   assert.equal(invocations, 3);
-  assert.ok(prompts.some((prompt) => prompt.includes("rappel car: équipe complète")));
+  assert.ok(prompts.some((prompt) => prompt.includes("called because: team complete")));
 });
 
-/** A 6 x 6 board that refuses two commands at the same time. */
 async function board(t: TestContext, onMove: (count: number, socket: Socket) => object[] = () => []) {
   const sent: { type: number; x: number; y: number }[] = [];
   let x = 0;
@@ -957,7 +958,7 @@ test("the agent follows its objective while the AI thinks, then goes to the cell
   const orders = sent.map(({ type }, index) => (type === Message.INVENTORY ? index : -1)).filter((index) => index >= 0);
   assert.deepEqual(sent.slice(0, orders[0]).map(({ type }) => type), [Message.HELLO, Message.LOOK], "no objective yet: it waits");
   assert.ok(sent.slice(orders[0]).filter(({ type }) => type === Message.MOVE).length >= 3, "it moves during the second call");
-  assert.match(prompts[1]!, /objectif en cours: EXPLORE/);
+  assert.match(prompts[1]!, /current objective: EXPLORE/);
   assert.match(prompts[1]!, /pos=0,0/);
   assert.deepEqual([state.x, state.y], [1, 0], "MOVE E was written for 0,0");
   assert.equal(sent.at(-1)!.type, Message.INVENTORY, "NONE: nothing moves during the third call");
@@ -972,8 +973,8 @@ test("an enemy met while the AI thinks cancels the outdated plan", async (t) => 
     journal, runDirectory, maxDecisions: 3, signal: new AbortController().signal, log: () => {} });
   assert.equal(sent.filter(({ type }) => type === Message.MOVE).length, 2, "it stops next to the enemy");
   assert.ok(!sent.some(({ type }) => type === Message.BROADCAST));
-  assert.match(prompts[2]!, /rappel car: agents sur ta case: #7/);
-  assert.ok((await readJournal(journal.path)).some(({ response }) => (response.data as { dropped?: string }).dropped === "agents sur ta case: #7"));
+  assert.match(prompts[2]!, /called because: agents on your cell: #7/);
+  assert.ok((await readJournal(journal.path)).some(({ response }) => (response.data as { dropped?: string }).dropped === "agents on your cell: #7"));
 });
 
 test("a message heard while the AI thinks lets the first step through, then calls it back", async (t) => {
@@ -986,7 +987,7 @@ test("a message heard while the AI thinks lets the first step through, then call
   await runAgent({ connection, brain: slowBrain([goal("EXPLORE", [["INVENTORY"]]), goal("NONE", [["INVENTORY"], ["INVENTORY"]])], prompts),
     journal: new Journal(join(runDirectory, "history.jsonl")), runDirectory, maxDecisions: 3, signal: new AbortController().signal, log: () => {} });
   assert.equal(sent.filter(({ type }) => type === Message.INVENTORY).length, 2);
-  assert.match(prompts[2]!, /rappel car: message reçu/);
+  assert.match(prompts[2]!, /called because: message received/);
 });
 
 test("an empty plan follows the objective for 8 moves, then calls the AI back", async (t) => {
@@ -996,7 +997,7 @@ test("an empty plan follows the objective for 8 moves, then calls the AI back", 
   await runAgent({ connection, brain: brain([goal("EXPLORE")], prompts), journal: new Journal(join(runDirectory, "history.jsonl")),
     runDirectory, maxDecisions: 2, signal: new AbortController().signal, log: () => {} });
   assert.ok(sent.filter(({ type }) => type === Message.MOVE).length >= 8);
-  assert.match(prompts[1]!, /rappel car: objectif EXPLORE poursuivi/);
+  assert.match(prompts[1]!, /called because: objective EXPLORE pursued/);
 });
 
 for (const cause of ["AI", "connection"] as const) {
@@ -1068,7 +1069,6 @@ test("FIGHT and FLEE choose their moves from the foes seen recently", () => {
 const STEPS: Record<number, [number, number]> = { 0: [0, -1], 90: [0, 1], 180: [1, 0], 270: [-1, 0] };
 type Foe = { x: number; y: number; level: number; health: number; ritual?: boolean };
 
-/** A 6 x 6 board with one foe, #7. It refuses two commands at the same time. */
 async function arena(t: TestContext, foe: Foe, self: { x: number; y: number; level?: number; health?: number; water?: number },
   onCommand: (type: number, count: number, socket: Socket) => void = () => {}) {
   const me = { level: 1, health: 100, water: 0, ...self };
@@ -1138,7 +1138,7 @@ test("FIGHT keeps hitting the foe while the AI thinks, then until it falls", asy
   assert.ok(sent.slice(orders).filter(({ type }) => type === Message.ATTACK).length > 20);
   assert.ok(!sent.slice(0, orders).some(({ type }) => type === Message.ATTACK), "the AI has not chosen to fight yet");
   assert.ok(prompts.length <= 5);
-  const shown = prompts.slice(2).map((prompt) => /#7 niv1 pv(\d+) en 0,0 \(vu il y a (\d+) act/.exec(prompt)).filter((found) => found !== null);
+  const shown = prompts.slice(2).map((prompt) => /#7 lvl1 hp(\d+) at 0,0 \(seen (\d+) act/.exec(prompt)).filter((found) => found !== null);
   assert.ok(shown.length > 0);
   for (const [, health, age] of shown) assert.ok(Number(health) < 100 && Number(age) <= 1, "the AI reads the current health of its target");
 });
@@ -1212,7 +1212,7 @@ test("NONE with an empty plan waits and watches, for the price of one call", asy
   assert.ok(performance.now() - start >= 3500);
   assert.equal(count(Message.MOVE), 0);
   assert.equal(count(Message.LOOK), 6, "the first one, then one per second");
-  assert.match(prompts[1]!, /rappel car: attente terminée/);
+  assert.match(prompts[1]!, /called because: wait finished/);
   assert.equal(state.recent.filter((line) => line.startsWith("LOOK")).length, 1);
 });
 
@@ -1222,7 +1222,7 @@ test("waiting ends as soon as someone comes", async (t) => {
   const start = performance.now();
   const { prompts } = await play(t, connection, [goal("NONE"), goal("NONE", [["INVENTORY"]])], 2, 5);
   assert.ok(performance.now() - start < 3000);
-  assert.match(prompts[1]!, /rappel car: agents sur ta case: #7/);
+  assert.match(prompts[1]!, /called because: agents on your cell: #7/);
 });
 
 test("a surrounded agent waits instead of calling the AI for nothing", async (t) => {
@@ -1271,7 +1271,7 @@ test("an agent met by a stronger foe runs while the AI thinks, and drops the out
   assert.equal(count(Message.ATTACK) + count(Message.BROADCAST), 0);
   assert.ok(sent.some(({ type }) => type === Message.MOVE));
   assert.equal(Math.abs(me.x - 2) + Math.abs(me.y - 2), 4);
-  assert.match(prompts[2]!, /rappel car: .*fuite devant #7, plus fort que toi/);
+  assert.match(prompts[2]!, /called because: .*fleeing from #7, stronger than you/);
 });
 
 test("an attacker that comes out of its ritual stronger is no longer hit back", async (t) => {
@@ -1298,4 +1298,120 @@ test("an agent hit back at 30 % of its health drinks first", async (t) => {
   assert.equal(count(Message.HEAL), 1);
   assert.equal(me.health, 78);
   assert.ok(sent.findIndex(({ type }) => type === Message.HEAL) <sent.findIndex(({ type }) => type === Message.ATTACK));
+});
+
+type Command = { type: number; agentID: unknown; thinking?: unknown };
+
+async function studio(t: TestContext, notice: "ok" | "old" | "refused" | "silent", onNotice: (thinking: boolean, socket: Socket) => void = () => {}) {
+  const sent: Command[] = [];
+  const connection = await fixture(t, (type, data, socket) => {
+    if (type === Message.DISCONNECT) return;
+    sent.push({ type, agentID: data.agentID, thinking: data.thinking });
+    if (type === Message.THINKING) {
+      const probe = sent.filter((command) => command.type === Message.THINKING).length === 1;
+      if (notice === "old") socket.write(encode(1, "Unknown or unsupported message type"));
+      else if (probe || notice === "ok") socket.write(encode(0, { requestId: data.requestId, agentId: data.agentID, thinking: data.thinking }));
+      else if (notice === "refused") socket.write(encode(1, { requestId: data.requestId, agentId: data.agentID, message: "Agent not found" }));
+      onNotice(data.thinking === true, socket);
+      return;
+    }
+    const invocation = type === Message.INVOCATION ? { spawnedAgentId: 2, position: [1, 1] } : {};
+    setTimeout(() => socket.write(encode(0, { requestId: data.requestId, agentId: data.agentID ?? 1, position: { x: 0, y: 0 }, resources: [], cells: [], ...invocation })), 2);
+  }, { thinking: true });
+  const notices = (agentID: number) => sent.filter((command) => command.type === Message.THINKING && command.agentID === agentID).map((command) => command.thinking);
+  return { connection, sent, notices };
+}
+
+async function run(t: TestContext, connection: GameConnection, brainUnderTest: Brain, maxDecisions: number, signal = new AbortController().signal) {
+  const runDirectory = await directory(t);
+  const journal = new Journal(join(runDirectory, "history.jsonl"));
+  await runAgent({ connection, brain: brainUnderTest, journal, runDirectory, maxDecisions, signal, log: () => {} });
+  await delay(30);
+  return readJournal(journal.path);
+}
+
+test("every call to the AI is framed by THINKING, for each agent of the team", async (t) => {
+  const { connection, sent, notices } = await studio(t, "ok");
+  let recruited = false;
+  const recruiter: Brain = { ...brain([]), async decide(prompt) {
+    await delay(20);
+    const first = prompt.startsWith("agent=#1 ") && !recruited;
+    if (first) recruited = true;
+    return { text: plan([[first ? "INVOCATION" : "INVENTORY"]]), usage: null };
+  } };
+  const history = await run(t, connection, recruiter, 4);
+  assert.deepEqual(sent.slice(0, 2).map((command) => command.type), [Message.HELLO, Message.THINKING], "asked before any other command");
+  const calls = [notices(1).slice(1), notices(2)];
+  assert.equal(calls.flat().length, 8, "one pair for each of the 4 calls");
+  assert.deepEqual(notices(1)[0], false);
+  for (const own of calls) {
+    assert.ok(own.length >= 2);
+    assert.deepEqual(own, own.map((_, index) => index % 2 === 0));
+  }
+  const decided = sent.findIndex((command) => command.type === Message.INVOCATION);
+  assert.deepEqual(sent.slice(0, decided).filter((command) => command.type === Message.THINKING && command.agentID === 1).at(-1)?.thinking, false);
+  assert.ok(!history.some(({ command }) => command === "THINKING"));
+});
+
+test("a server that predates THINKING is asked once, and its bare refusal is not taken for another reply", async (t) => {
+  const { connection, sent, notices } = await studio(t, "old");
+  const history = await run(t, connection, brain([plan([["INVENTORY"], ["INVENTORY"]]), plan([["INVENTORY"]])]), 2);
+  assert.deepEqual(notices(1), [false]);
+  assert.equal(sent.filter((command) => command.type === Message.INVENTORY).length, 3);
+  assert.ok(history.every(({ response }) => response.ok));
+});
+
+for (const answer of ["refused", "silent"] as const) {
+  test(`THINKING ${answer} during the game neither delays nor stops anything`, async (t) => {
+    const { connection, sent, notices } = await studio(t, answer);
+    const started = performance.now();
+    const history = await run(t, connection, brain([plan([["INVENTORY"]]), plan([["INVENTORY"]])]), 2);
+    assert.ok(performance.now() - started < 900, "nothing waits for the reply");
+    assert.deepEqual(notices(1), [false, true, false, true, false]);
+    assert.equal(sent.filter((command) => command.type === Message.INVENTORY).length, 2);
+    assert.ok(history.every(({ response }) => response.ok));
+  });
+}
+
+for (const end of ["failure", "timeout", "stop"] as const) {
+  test(`THINKING ends after a ${end} of the call to the AI`, async (t) => {
+    const { connection, notices } = await studio(t, "ok");
+    const stop = new AbortController();
+    const broken: Brain = { ...brain([]), async decide(_prompt, signal) {
+      if (end === "failure") throw new Error("model failed");
+      if (end === "timeout") throw new DOMException("too slow", "TimeoutError");
+      setTimeout(() => stop.abort(new Error("stop")), 20);
+      await delay(5000, undefined, { signal });
+      throw new Error("not stopped");
+    } };
+    await assert.rejects(run(t, connection, broken, 1, stop.signal));
+    await delay(30);
+    assert.deepEqual(notices(1), [false, true, false]);
+  });
+}
+
+for (const event of ["Died", "Victory"] as const) {
+  test(`THINKING ends when the ${event} event comes while the AI thinks`, async (t) => {
+    const { connection, sent, notices } = await studio(t, "ok", (thinking, socket) => {
+      if (thinking) socket.write(encode(5, { type: event, agentId: 1 }));
+    });
+    const slow = slowBrain([plan([["INVENTORY"]])], [], 40);
+    await run(t, connection, slow, 3);
+    assert.deepEqual(notices(1), [false, true, false]);
+    assert.equal(sent.filter((command) => command.type === Message.HELLO).length, 1);
+  });
+}
+
+test("a bare refusal that comes late still goes to THINKING, not to the command in progress", async (t) => {
+  let refuse = () => {};
+  const connection = await fixture(t, (type, data, socket) => {
+    if (type === Message.DISCONNECT) return;
+    if (type === Message.THINKING) refuse = () => socket.write(encode(1, "Unknown or unsupported message type"));
+    else {
+      refuse();
+      socket.write(encode(0, { requestId: data.requestId, agentId: 1 }));
+    }
+  }, { thinking: true });
+  assert.equal(await connection.notify(Message.THINKING, { agentID: 1, thinking: false }, 20), false);
+  assert.equal((await connection.request(Message.INVENTORY, { agentID: 1 }, 500, new AbortController().signal)).ok, true);
 });

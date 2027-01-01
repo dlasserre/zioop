@@ -10,7 +10,6 @@ out vec4 finalColor;
 
 void main()
 {
-    // Same cut-out as lit.fs, so leaves cast the shadow of leaves.
     if (texture(texture0, fragTexCoord).a * colDiffuse.a * fragColor.a < 0.4) {
         discard;
     }

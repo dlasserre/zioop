@@ -2,8 +2,8 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/snapshot.hpp"
-#include "zioop/gui/typography.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
+#include "zioop/gui/ui/typography.hpp"
 
 import std;
 
@@ -17,7 +17,7 @@ namespace gui::ui {
 
     class ModelRoster {
     public:
-        void record(const MatrixSnapshot &snapshot);
+        void record(const scene::MatrixSnapshot &snapshot);
 
         [[nodiscard]] Color color(const std::string &model) const;
 
@@ -30,8 +30,8 @@ namespace gui::ui {
         std::size_t m_nextColor{0};
     };
 
-    std::string ModelSummary(const std::string &clock, const ModelRoster &roster);
-    Rectangle ModelHeaderBounds(const Typography &typography, const std::string &summary);
-    void DrawModelBar(const Typography &typography, const ModelRoster &roster, const std::string &summary, bool expanded);
-    Rectangle ModelListBounds(const ModelRoster &roster);
+    std::string modelSummary(const std::string &clock, const ModelRoster &roster);
+    Rectangle modelHeaderBounds(const Typography &typography, const std::string &summary);
+    void drawModelBar(const Typography &typography, const ModelRoster &roster, const std::string &summary, bool expanded);
+    Rectangle modelListBounds(const ModelRoster &roster);
 }

@@ -6,7 +6,7 @@
 import std;
 
 namespace game {
-    constexpr std::size_t DAMAGE = 2;
+    constexpr std::size_t Damage = 2;
 
     namespace {
         std::uint64_t nextAgentId = 1;
@@ -20,14 +20,14 @@ namespace game {
         const std::chrono::seconds duration,
         const std::chrono::steady_clock::time_point now
     ) {
-        if (isRitualInProgress() || m_level >= MAX_LEVEL) {
+        if (isRitualInProgress() || m_level >= MaxLevel) {
             return false;
         }
 
         if (
             const auto index = m_level - 1;
-            index >= RITUAL_REQUIREMENTS.size() ||
-            !m_inventory.remove(RITUAL_REQUIREMENTS[index])
+            index >= RitualRequirements.size() ||
+            !m_inventory.remove(RitualRequirements[index])
         ) {
             return false;
         }
@@ -43,7 +43,7 @@ namespace game {
     void Agent::attack(Agent &target) {
         m_attackTarget = target.getId();
         ++m_attackCount;
-        target.damage(getLevel() * DAMAGE);
+        target.damage(getLevel() * Damage);
     }
 
     bool Agent::completeRitual(const std::chrono::steady_clock::time_point now) {
@@ -58,12 +58,12 @@ namespace game {
 
     void Agent::setFullLife() {
         const auto level = std::max(1, static_cast<int>(getLevel()));
-        const std::size_t hp = BASE_HP + (level - 1) * HP_PER_LEVEL;
+        const std::size_t hp = BaseHp + (level - 1) * HpPerLevel;
         m_health = hp;
     }
 
     void Agent::heal(const std::size_t points) {
-        const std::size_t full = BASE_HP + (getLevel() - 1) * HP_PER_LEVEL;
+        const std::size_t full = BaseHp + (getLevel() - 1) * HpPerLevel;
         m_health = std::min<std::size_t>(full, m_health + points);
     }
 

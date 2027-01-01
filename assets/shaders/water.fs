@@ -1,5 +1,3 @@
-// water_waves.glsl is placed above this text when the shader is loaded, see water.cpp.
-
 #define MAX_POINT_LIGHTS 64
 
 in vec3 fragPosition;
@@ -7,7 +5,7 @@ in vec3 fragLocal;
 in vec3 fragNormal;
 flat in int fragStream;
 
-uniform sampler2D texture0; // Pebbles of the bottom, seen from above.
+uniform sampler2D texture0;
 uniform vec4 colDiffuse;
 uniform mat4 matModel;
 uniform float emissive;
@@ -33,7 +31,7 @@ uniform float pointRadius[MAX_POINT_LIGHTS];
 out vec4 finalColor;
 
 const float WATER_INDEX = 1.33;
-const vec3 ABSORPTION = vec3(2.6, 0.55, 0.35); // Water swallows red first, that is why it looks blue.
+const vec3 ABSORPTION = vec3(2.6, 0.55, 0.35);
 const vec3 WATER_COLOR = vec3(0.010, 0.120, 0.165);
 const vec3 GLOW_COLOR = vec3(0.05, 0.42, 0.60);
 
@@ -53,7 +51,6 @@ float noise(vec2 p)
                mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), t.x), t.y);
 }
 
-// Same curve as in lit.fs.
 vec3 tonemap(vec3 color)
 {
     return clamp((color * (2.51 * color + 0.03)) / (color * (2.43 * color + 0.59) + 0.14), 0.0, 1.0);
@@ -95,7 +92,6 @@ float depthAt(vec2 point)
     return DEPTH * (1.0 - r * r * r * r) + 0.02;
 }
 
-// Foam pushed outward from the place where a stream hits the water.
 float foamAt(vec2 point)
 {
     float foam = 0.0;
@@ -103,7 +99,6 @@ float foamAt(vec2 point)
         vec2 away = point - STREAMS[i].xy;
         float r = length(away);
         float reach = 0.10 + 1.15 * STREAMS[i].z;
-        // Two layers that take turns, so that the pattern never stretches.
         float turn = fract(time * 0.7);
         float other = fract(turn + 0.5);
         vec2 push = away / max(r, 0.001) * 0.45;
@@ -122,10 +117,9 @@ vec3 basin(vec3 view, float shadow, mat3 toWorld)
     Surface surface = surfaceAt(point);
     vec3 localNormal = normalize(vec3(-surface.slope.x, 1.0, -surface.slope.y));
     vec3 normal = toWorld * localNormal;
-    vec3 localView = view * toWorld; // Multiplying on this side goes back to model space.
+    vec3 localView = view * toWorld;
     vec3 localSun = keyDirection * toWorld;
 
-    // The eye does not see the bottom where it is: the ray bends when it enters the water.
     float depth = depthAt(point);
     vec3 ray = refract(-localView, localNormal, 1.0 / WATER_INDEX);
     float path = depth / max(-ray.y, 0.25);
@@ -136,7 +130,6 @@ vec3 basin(vec3 view, float shadow, mat3 toWorld)
                                dFdx(point) * TEXTURE_SCALE, dFdy(point) * TEXTURE_SCALE).rgb;
     pebbles = pow(pebbles * colDiffuse.rgb, vec3(2.2)) * 0.75;
 
-    // Caustics: the crests gather the sunlight on the bottom, the troughs spread it.
     vec3 sunRay = refract(-localSun, vec3(0.0, 1.0, 0.0), 1.0 / WATER_INDEX);
     Surface above = surfaceAt(bottom - sunRay.xz * depth / max(-sunRay.y, 0.25));
     float caustics = clamp(1.0 / max(1.0 + above.curvature * depth * 0.60, 0.20), 0.40, 4.0);
@@ -149,7 +142,6 @@ vec3 basin(vec3 view, float shadow, mat3 toWorld)
                + WATER_COLOR * (keyColor * sunHeight * shadow + ambient + local) * (1.0 - through);
     color += GLOW_COLOR * emissive * (0.12 + 0.42 * caustics);
 
-    // The more the eye skims the surface, the more it reflects the sky. The rocks behind hide a part of it.
     float facing = max(dot(normal, view), 0.0);
     float mirror = 0.03 + 0.97 * pow(1.0 - facing, 4.0);
     vec3 bounce = reflect(-localView, localNormal);
@@ -170,7 +162,6 @@ vec4 stream(vec3 view, float shadow, mat3 toWorld)
     float fall = fallTime(fragLocal.y);
     float progress = clamp(fall / fallTime(0.25), 0.0, 1.0);
 
-    // The pattern follows the time of the fall, not the height: it speeds up and stretches like real falling water.
     float across = fragLocal.x * 34.0 + fragNormal.x * 1.6 + seed;
     float moving = fall - time;
     float streaks = noise(vec2(across, moving * 9.0)) * 0.6 + noise(vec2(across * 2.7, moving * 21.0)) * 0.4;
@@ -188,7 +179,6 @@ vec4 stream(vec3 view, float shadow, mat3 toWorld)
     vec3 halfway = normalize(keyDirection + view);
     color += keyColor * shadow * pow(max(dot(normal, halfway), 0.0), 120.0) * 1.6;
 
-    // Close to the basin, air gets in and the stream tears.
     float torn = smoothstep(0.30, 0.42, streaks + 0.42 * (1.0 - progress));
     return vec4(color, mix(0.62, 0.96, white) * torn);
 }

@@ -3,13 +3,14 @@
 #include <raymath.h>
 #include <rlgl.h>
 
-#include "zioop/gui/palette.hpp"
+#include "zioop/gui/render/palette.hpp"
+#include "zioop/gui/world/noise.hpp"
 
 import std;
 
 
 namespace gui::render {
-    static constexpr float ShapesPerSecond = 22.0f; // An arc keeps its shape for a very short time.
+    static constexpr float ShapesPerSecond = 22.0f;
     static constexpr Color Deep{25, 95, 235, 255};
 
     void Lightning::arc(const Vector3 from, const Vector3 to, const float width, const float wander, const int seed,
@@ -25,7 +26,7 @@ namespace gui::render {
         for (int k = 1; k <= steps; ++k) {
             const float part = static_cast<float>(k) / static_cast<float>(steps);
             const float loose = k < steps ? wander * length * std::sqrt(std::sin(PI * part)) : 0.0f;
-            const auto jitter = [&](const int axis) { return (hash01(shape, k, 911 + axis) - 0.5f) * loose; };
+            const auto jitter = [&](const int axis) { return (world::hash01(shape, k, 911 + axis) - 0.5f) * loose; };
             const Vector3 next = Vector3Add(Vector3Lerp(from, to, part), {jitter(0), jitter(1), jitter(2)});
             segment(last, next, width, strength);
             last = next;
@@ -47,12 +48,10 @@ namespace gui::render {
         }
     }
 
-    // The middle row of the round glow, stretched: soft on both sides, even from end to end.
     void Lightning::ribbon(const Vector3 from, const Vector3 to, const float width, const Color color) const {
         const Vector3 along = Vector3Subtract(to, from);
         const Vector3 toEye = Vector3Subtract(m_view.camera.position, from);
         const Vector3 side = Vector3Scale(Vector3Normalize(Vector3CrossProduct(along, toEye)), width * 0.5f);
-        // Each piece goes a little further than its end, to hide the corners.
         const Vector3 more = Vector3Scale(Vector3Normalize(along), width * 0.12f);
         const Vector3 start = Vector3Subtract(from, more);
         const Vector3 end = Vector3Add(to, more);

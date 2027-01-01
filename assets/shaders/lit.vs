@@ -8,10 +8,10 @@ in vec4 vertexColor;
 uniform mat4 mvp;
 uniform mat4 matModel;
 uniform mat4 matNormal;
-uniform float sway; // 0: still, 1: moves in the wind like the grass.
+uniform float sway;
 uniform float time;
-uniform vec4 flap; // Only for wings: angle of the shoulder, curve of the outer part, where it begins, height of the shoulder.
-uniform vec3 swim; // Only for a fish: phase and width of its stroke, bend of its turn.
+uniform vec4 flap;
+uniform vec3 swim;
 
 out vec3 fragPosition;
 out vec2 fragTexCoord;
@@ -36,7 +36,6 @@ float noise(vec2 p)
                mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), t.x), t.y);
 }
 
-// Same gusts as in grass.vs.
 vec3 windOffset(vec3 position)
 {
     vec3 origin = matModel[3].xyz;
@@ -50,7 +49,6 @@ vec3 windOffset(vec3 position)
     return vec3(WIND.x * strength, -0.3 * strength * strength, WIND.y * strength) * lift * 0.8;
 }
 
-// Bends a fish around its spine, the z axis: the stroke grows from the shoulders to the tail.
 void swimBody(inout vec3 position, inout vec3 normal)
 {
     float paddle = max(abs(position.x) - 0.3, 0.0) * step(0.0, position.z);
@@ -61,13 +59,11 @@ void swimBody(inout vec3 position, inout vec3 normal)
     float aside = swim.y * (0.4 + back * back) * sin(wave) + swim.z * back * back;
     float slope = 2.0 * back * (swim.y * sin(wave) + swim.z) - 1.7 * swim.y * (0.4 + back * back) * cos(wave);
 
-    // Each slice of the body stays square to the spine.
     vec2 across = normalize(vec2(1.0, slope));
     position.xz = vec2(aside, position.z) + position.x * across;
     normal.xz = normal.x * across + normal.z * vec2(-across.y, across.x);
 }
 
-// Opens or closes two wings along the x axis. The outer part bends like an arc.
 void flapWings(inout vec3 position, inout vec3 normal)
 {
     float side = position.x < 0.0 ? -1.0 : 1.0;

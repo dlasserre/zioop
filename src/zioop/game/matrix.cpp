@@ -33,7 +33,7 @@ namespace game {
         }
     }
 
-    bool Matrix::caseIsFull(
+    bool Matrix::isCellFull(
         const core::Position &position
     ) const {
         if (
@@ -125,17 +125,17 @@ namespace game {
         core::Direction right;
 
         switch (direction) {
-            case core::Direction::NORTH:
-                right = core::Direction::EAST;
+            case core::Direction::North:
+                right = core::Direction::East;
                 break;
-            case core::Direction::SOUTH:
-                right = core::Direction::WEST;
+            case core::Direction::South:
+                right = core::Direction::West;
                 break;
-            case core::Direction::EAST:
-                right = core::Direction::SOUTH;
+            case core::Direction::East:
+                right = core::Direction::South;
                 break;
-            case core::Direction::WEST:
-                right = core::Direction::NORTH;
+            case core::Direction::West:
+                right = core::Direction::North;
                 break;
             default:
                 return {};
@@ -172,23 +172,23 @@ namespace game {
         const Cell *cell = getCell(agent);
 
         if (!cell || !cell->contains(agent)) {
-            return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+            return std::unexpected(core::Error{core::ErrorCode::CellNotFound});
         }
         auto [x, y] = cell->getPosition();
 
         const auto target = getNeighborPosition(cell->getPosition(), direction);
         if (!target) {
-            return std::unexpected(core::Error{core::ErrorCode::CELL_OUT_OF_MATRIX});
+            return std::unexpected(core::Error{core::ErrorCode::CellOutOfMatrix});
         }
 
         Cell &destination = m_cells[target->x][target->y];
 
         if (&destination == cell) {
-            return std::unexpected(core::Error{core::ErrorCode::ALREADY_CURRENT_CELL});
+            return std::unexpected(core::Error{core::ErrorCode::AlreadyCurrentCell});
         }
 
         if (destination.isFull()) {
-            return std::unexpected(core::Error{core::ErrorCode::CELL_FULL});
+            return std::unexpected(core::Error{core::ErrorCode::CellFull});
         }
 
         destination.emplace(agent);
@@ -250,8 +250,8 @@ namespace game {
             id,
             type,
             {
-                {.type = core::Type::APPLE, .quantity = 10},
-                {.type = core::Type::CAKE, .quantity = 10},
+                {.type = core::Type::Apple, .quantity = 10},
+                {.type = core::Type::Cake, .quantity = 10},
             },
             now
         });
@@ -261,14 +261,14 @@ namespace game {
         if (now < m_nextBoxDraw) {
             return std::nullopt;
         }
-        m_nextBoxDraw = now + BOX_DRAW_INTERVAL;
+        m_nextBoxDraw = now + BoxDrawInterval;
 
-        if (countMysteryBox() >= MAX_MYSTERY_BOX ||
-            !std::bernoulli_distribution{BOX_CHANCE}(m_engine)) {
+        if (countMysteryBox() >= MaxMysteryBox ||
+            !std::bernoulli_distribution{BoxChance}(m_engine)) {
             return std::nullopt;
         }
 
-        return spawnMysteryBox(core::BoxId{m_newBoxId++}, core::BoxType::COMMON, now);
+        return spawnMysteryBox(core::BoxId{m_newBoxId++}, core::BoxType::Common, now);
     }
 
     Cell& Matrix::getRandomCell() {

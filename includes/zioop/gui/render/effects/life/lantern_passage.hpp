@@ -1,0 +1,9 @@
+#pragma once
+
+#include "zioop/gui/render/effects/life/passage.hpp"
+
+import std;
+
+namespace gui::render {
+    void drawSkyLanterns(const FrameView &view, const Passage &passage, float night, bool light);
+}

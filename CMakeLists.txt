@@ -6,7 +6,7 @@ set(CMAKE_EXPERIMENTAL_CXX_IMPORT_STD
 
 project(zioop
         VERSION 0.5.1
-        DESCRIPTION "Une arene C++ ou des modèles de langage récoltent, s'appellent et se battent"
+        DESCRIPTION "A C++ arena where language models gather, call for help and fight"
         LANGUAGES CXX)
 
 if (CMAKE_HOST_WIN32)
@@ -20,8 +20,8 @@ set(CMAKE_CXX_SCAN_FOR_MODULES ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.10)
 
-option(ZIOOP_BUILD_GUI "Construire le client GUI" ON)
-option(ZIOOP_BUILD_AI "Construire le client AI" ON)
+option(ZIOOP_BUILD_GUI "Build the GUI client" ON)
+option(ZIOOP_BUILD_AI "Build the AI client" ON)
 
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin/$<CONFIG>)
 
@@ -38,15 +38,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY
         "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL"
 )
 
-# ---------------------------------------------------------------------------
-# Dependencies
-# ---------------------------------------------------------------------------
-
 include(cmake/deps.cmake)
-
-# ---------------------------------------------------------------------------
-# Compiler flags
-# ---------------------------------------------------------------------------
 
 add_library(zioop_flags INTERFACE)
 

@@ -1,14 +1,14 @@
-# Agents Codex et Claude pour Zioop
+# Codex and Claude agents for Zioop
 
-Client autonome TypeScript avec les SDK officiels `@openai/codex-sdk` et
-`@anthropic-ai/sdk` (API Messages de Claude). Chaque agent se connecte au serveur
-TCP existant, récolte les ressources, lance ses rituels et combat. Le client est
-conçu pour limiter le nombre de tokens consommés par partie.
+Standalone TypeScript client using the official SDKs `@openai/codex-sdk` and
+`@anthropic-ai/sdk` (Claude Messages API). Each agent connects to the existing TCP
+server, harvests resources, starts its rituals and fights. The client is designed to
+limit the number of tokens used per game.
 
-## Installation et lancement
+## Installation and start
 
-Prérequis : Node.js 22.9 ou plus récent, npm, un serveur Zioop démarré et une clé API
-du fournisseur choisi : OpenAI pour Codex, Anthropic pour Claude.
+Requirements: Node.js 22.9 or later, npm, a running Zioop server and an API key from
+the chosen provider: OpenAI for Codex, Anthropic for Claude.
 
 ```powershell
 cd C:\Users\damie\CLionProjects\zioop\clients\ai
@@ -17,15 +17,15 @@ npm run build
 Copy-Item .env.example .env
 ```
 
-Renseigner les clés nécessaires dans `.env`, ou dans l'environnement du processus :
+Set the keys you need in `.env`, or in the environment of the process:
 
 ```dotenv
-OPENAI_API_KEY=ta_cle_openai
-ANTHROPIC_API_KEY=ta_cle_anthropic
+OPENAI_API_KEY=your_openai_key
+ANTHROPIC_API_KEY=your_anthropic_key
 ```
 
-Le fichier `.env` est ignoré par Git. La clé va uniquement au SDK concerné, jamais
-dans le prompt ni dans les messages TCP envoyés à Zioop.
+The `.env` file is ignored by Git. The key only goes to the matching SDK, never into
+the prompt or into the TCP messages sent to Zioop.
 
 ```powershell
 npm run start:claude -- --model haiku --max-decisions 50 -v
@@ -33,172 +33,193 @@ npm run start:claude -- --model opus --effort medium
 npm run start:codex -- --max-decisions 100
 ```
 
-### Jouer avec un abonnement ChatGPT
+### Play with a ChatGPT subscription
 
-Codex peut utiliser un abonnement ChatGPT à la place d'une clé API :
+Codex can use a ChatGPT subscription instead of an API key. Log in only once, the
+command opens the browser:
 
 ```powershell
-npm run login:codex      # une seule fois, ouvre le navigateur
+npm run login:codex
+```
+
+Then start the player:
+
+```powershell
 npm run start:chatgpt -- --max-decisions 50
 ```
 
-La connexion est gardée dans `clients/ai/.codex/`, ignoré par Git et séparé du
-`~/.codex` personnel. Ce dossier donne accès au compte : ne pas le partager.
-Les parties consomment les limites Codex de l'abonnement. Avec `CODEX_AUTH=chatgpt`
-dans `.env`, `npm run start:codex` utilise aussi l'abonnement.
+The login is kept in `clients/ai/.codex/`, ignored by Git and separate from your
+personal `~/.codex`. This folder gives access to the account: do not share it.
+Games use the Codex limits of the subscription. With `CODEX_AUTH=chatgpt` in `.env`,
+`npm run start:codex` uses the subscription too.
 
-| Option | Effet |
+| Option | Effect |
 |---|---|
-| `--auth` | Codex : `api` (défaut) ou `chatgpt`. Équivalent : `CODEX_AUTH`. |
-| `--model`, `-m` | Claude : `haiku`, `sonnet`, `opus` (défaut) ou `fable`, ou un identifiant complet `claude-*`. Codex : identifiant du modèle. Équivalent : `CLAUDE_MODEL` / `CODEX_MODEL`. |
-| `--effort` | Claude : `low` (défaut), `medium`, `high`, `xhigh` ou `max`. Plus l'effort est élevé, plus la réflexion coûte de tokens de sortie. Équivalent : `CLAUDE_EFFORT`. |
-| `--max-decisions` | Nombre maximal d'appels à l'IA (100 par défaut). Chaque appel produit un plan de plusieurs actions. |
-| `--decision-time` | Durée fixe de chaque décision, de 1 à 300 secondes (aucune par défaut). Équivalent : `ZIOOP_DECISION_TIME`. |
-| `-v`, `--verbose` | Affiche le prompt envoyé, les réponses du serveur, les événements et les tokens de chaque appel. |
+| `--auth` | Codex: `api` (default) or `chatgpt`. Equivalent: `CODEX_AUTH`. |
+| `--model`, `-m` | Claude: `haiku`, `sonnet`, `opus` (default) or `fable`, or a full `claude-*` identifier. Codex: model identifier. Equivalent: `CLAUDE_MODEL` / `CODEX_MODEL`. |
+| `--effort` | Claude: `low` (default), `medium`, `high`, `xhigh` or `max`. The higher the effort, the more output tokens the thinking costs. Equivalent: `CLAUDE_EFFORT`. |
+| `--max-decisions` | Maximum number of AI calls (100 by default). Each call produces a plan of several actions. |
+| `--decision-time` | Fixed duration of each decision, from 1 to 300 seconds (none by default). Equivalent: `ZIOOP_DECISION_TIME`. |
+| `-v`, `--verbose` | Prints the prompt sent, the server responses, the events and the tokens of each call. |
 
-### Comparer des modèles
+### Compare models
 
-Sans délai fixe, un modèle rapide joue plus d'actions et agit sur des observations plus
-fraîches : la partie mesure aussi sa vitesse. Avec `--decision-time 10`, chaque décision
-dure 10 secondes pour tous les modèles :
+Without a fixed time, a fast model plays more actions and acts on fresher observations:
+the game also measures its speed. With `--decision-time 10`, each decision lasts
+10 seconds for every model:
 
 ```powershell
 npm run start:claude -- --model haiku --decision-time 10
 npm run start:claude -- --model sonnet --decision-time 10
 ```
 
-Une réponse plus rapide attend la fin du délai. Une réponse plus lente est jouée quand même
-et comptée dans `decisionOverruns` (`session.json`) : avec beaucoup de dépassements,
-choisir un délai plus long. Le délai égalise le rythme, il ne rend pas les observations
-plus fraîches.
+A faster response waits for the end of the time. A slower response is played anyway and
+counted in `decisionOverruns` (`session.json`): with many overruns, choose a longer time.
+The fixed time evens out the pace, it does not make the observations fresher.
 
-Alias et tarifs utilisés pour l'estimation des coûts (dollars par million de tokens) :
+Aliases and prices used to estimate the costs (dollars per million tokens):
 
-| Alias | Modèle | Entrée | Sortie | Lecture cache | Écriture cache |
+| Alias | Model | Input | Output | Cache read | Cache write |
 |---|---|---|---|---|---|
-| `haiku` | `claude-haiku-5-5` | 0,10 | 0,50 | 0,01 (estimé) | 0,125 |
-| `sonnet` | `claude-sonnet-5-5` | 2 | 10 | 0,20 | 2,50 |
-| `opus` | `claude-opus-5-5` | 4 | 20 | 0,20 | 5 |
-| `fable` | `claude-fable-5-1` | 10 | 50 | 0,25 | 12,50 |
+| `haiku` | `claude-haiku-5-5` | 0.10 | 0.50 | 0.01 (estimated) | 0.125 |
+| `sonnet` | `claude-sonnet-5-5` | 2 | 10 | 0.20 | 2.50 |
+| `opus` | `claude-opus-5-5` | 4 | 20 | 0.20 | 5 |
+| `fable` | `claude-fable-5-1` | 10 | 50 | 0.25 | 12.50 |
 
-Pour `sonnet`, `opus` et `fable`, le client active le repli automatique côté serveur
-(`fallbacks: "default"`) : si le modèle refuse une requête, l'API la rejoue sur un
-autre modèle au lieu d'échouer.
+For `sonnet`, `opus` and `fable`, the client enables the automatic server-side fallback
+(`fallbacks: "default"`): if the model refuses a request, the API replays it on another
+model instead of failing.
 
-## Stratégie d'économie de tokens
+## Token saving strategy
 
-1. **Aucun historique de conversation.** Chaque appel est indépendant : le modèle
-   reçoit uniquement les règles du jeu et un état compact (environ 500 caractères).
-   Le coût d'un appel reste constant pendant toute la partie au lieu de croître.
-2. **Mémoire écrite par le modèle.** Le champ `memory` (200 caractères maximum)
-   est la seule mémoire entre deux appels. Le modèle y note son plan, les zones
-   intéressantes et les menaces ; le client le lui renvoie au tour suivant.
-3. **Règles en cache.** Le prompt système est identique d'un appel à l'autre et
-   marqué `cache_control` : après le premier appel, il est relu depuis le cache à
-   environ 5 % du prix (Opus) au lieu du plein tarif.
-4. **Plans de plusieurs actions.** Le modèle renvoie jusqu'à 8 actions exécutées
-   à la suite. Il n'est rappelé que si une action échoue, si un `LOOK` montre un
-   agent non allié sur sa case, si un message arrive, si un nouvel attaquant le frappe, après un rituel
-   ou à la fin du plan. Les coups suivants du même attaquant ne rappellent pas le
-   modèle tant que l'agent reste sur sa case : une rafale coûte un seul appel.
-5. **Automatismes sans IA.** Après chaque déplacement, le client fait un `LOOK`,
-   prend les ressources utiles au prochain rituel (ou à la prochaine invocation avec `RECRUIT`) et interrompt le plan si un `TAKE`
-   est refusé. Seul le modèle décide de dépenser l’inventaire en lançant `RITUAL`.
-   Le client attend alors la fin du rituel (événement `Ritual`) sans appeler
-   le modèle, et s'arrête à la réception de l'événement `Died`.
-6. **Objectif poursuivi sans IA.** Pendant que le modèle réfléchit, l'agent ne reste pas
-   figé : le client poursuit seul le dernier objectif choisi, combat compris, et se défend
-   s'il est attaqué (voir ci-dessous).
-   Un plan vide avance de 8 cases, ou frappe jusqu'à 20 fois, en un seul appel.
-7. **Réflexion limitée.** L'effort `low` par défaut réduit les tokens de réflexion,
-   qui sont facturés comme des tokens de sortie.
+1. **No conversation history.** Each call is independent: the model only receives the
+   rules of the game and a compact state (about 500 characters). The cost of a call
+   stays constant during the whole game instead of growing.
+2. **Memory written by the model.** The `memory` field (200 characters at most) is the
+   only memory between two calls. The model writes its plan, the interesting areas and
+   the threats there; the client sends it back on the next turn.
+3. **Cached rules.** The system prompt is the same from one call to the next and marked
+   with `cache_control`: after the first call, it is read from the cache at about 5% of
+   the price (Opus) instead of the full rate.
+4. **Plans of several actions.** The model returns up to 8 actions run one after the
+   other. It is only called again if an action fails, if a `LOOK` shows a non-allied
+   agent on its cell, if a message arrives, if a new attacker hits it, after a ritual
+   or at the end of the plan. The next hits from the same attacker do not call the model
+   again while the agent stays on its cell: a burst costs a single call.
+5. **Automatic steps without AI.** After each move, the client does a `LOOK`, takes the
+   resources useful for the next ritual (or for the next invocation with `RECRUIT`) and
+   interrupts the plan if a `TAKE` is refused. Only the model decides to spend the
+   inventory by starting `RITUAL`. The client then waits for the end of the ritual
+   (`Ritual` event) without calling the model, and stops when it receives the `Died`
+   event.
+6. **Objective pursued without AI.** While the model thinks, the agent does not stand
+   still: the client pursues the last chosen objective on its own, fighting included,
+   and defends itself if it is attacked (see below).
+   An empty plan moves forward by 8 cells, or hits up to 20 times, in a single call.
+7. **Limited thinking.** The default `low` effort reduces the thinking tokens, which are
+   billed as output tokens.
 
-Le bilan de fin de partie et `session.json` donnent le nombre d'appels, d'actions
-par appel, les tokens (entrée, cache lu, cache écrit, sortie), le taux de cache et
-le coût estimé par appel et par action.
+The end-of-game summary and `session.json` give the number of calls, the actions per
+call, the tokens (input, cache read, cache written, output), the cache rate and the
+estimated cost per call and per action.
 
-## Plan renvoyé par le modèle
+## Plan returned by the model
 
 ```json
 { "objective": "HARVEST", "plan": [{ "action": "MOVE", "arg": "E" }, { "action": "MOVE", "arg": "E" }], "memory": "...", "why": "..." }
 ```
 
-`objective` est ce que l'agent fait seul pendant l'appel suivant, quel que soit le modèle :
+`objective` is what the agent does on its own during the next call, whatever the model:
 
-| Objectif | Effet |
+| Objective | Effect |
 |---|---|
-| `EXPLORE` | visite les cases inconnues les plus proches, puis les plus anciennes |
-| `HARVEST` | va à la ressource connue la plus proche qui manque au prochain rituel, sinon explore ; s'arrête quand le rituel est possible |
-| `RECRUIT` | comme `HARVEST`, mais pour la prochaine invocation, même au niveau maximum ; s'arrête quand elle est possible |
-| `FIGHT` | frappe l'adversaire attaquable sur la case tant qu'il y est, sinon poursuit le plus proche vu récemment, sinon patrouille ; évite les niveaux supérieurs, sauf si le niveau de l'agent ajouté à ceux des alliés sur la case adverse atteint le sien ; boit une eau à 30 % des PV |
-| `FLEE` | s'éloigne des adversaires vus récemment, jusqu'à 4 cases ; boit une eau à 50 % des PV à l'écart, à 30 % avec un adversaire sur la case |
-| `NONE` | reste sur place (valeur prise si le champ manque) |
+| `EXPLORE` | visits the nearest unknown cells, then the oldest ones |
+| `HARVEST` | goes to the nearest known resource missing for the next ritual, otherwise explores; stops when the ritual is possible |
+| `RECRUIT` | like `HARVEST`, but for the next invocation, even at the maximum level; stops when it is possible |
+| `FIGHT` | hits the attackable opponent on the cell while it is there, otherwise chases the nearest one seen recently, otherwise patrols; avoids higher levels, unless the level of the agent added to those of the allies on the opponent's cell reaches the opponent's level; drinks a water at 30% of its HP |
+| `FLEE` | moves away from the opponents seen recently, up to 4 cells; drinks a water at 50% of its HP when away from them, at 30% with an opponent on the cell |
+| `NONE` | stays in place (value used if the field is missing) |
 
-`EXPLORE`, `HARVEST` et `RECRUIT` s'arrêtent si un agent non allié est sur la case ou si l'agent est frappé ;
-`FIGHT` et `FLEE` continuent. Les trois premiers contournent les cases où un adversaire a été vu récemment.
+`EXPLORE`, `HARVEST` and `RECRUIT` stop if a non-allied agent is on the cell or if the agent is hit;
+`FIGHT` and `FLEE` continue. The first three go around the cells where an opponent was seen recently.
 
-Réflexe de survie, pendant la réflexion du modèle avec `EXPLORE`, `HARVEST`, `RECRUIT` ou `NONE` :
+Survival reflex, while the model thinks with `EXPLORE`, `HARVEST`, `RECRUIT` or `NONE`:
 
-- un adversaire de niveau supérieur sur la case, sans assez d'alliés : l'agent s'éloigne, jusqu'à 4 cases ;
-- un autre attaquant : l'agent rend les coups tant que l'attaquant est sur la case, sans le poursuivre ;
-- il boit une eau à 30 % des PV ;
-- il ne frappe jamais le premier : un voisin pacifique peut être un allié temporaire.
+- an opponent of a higher level on the cell, without enough allies: the agent moves away, up to 4 cells;
+- another attacker: the agent hits back while the attacker is on the cell, without chasing it;
+- it drinks a water at 30% of its HP;
+- it never hits first: a peaceful neighbor can be a temporary ally.
 
-Si un nouvel adversaire arrive sur la case pendant la réflexion, le plan
-reçu est abandonné, comme après une fuite (`dropped` dans `history.jsonl`) et le modèle est rappelé avec la nouvelle situation.
-S'il a répondu `FIGHT` ou `FLEE`, le client applique aussitôt cet objectif, sans nouvel appel.
+If a new opponent arrives on the cell during the thinking, the received plan is dropped,
+as after a flight (`dropped` in `history.jsonl`), and the model is called again with the new situation.
+If it answered `FIGHT` or `FLEE`, the client applies this objective at once, without a new call.
 
-Le client n'invoque plus à partir de 4 agents vivants (`MAX_TEAM`), pour limiter les appels payants ; le serveur,
-lui, n'a pas de limite. `SERVER_LEVEL_RULE` dans `src/game.ts` doit suivre `World::attackRefusal` : `true` si le
-serveur interdit de frapper un niveau supérieur.
+The client stops invoking from 4 living agents (`MAX_TEAM`), to limit the paid calls; the server itself
+has no limit. `SERVER_LEVEL_RULE` in `src/game.ts` must follow `World::attackRefusal`: `true` if the
+server forbids hitting a higher level.
 
-Le plan part de la position envoyée au modèle : si l'agent a bougé depuis, le client va directement à
-la case visée par les premiers `MOVE`. Avec `FIGHT` ou `FLEE`, il ne garde alors que les actions
-faisables partout (`HEAL`, `RITUAL`, `INVOCATION`, `BROADCAST`...).
+The plan starts from the position sent to the model: if the agent has moved since then, the client goes
+directly to the cell targeted by the first `MOVE` actions. With `FIGHT` or `FLEE`, it then only keeps the
+actions that can be done anywhere (`HEAL`, `RITUAL`, `INVOCATION`, `BROADCAST`...).
 
-`plan` peut être vide si `objective` est donné : le client suit l'objectif, puis rappelle le modèle.
-Avec `NONE`, il attend 5 secondes en regardant autour de lui, ou jusqu'au premier événement.
+`plan` can be empty if `objective` is given: the client follows the objective, then calls the model again.
+With `NONE`, it waits 5 seconds while looking around, or until the first event.
 
 | Action | Argument |
 |---|---|
-| `MOVE`, `LOOK` | `N`, `S`, `E` ou `W` |
-| `TAKE` | `a` (pomme), `c` (gâteau), `m` (viande) ou `w` (eau magique) |
-| `ATTACK` | identifiant de l'agent ciblé |
-| `GIVE` | `id:ressource`, par exemple `12:w` |
-| `BROADCAST` | texte du message |
-| `INVENTORY`, `RITUAL`, `HEAL`, `INVOCATION`, `STOP` | vide |
+| `MOVE`, `LOOK` | `N`, `S`, `E` or `W` |
+| `TAKE` | `a` (apple), `c` (cake), `m` (meat) or `w` (magic water) |
+| `ATTACK` | identifier of the targeted agent |
+| `GIVE` | `id:resource`, for example `12:w` |
+| `BROADCAST` | text of the message |
+| `INVENTORY`, `RITUAL`, `HEAL`, `INVOCATION`, `STOP` | empty |
 
-Un `TAKE` sans ressource (`taken: false`), une attaque ou un don refusés par leur statut
-interrompent le plan, comme une réponse `KO`, et le motif est donné au modèle.
-Après un `TAKE` refusé, le client n'oublie la ressource que si le serveur répond
-`Resource not found` : une ressource bloquée ou un rituel en cours la laisse en mémoire.
+A `TAKE` without a resource (`taken: false`), an attack or a gift refused by its status
+interrupt the plan, like a `KO` response, and the reason is given to the model.
+After a refused `TAKE`, the client only forgets the resource if the server answers
+`Resource not found`: a blocked resource or a ritual in progress keeps it in memory.
 
-Le client valide chaque action, ajoute l'identifiant de l'agent qui agit et
-traduit les directions vers le protocole (NORTH=0, SOUTH=90, EAST=180, WEST=270).
-Il ne relance jamais une commande après une coupure ou un timeout.
+The client validates each action, adds the identifier of the acting agent and
+translates the directions to the protocol (NORTH=0, SOUTH=90, EAST=180, WEST=270).
+It never replays a command after a lost connection or a timeout.
 
-## Plusieurs agents
+## Several agents
 
-Chaque agent de l'équipe a sa propre boucle de décision : le premier est celui du
-`HELLO`, puis un nouveau démarre à chaque `INVOCATION` réussie. Les boucles
-tournent en parallèle sur la même connexion TCP et partagent le budget
-`--max-decisions`. Chaque agent a son état, sa mémoire et ses événements (triés par
-`agentId`) ; son prompt indique la position exacte de ses alliés. La partie s'arrête
-quand le serveur envoie `Victory`, quand tous les agents sont morts, quand l'un d'eux
-choisit `STOP` ou quand le budget est épuisé. Le champ `status` de `session.json` vaut
-alors `victory`, `died`, `stopped` ou `decision_limit`.
+Each agent of the team has its own decision loop: the first one is the agent of the
+`HELLO`, then a new one starts for each successful `INVOCATION`. The loops run in
+parallel on the same TCP connection and share the `--max-decisions` budget. Each agent
+has its state, its memory and its events (sorted by `agentId`); its prompt gives the
+exact position of its allies. The game stops when the server sends `Victory`, when all
+the agents are dead, when one of them chooses `STOP` or when the budget is used up. The
+`status` field of `session.json` is then `victory`, `died`, `stopped` or `decision_limit`.
 
-Chaque requête porte un champ `requestId` (entier croissant) que le serveur doit
-renvoyer dans la réponse `OK` ou `KO` : les réponses peuvent ainsi arriver dans le
-désordre. Une réponse sans `requestId` n'est acceptée que s'il n'y a qu'une seule
-commande en attente.
+Each request carries a `requestId` field (increasing integer) that the server must send
+back in the `OK` or `KO` response: the responses can then arrive out of order. A response
+without `requestId` is only accepted if there is a single pending command.
+
+## Thinking indicator
+
+Before each call to the model, then at its end whatever the outcome (response, error,
+timeout, death, victory, stop), the client sends the `THINKING` message (type 16) for the
+agent concerned, which the GUI shows above the monster:
+
+```json
+{"agentID": 12, "thinking": true, "requestId": 5}
+```
+
+It is only visual: the client does not wait for the response, a refusal or a silence does
+not delay any decision, and nothing goes into the history or the prompt. Right after
+`HELLO`, a first message (`thinking: false`) checks that the server knows it. If the server
+refuses it, or does not answer within 1 second, the client stops sending it on this
+connection. A refusal without `requestId` from an older server is attributed to this
+message, never to a command in progress.
 
 ## Journal
 
-Chaque partie crée un dossier `runs/<fournisseur-date-identifiant>/` contenant :
+Each game creates a `runs/<provider-date-identifier>/` folder that contains:
 
-- `history.jsonl` : actions, plans, réponses réelles `OK`/`KO`, tokens et latence de chaque appel ;
-- `session.json` : statut, modèle, effort, délai de décision, état final et métriques de coût.
+- `history.jsonl`: actions, plans, real `OK`/`KO` responses, tokens and latency of each call;
+- `session.json`: status, model, effort, decision time, final state and cost metrics.
 
 ```powershell
 npm run history -- --file runs/<session>/history.jsonl --last 20
@@ -210,7 +231,7 @@ npm run history -- --file runs/<session>/history.jsonl --last 20
 npm test
 ```
 
-Les tests utilisent un serveur TCP simulé et des décisions déterministes : ils ne
-consomment aucun crédit API. Ils vérifient le protocole, les plans, les objectifs, les
-automatismes, les rituels par événement, la mort de l'agent, la construction des
-requêtes Claude (cache, effort, sortie structurée, repli) et le calcul des coûts.
+The tests use a simulated TCP server and deterministic decisions: they do not use any API
+credit. They check the protocol, the plans, the objectives, the automatic steps, the
+rituals by event, the death of the agent, the construction of the Claude requests (cache,
+effort, structured output, fallback) and the cost calculation.

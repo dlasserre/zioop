@@ -1,11 +1,11 @@
 #pragma once
 
-#include "zioop/gui/frame_view.hpp"
-#include "zioop/gui/lighting.hpp"
+#include "zioop/gui/render/frame_view.hpp"
+#include "zioop/gui/render/lighting/lighting.hpp"
 
 import std;
 
 
 namespace gui::render {
-    [[nodiscard]] std::generator<PointLight> AgentLights(const FrameView &view, float night);
+    [[nodiscard]] std::generator<PointLight> agentLights(const FrameView &view, float night);
 }

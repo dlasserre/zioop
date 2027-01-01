@@ -1,5 +1,3 @@
-// Rebuild the editable StarUML project from the current Zioop class inventory.
-// Usage: node docs/uml/generate-staruml.cjs
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -22,7 +20,6 @@ for (const name of Object.keys(colors)) {
   model.ownedElements.push(pkg);
 }
 
-// An attribute is [name, type, visibility]. An operation is [name, return type].
 const specs = {
   'core.Game': { a: [['m_matrix', 'Matrix', 'private'], ['m_agents', 'unordered_map<size_t, AgentEntry>', 'private']], o: [['addAgent', 'optional<AgentPlacement>'], ['move', 'optional<Position>'], ['look', 'optional<LookResult>'], ['take', 'optional<TakeResult>'], ['inventory', 'optional<vector<InventoryResource>>'], ['ritual', 'optional<RitualStartResult>'], ['tick', 'vector<RitualCompleted>'], ['getMatrix', 'MatrixSnapshot'], ['removeClientAgent', 'void']] },
   'core.Matrix': { a: [['m_cells', 'vector<vector<Cell>>', 'private'], ['m_sizeX', 'size_t', 'private'], ['m_sizeY', 'size_t', 'private']], o: [['addAgent', 'optional<Position>'], ['removeAgent', 'void'], ['moveAgent', 'optional<Position>'], ['getCell', 'Cell*'], ['getVisiblePositions', 'vector<Position>']] },
@@ -36,14 +33,14 @@ const specs = {
   'core.InventoryResource': { stereotype: 'struct', a: [['type', 'ResourceType'], ['quantity', 'size_t']] },
   'network.Server': { a: [['m_game', 'core::Game', 'private'], ['m_nextClientId', 'size_t', 'private'], ['m_connections', 'vector<shared_ptr<Connection>>', 'private']], o: [['Start', 'void'], ['stop', 'void'], ['tick', 'void'], ['processDisconnections', 'void'], ['handleFrame', 'void'], ['handleMessage', 'void']] },
   'network.Connection': { a: [['m_clientId', 'optional<size_t>', 'private'], ['m_socket', 'atomic<SOCKET>', 'private'], ['m_thread', 'thread', 'private'], ['m_receiveBuffer', 'vector<byte>', 'private']], o: [['getClientId', 'size_t'], ['send', 'void'], ['start', 'void'], ['run', 'void'], ['requestStop', 'void'], ['join', 'void']] },
-  'network.Client': { stereotype: 'déclaré', a: [['m_connection', 'unique_ptr<Connection>', 'private'], ['m_responses', 'queue<Protocol::Response>', 'private']], o: [['connect', 'void'], ['send', 'void'], ['waitForResponse', 'Protocol::Response'], ['disconnect', 'void']] },
+  'network.Client': { stereotype: 'declared', a: [['m_connection', 'unique_ptr<Connection>', 'private'], ['m_responses', 'queue<Protocol::Response>', 'private']], o: [['connect', 'void'], ['send', 'void'], ['waitForResponse', 'Protocol::Response'], ['disconnect', 'void']] },
   'network.Protocol': { o: [['encode', 'vector<byte>'], ['decode', 'optional<Frame>']] },
-  'gui.Renderer': { a: [['m_connection', 'MatrixConnection', 'private'], ['m_matrix', 'MatrixConnection::MatrixSnapshot', 'private'], ['m_agentMotions', 'unordered_map<size_t, AgentMotion>', 'private']], o: [['drawWorld', 'void'], ['updateMatrix', 'void'], ['DrawAgents', 'void'], ['DrawResources', 'void']] },
+  'gui.Renderer': { a: [['m_connection', 'MatrixConnection', 'private'], ['m_matrix', 'MatrixConnection::MatrixSnapshot', 'private'], ['m_agentMotions', 'unordered_map<size_t, AgentMotion>', 'private']], o: [['drawWorld', 'void'], ['updateMatrix', 'void'], ['drawAgents', 'void'], ['drawResources', 'void']] },
   'gui.MatrixConnection': { a: [['m_socket', 'SOCKET', 'private']], o: [['request', 'MatrixSnapshot'], ['open', 'void'], ['close', 'void']] },
   'gui.Agent': { a: [['m_model', 'Model', 'private'], ['m_animations', 'ModelAnimation*', 'private']], o: [['getModel', 'Model&']] },
   'ai.Bot': { abstract: true, a: [['m_socket', 'SOCKET', 'private'], ['m_agentId', 'size_t', 'protected'], ['m_history', 'deque<Decision>', 'private']], o: [['run', 'void'], ['think', 'void'], ['move', 'void'], ['look', 'void'], ['take', 'void'], ['inventory', 'void'], ['ritual', 'void']] },
   'ai.Claude': { o: [['think', 'void'], ['getName', 'string_view']] },
-  'ai.Test': { stereotype: 'ancien code', o: [['run', 'void'], ['chooseDirection', 'core::Direction']] },
+  'ai.Test': { stereotype: 'old code', o: [['run', 'void'], ['chooseDirection', 'core::Direction']] },
   'clients/ai.Brain': { stereotype: 'interface', a: [['name', 'string'], ['threadId', 'string | null']], o: [['decide', 'Promise<string>']] },
   'clients/ai.GameConnection': { a: [['socket', 'Socket', 'private'], ['decoder', 'FrameDecoder', 'private'], ['pending', 'callbacks | undefined', 'private']], o: [['connect', 'Promise<void>'], ['request', 'Promise<GameReply>'], ['close', 'void']] },
   'clients/ai.FrameDecoder': { a: [['buffer', 'Buffer', 'private']], o: [['push', 'Frame[]']] },
@@ -201,7 +198,7 @@ function classView(diagram, key, x, y, detail) {
 function edgeView(diagram, key, views) {
   const rel = relations[key];
   const tail = views[rel.from], head = views[rel.to];
-  if (!tail || !head) throw new Error(`Relation ${key}: élément absent du diagramme`);
+  if (!tail || !head) throw new Error(`Relation ${key}: element missing from the diagram`);
   const tc = [tail.left + tail.width / 2, tail.top + tail.height / 2];
   const hc = [head.left + head.width / 2, head.top + head.height / 2];
   let start, end;
@@ -226,7 +223,7 @@ function edgeView(diagram, key, views) {
 
 function diagram(name, keys, relationKeys, { columns = 4, detail = false } = {}) {
   const d = { _type: 'UMLClassDiagram', _id: uid(`diagram:${name}`), _parent: ref(model), name,
-    visible: true, defaultDiagram: name === 'Vue d’ensemble', ownedViews: [] };
+    visible: true, defaultDiagram: name === 'Overview', ownedViews: [] };
   model.ownedElements.push(d);
   const views = {};
   const xStep = detail ? 475 : 330;
@@ -239,7 +236,7 @@ function diagram(name, keys, relationKeys, { columns = 4, detail = false } = {})
   for (const key of relationKeys) edgeView(d, key, views);
 }
 
-diagram('Vue d’ensemble', [
+diagram('Overview', [
   'network.Server', 'network.Connection', 'network.Client', 'network.Protocol',
   'core.Game', 'core.Matrix', 'core.Cell', 'core.Agent', 'core.Resource',
   'core.Fruit', 'gui.Renderer', 'gui.MatrixConnection', 'gui.Agent', 'ai.Bot',
@@ -252,12 +249,12 @@ diagram('Vue d’ensemble', [
   'runner-brain', 'runner-connection', 'runner-journal',
 ], { columns: 5 });
 
-diagram('Moteur C++', [
+diagram('C++ engine', [
   'core.Game', 'core.Matrix', 'core.Cell', 'core.Agent', 'core.Resource', 'core.Fruit',
   'core.Position', 'core.LookResult', 'core.MatrixSnapshot', 'core.InventoryResource',
 ], [ 'game-matrix', 'game-agent', 'matrix-cell', 'cell-agent', 'cell-resource', 'agent-resource', 'fruit-resource' ], { columns: 3, detail: true });
 
-diagram('Réseau C++', [
+diagram('C++ network', [
   'network.Server', 'network.Connection', 'network.Client',
   'network.Protocol', 'core.Game',
 ], [
@@ -265,7 +262,7 @@ diagram('Réseau C++', [
   'server-protocol', 'connection-protocol', 'client-protocol', 'server-game',
 ], { columns: 3, detail: true });
 
-diagram('GUI et bots C++', [
+diagram('C++ GUI and bots', [
   'gui.Renderer', 'gui.MatrixConnection', 'gui.Agent', 'ai.Bot', 'ai.Claude', 'ai.Test',
   'network.Protocol',
 ], [
@@ -273,7 +270,7 @@ diagram('GUI et bots C++', [
   'claude-bot', 'test-bot', 'bot-protocol',
 ], { columns: 3, detail: true });
 
-diagram('Client IA TypeScript', [
+diagram('TypeScript AI client', [
   'clients/ai.AgentRunner', 'clients/ai.Brain', 'clients/ai.GameConnection',
   'clients/ai.Journal', 'clients/ai.FrameDecoder', 'clients/ai.HistoryEntry',
   'clients/ai.State', 'clients/ai.Decision', 'clients/ai.CodexFactory',

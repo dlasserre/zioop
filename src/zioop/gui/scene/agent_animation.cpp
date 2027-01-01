@@ -9,21 +9,24 @@ namespace gui::scene {
     constexpr float FrameDuration = 1.0f / 60.0f;
     constexpr float BlendDuration = 0.12f;
     constexpr float TurnSpeed = 14.0f;
-    constexpr float EvolutionRise = 0.44f; // Time from the level up to the top of the jump.
+    constexpr float EvolutionRise = 0.44f;
     constexpr float EvolutionFade = 0.60f;
     constexpr float GrowthSpeed = 7.0f;
+    constexpr float ThoughtDelay = 0.35f;
+    constexpr float ThoughtMinimum = 0.9f;
+    constexpr float ThoughtFade = 0.2f;
 
-    Vector3 LookVector(const int direction) {
+    Vector3 lookVector(const int direction) {
         switch (static_cast<core::Direction>(direction)) {
-            case core::Direction::NORTH: return {0.0f, 0.0f, -1.0f};
-            case core::Direction::SOUTH: return {0.0f, 0.0f, 1.0f};
-            case core::Direction::EAST: return {1.0f, 0.0f, 0.0f};
-            case core::Direction::WEST: return {-1.0f, 0.0f, 0.0f};
+            case core::Direction::North: return {0.0f, 0.0f, -1.0f};
+            case core::Direction::South: return {0.0f, 0.0f, 1.0f};
+            case core::Direction::East: return {1.0f, 0.0f, 0.0f};
+            case core::Direction::West: return {-1.0f, 0.0f, 0.0f};
         }
         return {0.0f, 0.0f, -1.0f};
     }
 
-    int ActionAnimation(const assets::ModelRender &mesh, const std::string &action) {
+    int actionAnimation(const assets::ModelRender &mesh, const std::string &action) {
         if (action == "ATTACK") {
             return mesh.attackAnimation;
         }
@@ -36,7 +39,7 @@ namespace gui::scene {
         return -1;
     }
 
-    void Face(AgentMotion &motion, const Vector3 from, const Vector3 to) {
+    void face(AgentMotion &motion, const Vector3 from, const Vector3 to) {
         const float dx = to.x - from.x;
         const float dz = to.z - from.z;
         if (dx != 0.0f || dz != 0.0f) {
@@ -44,25 +47,25 @@ namespace gui::scene {
         }
     }
 
-    static void LeaveAnimation(AgentMotion &motion) {
+    static void leaveAnimation(AgentMotion &motion) {
         motion.previousAnimation = motion.animation;
         motion.previousFrame = motion.frame;
         motion.previousShare = 1.0f;
     }
 
-    void PlayOnce(AgentMotion &motion, const int animation) {
+    void playOnce(AgentMotion &motion, const int animation) {
         if (animation < 0) {
             return;
         }
         motion.actionAnimation = animation;
         if (motion.animation == animation) {
-            LeaveAnimation(motion);
+            leaveAnimation(motion);
             motion.frame = 0;
             motion.animationTimer = 0.0f;
         }
     }
 
-    static void AdvanceEvolution(AgentMotion &motion, const float deltaTime) {
+    static void advanceEvolution(AgentMotion &motion, const float deltaTime) {
         motion.growth += (1.0f - motion.growth) * (1.0f - std::exp(-GrowthSpeed * deltaTime));
         if (!motion.evolution) {
             motion.evolutionLight = std::max(0.0f, motion.evolutionLight - deltaTime / EvolutionFade);
@@ -75,7 +78,6 @@ namespace gui::scene {
         motion.evolutionLight = 1.0f;
         motion.growth = motion.body->height / motion.evolution->height;
         motion.body = std::exchange(motion.evolution, nullptr);
-        // The same movement can be shorter with the new body.
         const auto keepInside = [&](const int animation, int &frame) {
             if (animation >= 0) {
                 frame = std::min(frame, motion.body->animations[animation].frameCount - 1);
@@ -85,11 +87,10 @@ namespace gui::scene {
         keepInside(motion.previousAnimation, motion.previousFrame);
     }
 
-    void TakeBlow(AgentMotion &motion, const Blow &blow) {
+    void takeBlow(AgentMotion &motion, const Blow &blow) {
         const float strength = 0.04f + 0.012f * static_cast<float>(std::min<std::size_t>(blow.level, 4));
         motion.push = {blow.direction.x * strength, 0.0f, blow.direction.z * strength};
         motion.pushTime = 0.0f;
-        // Too many marks would hide the skin: the oldest one makes room.
         const auto open = std::ranges::find_if(motion.wounds, [](const Wound &wound) { return wound.closing < 0.0f; });
         if (motion.wounds.size() >= Wound::Most) {
             motion.wounds.erase(motion.wounds.begin());
@@ -99,13 +100,13 @@ namespace gui::scene {
         motion.wounds.push_back({.weapon = blow.weapon, .level = blow.level, .seed = blow.seed});
     }
 
-    void CloseWounds(AgentMotion &motion) {
+    void closeWounds(AgentMotion &motion) {
         for (Wound &wound: motion.wounds) {
             wound.closing = std::max(wound.closing, 0.0f);
         }
     }
 
-    static void AdvanceWounds(AgentMotion &motion, const float deltaTime) {
+    static void advanceWounds(AgentMotion &motion, const float deltaTime) {
         for (Wound &wound: motion.wounds) {
             wound.age += deltaTime;
             if (wound.closing >= 0.0f) {
@@ -115,9 +116,20 @@ namespace gui::scene {
         std::erase_if(motion.wounds, [](const Wound &wound) { return wound.closing >= Wound::CloseDuration; });
     }
 
-    void AdvanceMotion(AgentMotion &motion, const float deltaTime) {
-        AdvanceEvolution(motion, deltaTime);
-        AdvanceWounds(motion, deltaTime);
+    static void advanceThought(AgentMotion &motion, const float deltaTime) {
+        motion.thinkingTime = motion.thinking ? motion.thinkingTime + deltaTime : 0.0f;
+        const bool shown = motion.thinkingTime >= ThoughtDelay ||
+                           (motion.thoughtTime > 0.0f && motion.thoughtTime < ThoughtMinimum);
+        motion.thoughtTime = shown ? motion.thoughtTime + deltaTime : 0.0f;
+        const float step = deltaTime / ThoughtFade;
+        motion.thought = std::clamp(motion.thought + (shown ? step : -step), 0.0f, 1.0f);
+        motion.quiet = motion.speaking || motion.ritual ? 0.0f : std::min(1.0f, motion.quiet + step);
+    }
+
+    void advanceMotion(AgentMotion &motion, const float deltaTime) {
+        advanceEvolution(motion, deltaTime);
+        advanceWounds(motion, deltaTime);
+        advanceThought(motion, deltaTime);
         motion.age += deltaTime;
         const assets::ModelRender &model = *motion.body;
         motion.facing += std::remainder(motion.rotation - motion.facing, 360.0f) * (1.0f - std::exp(-TurnSpeed * deltaTime));
@@ -127,7 +139,7 @@ namespace gui::scene {
         if (motion.hitDelay >= 0.0f) {
             motion.hitDelay -= deltaTime;
             if (motion.hitDelay < 0.0f) {
-                PlayOnce(motion, model.hitAnimation);
+                playOnce(motion, model.hitAnimation);
             }
         }
         motion.burst = std::max(0.0f, motion.burst - deltaTime);
@@ -149,10 +161,9 @@ namespace gui::scene {
             motion.from.y + (motion.target.y - motion.from.y) * t,
             motion.from.z + (motion.target.z - motion.from.z) * t
         };
-        // Thrown back at once, then it slowly comes back to its place.
-        constexpr float PushPeak = 0.07f;
+        constexpr float pushPeak = 0.07f;
         motion.pushTime += deltaTime;
-        const float push = motion.pushTime / PushPeak * std::exp(1.0f - motion.pushTime / PushPeak);
+        const float push = motion.pushTime / pushPeak * std::exp(1.0f - motion.pushTime / pushPeak);
         motion.current.x += motion.push.x * push;
         motion.current.z += motion.push.z * push;
 
@@ -167,7 +178,7 @@ namespace gui::scene {
         }
 
         if (animation != motion.animation) {
-            LeaveAnimation(motion);
+            leaveAnimation(motion);
             motion.animation = animation;
             motion.frame = 0;
             motion.animationTimer = 0.0f;
@@ -192,7 +203,7 @@ namespace gui::scene {
         }
     }
 
-    void WalkAround(AgentMotion &motion, const Obstacle &obstacle) {
+    void walkAround(AgentMotion &motion, const Obstacle &obstacle) {
         const auto relative = [&](const Vector3 &position) {
             return Vector2{position.x - obstacle.center.x, position.z - obstacle.center.y};
         };
@@ -202,12 +213,10 @@ namespace gui::scene {
         if (t >= 1.0f || lengthSqr <= 0.0f) {
             return;
         }
-        // Closest point of the straight way: far enough, there is nothing to avoid.
         const float nearest = std::clamp(-(from.x * step.x + from.y * step.y) / lengthSqr, 0.0f, 1.0f);
         if (std::hypot(from.x + step.x * nearest, from.y + step.y * nearest) >= obstacle.radius) {
             return;
         }
-        // Turns around the center, by the shorter side, instead of crossing it.
         const float start = std::atan2(from.y, from.x);
         const float angle = start + std::remainder(std::atan2(to.y, to.x) - start, 2.0f * PI) * t;
         const Vector2 straight = relative(motion.current);
@@ -216,30 +225,28 @@ namespace gui::scene {
         motion.current.z = obstacle.center.y + std::sin(angle) * distance;
     }
 
-    void AdvanceCorpse(Corpse &corpse, const float deltaTime) {
+    void advanceCorpse(Corpse &corpse, const float deltaTime) {
         corpse.age += deltaTime;
-        // Once the blow has landed, the monster stops where it stands: only the effect goes on.
         if (corpse.peaceful || corpse.age < 0.0f) {
-            AdvanceMotion(corpse.motion, deltaTime);
+            advanceMotion(corpse.motion, deltaTime);
         }
     }
 
-    bool IsGone(const Corpse &corpse) {
+    bool isGone(const Corpse &corpse) {
         const bool leavesMark = !corpse.peaceful && corpse.motion.body->detailed;
         return corpse.age >= (corpse.peaceful ? LeaveDuration : leavesMark ? MarkDuration : DeathDuration);
     }
 
-    // Slow at both ends.
-    static float Progress(const float time, const float from, const float to) {
+    static float progress(const float time, const float from, const float to) {
         const float t = std::clamp((time - from) / (to - from), 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     }
 
-    float Presence(const AgentMotion &motion) {
-        return Progress(motion.age, 0.40f, 1.25f);
+    float presence(const AgentMotion &motion) {
+        return progress(motion.age, 0.40f, 1.25f);
     }
 
-    float Presence(const Corpse &corpse) {
-        return 1.0f - (corpse.peaceful ? Progress(corpse.age, 0.10f, 1.70f) : Progress(corpse.age, 0.0f, 1.20f));
+    float presence(const Corpse &corpse) {
+        return 1.0f - (corpse.peaceful ? progress(corpse.age, 0.10f, 1.70f) : progress(corpse.age, 0.0f, 1.20f));
     }
 }

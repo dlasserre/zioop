@@ -3,21 +3,21 @@ export module zioop.core.types;
 import std;
 
 export namespace core {
-    enum class Type : std::uint8_t { APPLE, CAKE, MEAT, MAGIC_WATER, COUNT};
+    enum class Type : std::uint8_t { Apple, Cake, Meat, MagicWater, Count};
 
     enum class BoxId : std::uint64_t {};
 
-    enum class BoxType : std::uint8_t {COMMON, RARE, LEGENDARY};
+    enum class BoxType : std::uint8_t {Common, Rare, Legendary};
 
     enum class GameCommand {
-        MOVE, LOOK, TAKE, INVENTORY, RITUAL, ATTACK, INVOCATION, BROADCAST, GIVE, HEAL, DROP
+        Move, Look, Take, Inventory, Ritual, Attack, Invocation, Broadcast, Give, Heal, Drop
     };
 
     enum class Direction : std::uint16_t {
-        NORTH = 0,
-        SOUTH = 90,
-        EAST  = 180,
-        WEST  = 270,
+        North = 0,
+        South = 90,
+        East  = 180,
+        West  = 270,
     };
 
     enum class ClientId : std::uint64_t {};

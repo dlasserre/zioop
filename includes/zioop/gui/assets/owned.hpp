@@ -57,9 +57,9 @@ namespace gui::assets {
         bool m_owned{false};
     };
 
-    inline void UnloadTextureResource(const Texture2D texture) {
+    inline void unloadTextureResource(const Texture2D texture) {
         UnloadTexture(texture);
     }
 
-    using OwnedTexture = Owned<Texture2D, &UnloadTextureResource>;
+    using OwnedTexture = Owned<Texture2D, &unloadTextureResource>;
 }

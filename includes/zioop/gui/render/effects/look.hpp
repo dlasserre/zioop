@@ -2,15 +2,15 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/frame_view.hpp"
+#include "zioop/gui/render/frame_view.hpp"
 
 import std;
 
 
 namespace gui::render {
-    [[nodiscard]] float LookLength(std::size_t level);
+    [[nodiscard]] float lookLength(std::size_t level);
 
-    [[nodiscard]] float LookFade(float time);
+    [[nodiscard]] float lookFade(float time);
 
-    [[nodiscard]] Vector3 EyePosition(const FrameView &view, const scene::AgentMotion &motion);
+    [[nodiscard]] Vector3 eyePosition(const FrameView &view, const scene::AgentMotion &motion);
 }

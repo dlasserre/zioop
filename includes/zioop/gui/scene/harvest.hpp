@@ -2,30 +2,28 @@
 
 #include <raylib.h>
 
-#include "zioop/gui/snapshot.hpp"
+#include "zioop/gui/scene/snapshot.hpp"
 
 import std;
 
 
 namespace gui::scene {
-    // One apple, cake, piece of meat or flask shown on a harvest spot.
     struct HarvestItem {
         static constexpr float GrowTime = 1.1f;
         static constexpr float LeaveTime = 0.55f;
 
         bool present{false};
         float age{0.0f};
-        float leaving{-1.0f}; // Seconds since something took it, negative while it is there.
+        float leaving{-1.0f};
         std::optional<std::size_t> taker;
 
         [[nodiscard]] bool visible() const { return present || leaving >= 0.0f; }
     };
 
-    // What one cell offers. The server only knows the items; the spot that carries them is decoration.
     struct HarvestSpot {
         static constexpr std::size_t Types = 4;
 
-        int kind{-1};      // Resource type the spot is made for, -1 while the cell never had any.
+        int kind{-1};
         int wantedKind{-1};
         float growth{1.0f};
         std::array<std::vector<HarvestItem>, Types> items;

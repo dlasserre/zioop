@@ -25,7 +25,7 @@ namespace game {
         [[nodiscard]] std::optional<Entry> getLastSuccess() const;
 
     private:
-        static constexpr std::size_t MAX_ENTRIES = 500;
+        static constexpr std::size_t MaxEntries = 500;
 
         std::size_t m_nextId{1};
         std::deque<Entry> m_entries{};

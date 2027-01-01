@@ -31,7 +31,7 @@ namespace game {
             core::ClientId clientId
         );
 
-        std::expected<core::Result, core::Error> instanciatAgent(
+        std::expected<core::Result, core::Error> instantiateAgent(
             core::ClientId clientId,
             core::AgentId agentId
         );

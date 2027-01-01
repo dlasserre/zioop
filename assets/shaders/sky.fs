@@ -64,7 +64,6 @@ vec3 tonemap(vec3 color)
     return clamp((color * (a * color + b)) / (color * (c * color + d) + e), 0.0, 1.0);
 }
 
-// Round heaps with creases between them, like the top of a sea of clouds.
 float heaps(vec2 p, int octaves)
 {
     p += vec2(time * 0.10, time * 0.035);
@@ -82,7 +81,7 @@ float heaps(vec2 p, int octaves)
     return sum;
 }
 
-const float SEA = -21.0; // Lowest point of the clouds.
+const float SEA = -21.0;
 const float THICK = 9.0;
 
 vec3 seaOfClouds(vec3 direction, vec3 sky)
@@ -92,7 +91,6 @@ vec3 seaOfClouds(vec3 direction, vec3 sky)
     if (end > 900.0) {
         return sky;
     }
-    // Walk along the ray to the surface, then come back on it.
     float t = start;
     float before = start;
     const int STEPS = 44;
@@ -120,7 +118,6 @@ vec3 seaOfClouds(vec3 direction, vec3 sky)
     float e = 0.10 + t * 0.004;
     float here = heaps(p.xz, detail);
     vec3 normal = normalize(vec3(here - heaps(p.xz + vec2(e, 0.0), detail), e * 1.35, here - heaps(p.xz + vec2(0.0, e), detail)));
-    // Shadow of a heap on the next one.
     vec2 toward = normalize(keyDirection.xz + 0.0001);
     float climb = keyDirection.y / max(length(keyDirection.xz), 0.05);
     float shade = 0.0;
@@ -129,7 +126,6 @@ vec3 seaOfClouds(vec3 direction, vec3 sky)
         shade = max(shade, (heaps(p.xz + toward * far, 3) - here - climb * far) / (0.8 + 0.5 * float(i)));
     }
     float lit = 1.0 - 0.75 * clamp(shade, 0.0, 1.0);
-    // Light goes through a cloud: its dark side is never black.
     float facing = clamp(dot(normal, keyDirection) * 0.62 + 0.38, 0.0, 1.0);
     float deep = smoothstep(0.8, 6.6, here);
     vec3 color = keyColor * facing * facing * lit * mix(0.12, 0.40, deep) + skyAmbient * mix(0.24, 0.82, deep) * (0.55 + 0.45 * normal.y);
@@ -167,8 +163,6 @@ void main()
     color += vec3(0.85, 0.9, 1.0) * (smoothstep(0.9992, 0.9996, moonDot) * 1.6 + pow(moonDot, 60.0) * 0.06) * night;
 
     if (height > 0.0) {
-        // One round star in some cells of the sky. The middle of the cell must be close to the sky,
-        // or the edge of the cell would cut the star.
         const float CELLS = 110.0;
         vec3 middle = floor(direction * CELLS) + 0.5;
         float chance = hash(middle - 0.5);

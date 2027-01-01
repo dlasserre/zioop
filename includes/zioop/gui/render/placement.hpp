@@ -4,5 +4,5 @@
 
 
 namespace gui::render {
-    [[nodiscard]] Matrix PlacementTransform(Vector3 position, float rotationDegrees, float scale);
+    [[nodiscard]] Matrix placementTransform(Vector3 position, float rotationDegrees, float scale);
 }

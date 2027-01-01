@@ -4,37 +4,37 @@ import std;
 
 namespace core {
     export enum class ErrorCode : std::uint16_t {
-        SUCCESS = 0,
-        FAILED = 1,
-        INVALID_PAYLOAD,
-        CLIENT_ID_ALREADY_REGISTERED,
-        CELL_NOT_FOUND,
-        FAILED_TO_MOVE,
-        RITUAL_ALREADY_IN_PROGRESS,
-        RITUAL_IN_PROGRESS,
-        NOT_ENOUGH_RESOURCES,
-        NOT_YET_READY,
-        NO_REQUIRED_RESOURCES,
-        FAILED_TO_CREATE_MONSTER,
-        NO_WATER_ITEM,
-        TARGET_NOT_FOUND,
-        TARGET_TOO_FAR,
-        CANT_TAKE_RESOURCE,
-        CANT_GIVE_YOURSELF,
-        AGENT_NOT_FOUND,
-        GENERIC,
-        MESSAGE_TOO_LONG,
-        CANT_INIT_CLIENT,
-        CELL_FULL,
-        RESOURCE_NOT_FOUND,
-        INVALID_QUANTITY,
-        INVALID_RESOURCE,
-        CELL_OUT_OF_MATRIX,
-        ALREADY_CURRENT_CELL,
-        COUNT
+        Success = 0,
+        Failed = 1,
+        InvalidPayload,
+        ClientIdAlreadyRegistered,
+        CellNotFound,
+        FailedToMove,
+        RitualAlreadyInProgress,
+        RitualInProgress,
+        NotEnoughResources,
+        NotYetReady,
+        NoRequiredResources,
+        FailedToCreateMonster,
+        NoWaterItem,
+        TargetNotFound,
+        TargetTooFar,
+        CantTakeResource,
+        CantGiveYourself,
+        AgentNotFound,
+        Generic,
+        MessageTooLong,
+        CantInitClient,
+        CellFull,
+        ResourceNotFound,
+        InvalidQuantity,
+        InvalidResource,
+        CellOutOfMatrix,
+        AlreadyCurrentCell,
+        Count
     };
 
-    constexpr auto ERRORS = std::to_array<std::string_view>({
+    constexpr auto Errors = std::to_array<std::string_view>({
         "Success",
         "Failed",
         "Invalid payload",
@@ -65,14 +65,14 @@ namespace core {
     });
 
     static_assert(
-        ERRORS.size() == std::to_underlying(ErrorCode::COUNT),
+        Errors.size() == std::to_underlying(ErrorCode::Count),
         "Missing error entries"
     );
 
     constexpr std::string_view getErrorTemplate(const ErrorCode code) noexcept {
         const auto index = std::to_underlying(code);
-        return index < ERRORS.size()
-            ? ERRORS[index]
+        return index < Errors.size()
+            ? Errors[index]
             : "Unknown error.";
     }
 

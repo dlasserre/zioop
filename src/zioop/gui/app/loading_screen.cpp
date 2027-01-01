@@ -1,6 +1,6 @@
 #include "zioop/gui/app/loading_screen.hpp"
 
-#include "zioop/gui/assets.hpp"
+#include "zioop/gui/assets/model_loader.hpp"
 
 import std;
 
@@ -13,10 +13,10 @@ namespace gui::app {
 
         constexpr float OpeningStart = 0.75f;
         constexpr float OpeningTime = 0.8f;
-        constexpr float LongestWait = 2.0f; // Without a server, the game appears anyway.
+        constexpr float LongestWait = 2.0f;
 
         std::string picturePath(const int picture) {
-            return assetPath(std::format("loading/{:03}.jpg", picture));
+            return assets::assetPath(std::format("loading/{:03}.jpg", picture));
         }
     }
 
@@ -28,7 +28,7 @@ namespace gui::app {
         }
         SetTextureFilter(m_texture, TEXTURE_FILTER_BILINEAR);
         SetTextureWrap(m_texture, TEXTURE_WRAP_CLAMP);
-        m_shader = LoadShader(nullptr, assetPath("shaders/loading.fs").c_str());
+        m_shader = LoadShader(nullptr, assets::assetPath("shaders/loading.fs").c_str());
         m_openLoc = GetShaderLocation(m_shader, "open");
 
         show();
@@ -41,7 +41,6 @@ namespace gui::app {
     void LoadingScreen::next() {
         m_wanted = std::min(m_wanted + 1, LastLoadingPicture);
 
-        // Never more than 60 pictures per second: EndDrawing would wait, and the loading with it.
         if (GetTime() - m_lastDraw >= 1.0 / 60.0 && showReadPicture()) {
             show();
         }
@@ -51,7 +50,7 @@ namespace gui::app {
         if (m_finished) {
             return;
         }
-        const float step = std::min(deltaTime, 0.05f); // The first frames of the game are slow.
+        const float step = std::min(deltaTime, 0.05f);
         m_waited += step;
         if (gameReady || m_time > 0.0f || m_waited > LongestWait) {
             m_time += step;
@@ -83,7 +82,6 @@ namespace gui::app {
         });
     }
 
-    // Shows the picture that was being read, and starts to read the newest one. False when nothing changed.
     bool LoadingScreen::showReadPicture() {
         bool changed = false;
         if (m_reading.valid()) {
@@ -112,7 +110,6 @@ namespace gui::app {
         m_closed = m_closed || WindowShouldClose();
     }
 
-    // Fills the window without changing the shape of the picture: what sticks out is cut.
     void LoadingScreen::draw() const {
         const auto width = static_cast<float>(GetScreenWidth());
         const auto height = static_cast<float>(GetScreenHeight());

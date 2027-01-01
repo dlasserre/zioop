@@ -9,10 +9,10 @@ import zioop.core.results;
 
 namespace game {
     using StatusAttack = core::Result::AttackStatus;
-    constexpr std::size_t MIN_LEVEL = 1;
-    constexpr std::size_t MAX_LEVEL = 5;
+    constexpr std::size_t MinLevel = 1;
+    constexpr std::size_t MaxLevel = 5;
 
-    inline constexpr std::array<ResourceCount, 3> RITUAL_REQUIREMENTS{{
+    inline constexpr std::array<ResourceCount, 3> RitualRequirements{{
             {8,  4,  2, 1},
             {14, 6,  4, 2},
             {22, 9,  6, 3},
@@ -107,8 +107,8 @@ namespace game {
 
     private:
 
-        static constexpr std::size_t BASE_HP = 100;
-        static constexpr std::size_t HP_PER_LEVEL = 25;
+        static constexpr std::size_t BaseHp = 100;
+        static constexpr std::size_t HpPerLevel = 25;
 
         struct LevelResources {
             int level{};
@@ -136,8 +136,8 @@ namespace game {
         core::ClientId m_clientId;
         core::AgentId m_id{};
 
-        std::size_t m_level{MIN_LEVEL};
-        std::size_t m_health{BASE_HP};
+        std::size_t m_level{MinLevel};
+        std::size_t m_health{BaseHp};
         std::optional<Ritual> m_ritual;
         Inventory m_inventory;
         History m_history;

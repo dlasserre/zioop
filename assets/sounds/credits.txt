@@ -1,0 +1,11 @@
+Sounds of the 3D view
+
+Recordings from Wikimedia Commons, cut and mixed for the game:
+- blackbirds (day): "Reggelirigók.ogg", Ödönke, public domain
+- crickets (night): "Country night noise.ogg", hc, public domain
+- waterfall: "Vojníkov, 3. jez, středa.ogg", Juandev, public domain
+- fountain: "Fountain in toulouse.ogg", aldor, public domain
+- stream: "2024-07-26 Molln (Oberösterreich) Bachlauf plätschert (Krumme Steyerling bei Piesslingerstraße).wav", DrTrumpet, CC0
+- thunder inside the storm sounds (lightning_impact, death_storm, birth_storm): "Storm thunderbolts.ogg", stephan, public domain
+
+All the other sounds (impacts, magic, fire, owl, wind) were made for the game.

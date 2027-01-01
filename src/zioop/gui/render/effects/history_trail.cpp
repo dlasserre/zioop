@@ -10,10 +10,9 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr std::size_t MAX_CELLS = 24;
-        constexpr float DOT_SPACING = 0.2f;
+        constexpr std::size_t MaxCells = 24;
+        constexpr float DotSpacing = 0.2f;
 
-        // Drawn over the grass, the trees and the agents: the path must stay readable.
         class OverlayScope {
         public:
             OverlayScope() {
@@ -33,21 +32,20 @@ namespace gui::render {
             }
         };
 
-        Vector3 OnGround(const FrameView &view, const float x, const float z) {
+        Vector3 onGround(const FrameView &view, const float x, const float z) {
             return {x, view.terrain.heightAt(x, z) + 0.05f, z};
         }
 
-        // The last cells visited, oldest first.
-        std::vector<Vector2> VisitedCells(const std::span<const ActionView> path) {
+        std::vector<Vector2> visitedCells(const std::span<const scene::ActionView> path) {
             std::vector<Vector2> cells;
             for (const auto &action: path | std::views::reverse) {
                 const Vector2 cell{
-                    static_cast<float>(action.x) * zioop::CELL_SIZE, static_cast<float>(action.y) * zioop::CELL_SIZE
+                    static_cast<float>(action.x) * zioop::CellSize, static_cast<float>(action.y) * zioop::CellSize
                 };
                 if (cells.empty() || cells.back().x != cell.x || cells.back().y != cell.y) {
                     cells.push_back(cell);
                 }
-                if (cells.size() == MAX_CELLS) {
+                if (cells.size() == MaxCells) {
                     break;
                 }
             }
@@ -55,13 +53,13 @@ namespace gui::render {
             return cells;
         }
 
-        void DrawCell(const FrameView &view, const Vector2 cell, const Color color) {
+        void drawCell(const FrameView &view, const Vector2 cell, const Color color) {
             constexpr int steps = 6;
-            constexpr float size = zioop::CELL_SIZE / steps;
-            const float left = cell.x - zioop::CELL_SIZE / 2;
-            const float top = cell.y - zioop::CELL_SIZE / 2;
+            constexpr float size = zioop::CellSize / steps;
+            const float left = cell.x - zioop::CellSize / 2;
+            const float top = cell.y - zioop::CellSize / 2;
             const auto point = [&](const int x, const int z) {
-                return OnGround(view, left + static_cast<float>(x) * size, top + static_cast<float>(z) * size);
+                return onGround(view, left + static_cast<float>(x) * size, top + static_cast<float>(z) * size);
             };
             const float pulse = 0.5f + 0.5f * std::sin(view.elapsed * 4.0f);
 
@@ -84,8 +82,8 @@ namespace gui::render {
         }
     }
 
-    void DrawHistoryTrail(const FrameView &view, const std::span<const ActionView> path, const Color color) {
-        const auto cells = VisitedCells(path);
+    void drawHistoryTrail(const FrameView &view, const std::span<const scene::ActionView> path, const Color color) {
+        const auto cells = visitedCells(path);
         if (cells.empty()) {
             return;
         }
@@ -97,19 +95,19 @@ namespace gui::render {
         std::vector<Dot> dots;
         for (std::size_t i = 1; i < cells.size(); ++i) {
             const float distance = Vector2Distance(cells[i - 1], cells[i]);
-            if (distance > zioop::CELL_SIZE * 1.5f) {
-                continue; // Not a step: the agent went through an edge of the map.
+            if (distance > zioop::CellSize * 1.5f) {
+                continue;
             }
-            const int count = std::max(1, static_cast<int>(std::round(distance / DOT_SPACING)));
+            const int count = std::max(1, static_cast<int>(std::round(distance / DotSpacing)));
             const float strength = 0.5f + 0.5f * static_cast<float>(i) / static_cast<float>(cells.size() - 1);
             for (int step = 0; step < count; ++step) {
                 const auto at = Vector2Lerp(cells[i - 1], cells[i], static_cast<float>(step) / static_cast<float>(count));
-                dots.push_back({OnGround(view, at.x, at.y), strength});
+                dots.push_back({onGround(view, at.x, at.y), strength});
             }
         }
 
         const OverlayScope overlay;
-        DrawCell(view, cells.back(), color);
+        drawCell(view, cells.back(), color);
         for (const auto &[position, strength]: dots) {
             DrawSphereEx(position, 0.075f, 6, 8, Fade(Color{24, 18, 34, 255}, strength * 0.9f));
         }

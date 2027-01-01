@@ -66,7 +66,7 @@ namespace network {
         const std::vector<std::byte> &data
     ) {
         if (data.size() < HeaderSize) {
-            return {.status = DecodeResult::Status::INCOMPLETE};
+            return {.status = DecodeResult::Status::Incomplete};
         }
 
         std::uint16_t networkType{};
@@ -84,16 +84,15 @@ namespace network {
             sizeof(networkLength)
         );
 
-        //@todo need to be migrated to toNetwork
         const std::uint16_t type = ntohs(networkType);
         const std::uint32_t length = ntohl(networkLength);
 
-        if (length > MAX_LENGTH) {
-            return {.status = DecodeResult::Status::INVALID};
+        if (length > MaxLength) {
+            return {.status = DecodeResult::Status::Invalid};
         }
 
         if (data.size() < HeaderSize + length) {
-            return {.status = DecodeResult::Status::INCOMPLETE};
+            return {.status = DecodeResult::Status::Incomplete};
         }
 
         const std::string payload(
@@ -104,7 +103,7 @@ namespace network {
         );
 
         return {
-            .status = DecodeResult::Status::COMPLETE,
+            .status = DecodeResult::Status::Complete,
             .frame = Frame{.type = type, .payload = payload}
         };
     }

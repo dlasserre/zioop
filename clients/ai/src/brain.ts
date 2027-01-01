@@ -11,14 +11,12 @@ export interface Brain {
   readonly name: string;
   readonly model: string;
   readonly pricing: Pricing | null;
-  /** Reasoning effort sent to the provider, or null when the provider's default applies. */
   readonly effort: string | null;
   decide(prompt: string, signal: AbortSignal): Promise<BrainReply>;
 }
 
 export function runtimeEnvironment(environment: NodeJS.ProcessEnv): Record<string, string> {
   const env: Record<string, string> = {};
-  // Keep OS/runtime essentials, excluding unrelated credentials and inherited Codex settings.
   const allowed = new Set(["PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "HOME", "LOCALAPPDATA", "APPDATA", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"]);
   for (const [name, value] of Object.entries(environment)) {
     if (value !== undefined && allowed.has(name.toUpperCase())) env[name] = value;
@@ -32,7 +30,6 @@ export type CodexAuth =
 
 export function sdkOptions(auth: CodexAuth, runDirectory: string, environment: NodeJS.ProcessEnv): CodexOptions {
   const env = runtimeEnvironment(environment);
-  // A dedicated Codex home prevents inheriting personal logins, plugins and MCP servers.
   env.CODEX_HOME = auth.method === "api" ? join(runDirectory, "codex-home") : auth.home;
   return {
     ...(auth.method === "api" ? { apiKey: auth.apiKey } : {}),

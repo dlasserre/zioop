@@ -7,11 +7,11 @@ import std;
 import zioop.core.types;
 
 namespace game {
-    enum ANGLE {
-        TOP_LEFT = 0,
-        TOP_RIGHT,
-        BOTTOM_LEFT,
-        BOTTOM_RIGHT
+    enum Angle {
+        TopLeft = 0,
+        TopRight,
+        BottomLeft,
+        BottomRight
     };
 
     struct Offset {
@@ -21,10 +21,10 @@ namespace game {
 
     constexpr Offset getOffset(const core::Direction direction) {
         switch (direction) {
-            case core::Direction::NORTH: return {.x = 0, .y = -1};
-            case core::Direction::SOUTH: return {.x = 0, .y = 1};
-            case core::Direction::EAST: return {.x = 1, .y = 0};
-            case core::Direction::WEST: return {.x = -1, .y = 0};
+            case core::Direction::North: return {.x = 0, .y = -1};
+            case core::Direction::South: return {.x = 0, .y = 1};
+            case core::Direction::East: return {.x = 1, .y = 0};
+            case core::Direction::West: return {.x = -1, .y = 0};
         }
         return {.x = 0, .y = 0};
     }
@@ -70,7 +70,7 @@ namespace game {
         std::expected<core::Position, core::Error> moveAgent(Agent &agent, core::Direction direction);
 
         [[nodiscard]]
-        bool caseIsFull(const core::Position &position) const;
+        bool isCellFull(const core::Position &position) const;
 
         [[nodiscard]]
         const std::vector<std::vector<Cell>> &getMatrix() const {
@@ -111,9 +111,9 @@ namespace game {
         }
 
     private:
-        static constexpr int MAX_MYSTERY_BOX{5};
-        static constexpr std::chrono::seconds BOX_DRAW_INTERVAL{10};
-        static constexpr double BOX_CHANCE{0.10f};
+        static constexpr int MaxMysteryBox{5};
+        static constexpr std::chrono::seconds BoxDrawInterval{10};
+        static constexpr double BoxChance{0.10f};
 
         std::uint64_t m_newBoxId{1};
 

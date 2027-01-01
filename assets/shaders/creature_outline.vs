@@ -1,4 +1,3 @@
-// Same outline as outline.vs, around a creature moved by its bones.
 in vec3 vertexPosition;
 in vec3 vertexNormal;
 in vec2 vertexTexCoord;

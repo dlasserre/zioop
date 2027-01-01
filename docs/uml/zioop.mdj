@@ -1567,7 +1567,7 @@
 									}
 								}
 							],
-							"stereotype": "déclaré",
+							"stereotype": "declared",
 							"attributes": [
 								{
 									"_type": "UMLAttribute",
@@ -1843,7 +1843,7 @@
 									"_parent": {
 										"$ref": "coSJGN1VQjAe1IO8kTBuOR"
 									},
-									"name": "DrawAgents",
+									"name": "drawAgents",
 									"parameters": [
 										{
 											"_type": "UMLParameter",
@@ -1862,7 +1862,7 @@
 									"_parent": {
 										"$ref": "coSJGN1VQjAe1IO8kTBuOR"
 									},
-									"name": "DrawResources",
+									"name": "drawResources",
 									"parameters": [
 										{
 											"_type": "UMLParameter",
@@ -2395,7 +2395,7 @@
 									}
 								}
 							],
-							"stereotype": "ancien code",
+							"stereotype": "old code",
 							"operations": [
 								{
 									"_type": "UMLOperation",
@@ -3166,7 +3166,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Vue d’ensemble",
+					"name": "Overview",
 					"defaultDiagram": true,
 					"ownedViews": [
 						{
@@ -4094,7 +4094,7 @@
 											"top": 75,
 											"width": 181,
 											"height": 12,
-											"text": "«déclaré»"
+											"text": "«declared»"
 										},
 										{
 											"_type": "LabelView",
@@ -7265,7 +7265,7 @@
 											"top": 526,
 											"width": 180,
 											"height": 12,
-											"text": "+DrawAgents(): void",
+											"text": "+drawAgents(): void",
 											"horizontalAlignment": 0
 										},
 										{
@@ -7286,7 +7286,7 @@
 											"top": 540,
 											"width": 180,
 											"height": 12,
-											"text": "+DrawResources(): void",
+											"text": "+drawResources(): void",
 											"horizontalAlignment": 0
 										}
 									],
@@ -13465,7 +13465,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Moteur C++",
+					"name": "C++ engine",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",
@@ -18683,7 +18683,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Réseau C++",
+					"name": "C++ network",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",
@@ -19608,7 +19608,7 @@
 											"top": 1181,
 											"width": 341,
 											"height": 12,
-											"text": "«déclaré»"
+											"text": "«declared»"
 										},
 										{
 											"_type": "LabelView",
@@ -21806,7 +21806,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "GUI et bots C++",
+					"name": "C++ GUI and bots",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",
@@ -22105,7 +22105,7 @@
 											"top": 1065,
 											"width": 341,
 											"height": 12,
-											"text": "+DrawAgents(): void",
+											"text": "+drawAgents(): void",
 											"horizontalAlignment": 0
 										},
 										{
@@ -22126,7 +22126,7 @@
 											"top": 1079,
 											"width": 341,
 											"height": 12,
-											"text": "+DrawResources(): void",
+											"text": "+drawResources(): void",
 											"horizontalAlignment": 0
 										}
 									],
@@ -23617,7 +23617,7 @@
 											"top": 229,
 											"width": 341,
 											"height": 12,
-											"text": "«ancien code»"
+											"text": "«old code»"
 										},
 										{
 											"_type": "LabelView",
@@ -26138,7 +26138,7 @@
 					"_parent": {
 						"$ref": "ziodxL8J5SeivUPbbuAUpe"
 					},
-					"name": "Client IA TypeScript",
+					"name": "TypeScript AI client",
 					"ownedViews": [
 						{
 							"_type": "UMLClassView",

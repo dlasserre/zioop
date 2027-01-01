@@ -7,29 +7,29 @@ import zioop.core.errors;
 namespace core {
     export struct Result {
         enum class RitualStartResult {
-            STARTED,
-            ALREADY_IN_PROGRESS,
-            NOT_ENOUGH_RESOURCES
+            Started,
+            AlreadyInProgress,
+            NotEnoughResources
         };
 
         enum class AttackStatus {
-            KILLED,
-            RITUAL_IN_PROGRESS,
-            TARGET_NOT_FOUND,
-            SAME_OWNER,
-            TOO_FAR,
-            TARGET_TOO_STRONG,
-            DAMAGED,
-            ALREADY_KILLED
+            Killed,
+            RitualInProgress,
+            TargetNotFound,
+            SameOwner,
+            TooFar,
+            TargetTooStrong,
+            Damaged,
+            AlreadyKilled
         };
 
         enum class GiveStatus {
-            GIVEN,
-            RESOURCE_NOT_FOUND,
-            TARGET_NOT_FOUND,
-            CANT_GIVE_YOURSELF,
-            TARGET_TO_FAR,
-            FAILED
+            Given,
+            ResourceNotFound,
+            TargetNotFound,
+            CantGiveYourself,
+            TargetTooFar,
+            Failed
         };
 
         struct Broadcast {
@@ -128,17 +128,17 @@ namespace core {
 
         static constexpr std::string_view attackStatusErrorMessage(const AttackStatus status) {
             switch (status) {
-                case AttackStatus::ALREADY_KILLED:
+                case AttackStatus::AlreadyKilled:
                     return "Already killed";
-                case AttackStatus::RITUAL_IN_PROGRESS:
+                case AttackStatus::RitualInProgress:
                     return "Ritual already in progress";
-                case AttackStatus::SAME_OWNER:
+                case AttackStatus::SameOwner:
                     return "Cannot attack your own agent";
-                case AttackStatus::TARGET_NOT_FOUND:
+                case AttackStatus::TargetNotFound:
                     return "Target not found";
-                case AttackStatus::TARGET_TOO_STRONG:
+                case AttackStatus::TargetTooStrong:
                     return "Target is too strong";
-                case AttackStatus::TOO_FAR:
+                case AttackStatus::TooFar:
                     return "Target is too far";
                 default: ;
             }
