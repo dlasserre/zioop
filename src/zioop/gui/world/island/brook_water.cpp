@@ -10,8 +10,8 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float WIDTH = 0.44f;
-        constexpr float SPEED = 0.95f, GRAVITY = 5.0f, FALLING = 2.7f;
+        constexpr float Width = 0.44f;
+        constexpr float Speed = 0.95f, Gravity = 5.0f, Falling = 2.7f;
     }
 
     void BrookWater::load() {
@@ -79,20 +79,20 @@ namespace gui::world {
             const Vector3 last = points[static_cast<std::size_t>(std::max(i - 1, 0))], next = points[static_cast<std::size_t>(std::min(i + 1, length - 1))];
             walked += std::hypot(here.x - last.x, here.z - last.z);
             const float riffle = smoothClamped((valueNoise({walked * 0.9f, 0.5f, 3.0f}, 361) - 0.15f) / 0.5f);
-            add({here.x, here.y + 0.015f, here.z}, Vector2Normalize({next.x - last.x, next.z - last.z}), WIDTH, {0.0f, 1.0f, 0.0f}, -1.0f, walked / SPEED,
+            add({here.x, here.y + 0.015f, here.z}, Vector2Normalize({next.x - last.x, next.z - last.z}), Width, {0.0f, 1.0f, 0.0f}, -1.0f, walked / Speed,
                 Lerp(0.10f + 0.30f * riffle, 0.60f, smoothClamped(1.0f - static_cast<float>(length - i) / 14.0f)), smoothClamped((walked - 0.5f) / 1.5f), i > 0);
         }
         const Vector3 lip = brook.lip();
         for (int sheet = 0; sheet < sheets; ++sheet) {
-            const float speed = SPEED * std::array{1.0f, 1.28f, 0.78f}[static_cast<std::size_t>(sheet)];
+            const float speed = Speed * std::array{1.0f, 1.28f, 0.78f}[static_cast<std::size_t>(sheet)];
             const float shift = std::array{0.0f, 0.10f, -0.12f}[static_cast<std::size_t>(sheet)];
             for (int i = 0; i < drops; ++i) {
-                const float seconds = FALLING * static_cast<float>(i) / static_cast<float>(drops - 1);
+                const float seconds = Falling * static_cast<float>(i) / static_cast<float>(drops - 1);
                 const float out = speed * seconds - 0.02f;
-                const Vector3 middle{lip.x + way.x * out - way.y * shift, lip.y + 0.01f - GRAVITY * 0.5f * seconds * seconds, lip.z + way.y * out + way.x * shift};
-                const Vector3 normal = Vector3Normalize({way.x * GRAVITY * seconds, speed, way.y * GRAVITY * seconds});
-                add(middle, way, WIDTH * (0.86f + 0.42f * seconds * seconds * 0.5f), normal, static_cast<float>(sheet), walked / SPEED + seconds,
-                    0.35f + 1.3f * seconds, 1.0f - smoothClamped((seconds - 1.2f) / (FALLING - 1.25f)), i > 0);
+                const Vector3 middle{lip.x + way.x * out - way.y * shift, lip.y + 0.01f - Gravity * 0.5f * seconds * seconds, lip.z + way.y * out + way.x * shift};
+                const Vector3 normal = Vector3Normalize({way.x * Gravity * seconds, speed, way.y * Gravity * seconds});
+                add(middle, way, Width * (0.86f + 0.42f * seconds * seconds * 0.5f), normal, static_cast<float>(sheet), walked / Speed + seconds,
+                    0.35f + 1.3f * seconds, 1.0f - smoothClamped((seconds - 1.2f) / (Falling - 1.25f)), i > 0);
             }
         }
         UploadMesh(&m_mesh, false);
@@ -117,10 +117,10 @@ namespace gui::world {
         BeginBlendMode(BLEND_ALPHA);
         for (int i = 0; i < 90; ++i) {
             const float life = std::fmod(time * (0.16f + 0.06f * hash01(i, 1, 371)) + hash01(i, 2, 371), 1.0f);
-            const float seconds = 0.7f + (FALLING - 0.5f) * life;
-            const float out = SPEED * seconds + (hash01(i, 3, 371) - 0.5f) * (0.5f + 1.6f * life);
+            const float seconds = 0.7f + (Falling - 0.5f) * life;
+            const float out = Speed * seconds + (hash01(i, 3, 371) - 0.5f) * (0.5f + 1.6f * life);
             const float side = (hash01(i, 4, 371) - 0.5f) * (0.7f + 2.0f * life);
-            const Vector3 at{lip.x + way.x * out - way.y * side, lip.y - GRAVITY * 0.42f * seconds * seconds, lip.z + way.y * out + way.x * side};
+            const Vector3 at{lip.x + way.x * out - way.y * side, lip.y - Gravity * 0.42f * seconds * seconds, lip.z + way.y * out + way.x * side};
             DrawBillboard(camera, m_puff, at, 0.4f + 1.9f * life, mistColor(night, 0.09f * std::sin(PI * life)));
         }
         EndBlendMode();

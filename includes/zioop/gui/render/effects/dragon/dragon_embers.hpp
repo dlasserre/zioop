@@ -6,7 +6,7 @@
 import std;
 
 namespace gui::render {
-    void DrawDragonSmoke(const FrameView &view, const Dragon &dragon);
+    void drawDragonSmoke(const FrameView &view, const Dragon &dragon);
 
-    void DrawDragonEmbers(const FrameView &view, const Dragon &dragon, float night);
+    void drawDragonEmbers(const FrameView &view, const Dragon &dragon, float night);
 }

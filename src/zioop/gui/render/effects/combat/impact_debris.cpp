@@ -31,7 +31,7 @@ namespace gui::render {
         }
     }
 
-    void DrawImpactDust(const FrameView &view, const Impact &impact, const float night) {
+    void drawImpactDust(const FrameView &view, const Impact &impact, const float night) {
         const int puffs = 34 + 14 * static_cast<int>(impact.level);
         for (int k = 0; k < puffs; ++k) {
             const float life = impact.age / (0.55f + 0.55f * impact.chance(k, 1201));
@@ -40,7 +40,7 @@ namespace gui::render {
             }
             const float angle = impact.chance(k, 1213) * 2.0f * PI;
             const float far = (0.08f + 0.05f * impact.level) + (0.12f + 0.05f * impact.level) * std::sqrt(life) * (0.5f + impact.chance(k, 1217));
-            Vector3 place = Vector3Add(impact.feet, Around(angle, far, 0.0f));
+            Vector3 place = Vector3Add(impact.feet, around(angle, far, 0.0f));
             place = Vector3Add(place, Vector3Scale(impact.direction, 0.05f * std::sqrt(life)));
             place.y = view.terrain.heightAt(place.x, place.z) + 0.025f + (0.05f + 0.08f * impact.chance(k, 1223)) * life;
             const float strength = 0.62f * std::min(life * 12.0f, 1.0f) * (1.0f - life) * (1.0f - life);
@@ -51,14 +51,14 @@ namespace gui::render {
         }
     }
 
-    void DrawImpactClods(const FrameView &view, const Impact &impact, const float night) {
-        const float fade = 1.0f - Ramp(impact.age, 0.75f, 1.05f);
+    void drawImpactClods(const FrameView &view, const Impact &impact, const float night) {
+        const float fade = 1.0f - ramp(impact.age, 0.75f, 1.05f);
         const int clods = 16 + 8 * static_cast<int>(impact.level);
         for (int k = 0; fade > 0.0f && k < clods; ++k) {
             const float angle = impact.chance(k, 1231) * 2.0f * PI;
             const float push = 0.35f + 0.55f * impact.chance(k, 1237);
             const float jump = 1.0f + 1.1f * impact.chance(k, 1249);
-            Vector3 place = Vector3Add(impact.feet, Around(angle, 0.12f + push * impact.age, 0.03f + jump * impact.age - 2.6f * impact.age * impact.age));
+            Vector3 place = Vector3Add(impact.feet, around(angle, 0.12f + push * impact.age, 0.03f + jump * impact.age - 2.6f * impact.age * impact.age));
             const float ground = view.terrain.heightAt(place.x, place.z) + 0.008f;
             place.y = std::max(place.y, ground);
             const bool grass = impact.chance(k, 1259) < 0.35f;
@@ -67,15 +67,15 @@ namespace gui::render {
             const float spin = angle + (place.y > ground ? impact.age * (9.0f + 9.0f * impact.chance(k, 1279)) : 0.0f);
             const float size = 0.7f + 0.8f * impact.chance(k, 1283);
             if (grass) {
-                DrawFlake(place, 0.014f * size, spin, tone);
+                drawFlake(place, 0.014f * size, spin, tone);
             } else {
                 drawClod(place, 0.011f * size, spin, tone);
             }
         }
     }
 
-    void DrawSplinters(const FrameView &view, const Impact &impact) {
-        const auto [right, up] = ScreenAxes(view);
+    void drawSplinters(const FrameView &view, const Impact &impact) {
+        const auto [right, up] = screenAxes(view);
         for (int k = 0; k < 10 + 5 * static_cast<int>(impact.level); ++k) {
             const float life = impact.age / (0.35f + 0.35f * impact.chance(k, 1301));
             if (life >= 1.0f) {
@@ -86,7 +86,7 @@ namespace gui::render {
             Vector3 place = Vector3Add(impact.heart, Vector3Add(Vector3Scale(right, std::cos(angle) * push), Vector3Scale(up, std::sin(angle) * push)));
             place = Vector3Add(place, Vector3Scale(impact.direction, push * 0.7f));
             place.y += 0.5f * impact.age - 2.2f * impact.age * impact.age;
-            DrawFlake(place, 0.012f * (1.0f - 0.6f * life), angle + impact.age * 14.0f, Fade(Color{190, 16, 20, 255}, 1.0f - life * life));
+            drawFlake(place, 0.012f * (1.0f - 0.6f * life), angle + impact.age * 14.0f, Fade(Color{190, 16, 20, 255}, 1.0f - life * life));
         }
     }
 }

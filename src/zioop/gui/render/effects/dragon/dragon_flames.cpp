@@ -9,20 +9,20 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr float PUFF_LIFE = 0.26f;
-        constexpr Vector3 UP{0.0f, 1.0f, 0.0f};
+        constexpr float PuffLife = 0.26f;
+        constexpr Vector3 Up{0.0f, 1.0f, 0.0f};
     }
 
-    void DrawBurningBody(const FrameView &view, const Dragon &dragon) {
+    void drawBurningBody(const FrameView &view, const Dragon &dragon) {
         const auto &[points, fierceness, time, charge, seed] = dragon;
         const auto burn = [&](const Vector3 tip, const Vector3 outward, const float size, const int number) {
             const float phase = world::hash01(seed, number, 831) * 6.0f;
             const float beat = 0.85f + 0.15f * std::sin(view.elapsed * 7.0f + phase * 5.0f);
             const float length = points.height * size * beat * (1.0f + 0.45f * charge) * (0.85f + 0.05f * phase);
-            Vector3 direction = Vector3Add(Vector3Scale(outward, 0.55f), Vector3Scale(UP, 0.75f));
+            Vector3 direction = Vector3Add(Vector3Scale(outward, 0.55f), Vector3Scale(Up, 0.75f));
             direction = Vector3Normalize(Vector3Add(direction, points.wind));
             const Vector3 foot = Vector3Subtract(tip, Vector3Scale(direction, length * 0.42f));
-            DrawFlame(view, view.terrain.flames().torchFire(), foot, Vector3Scale(direction, length * 1.35f), length * 1.05f,
+            drawFlame(view, view.terrain.flames().torchFire(), foot, Vector3Scale(direction, length * 1.35f), length * 1.05f,
                       seed * 64 + number, 1.0f);
         };
         const auto outward = [&](const Vector3 tip) {
@@ -47,11 +47,11 @@ namespace gui::render {
         }
     }
 
-    void DrawBreath(const FrameView &view, const Dragon &dragon) {
+    void drawBreath(const FrameView &view, const Dragon &dragon) {
         const auto &[points, fierceness, time, charge, seed] = dragon;
         for (int k = 0; k < fierceness.puffs; ++k) {
             const float share = static_cast<float>(k) / static_cast<float>(fierceness.puffs);
-            const float age = (time - Dragon::BREATH_START - share * (Dragon::BREATH_END - Dragon::BREATH_START)) / PUFF_LIFE;
+            const float age = (time - Dragon::BreathStart - share * (Dragon::BreathEnd - Dragon::BreathStart)) / PuffLife;
             if (age <= 0.0f || age >= 1.0f) {
                 continue;
             }
@@ -65,7 +65,7 @@ namespace gui::render {
             const float width = fierceness.breath * (0.30f + 0.95f * std::sqrt(age));
             const float length = width * 1.5f;
             const float behind = std::min(length * 0.5f, way + length * 0.12f);
-            DrawFlame(view, view.terrain.flames().campFire(), Vector3Subtract(middle, Vector3Scale(direction, behind)),
+            drawFlame(view, view.terrain.flames().campFire(), Vector3Subtract(middle, Vector3Scale(direction, behind)),
                       Vector3Scale(direction, length), width, seed + k * 7,
                       std::min(age * 9.0f, 1.0f) * std::pow(1.0f - age, 0.55f));
         }

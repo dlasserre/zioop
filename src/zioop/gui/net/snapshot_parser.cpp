@@ -16,11 +16,11 @@ namespace gui::net {
         }
 
         Vector3 placeOf(const std::size_t x, const std::size_t y, const std::size_t subCell, const float height) {
-            const auto offset = scene::CELL_OFFSETS[subCell];
+            const auto offset = scene::CellOffsets[subCell];
             return {
-                (static_cast<float>(x) + offset.x) * zioop::CELL_SIZE,
+                (static_cast<float>(x) + offset.x) * zioop::CellSize,
                 height,
-                (static_cast<float>(y) + offset.y) * zioop::CELL_SIZE
+                (static_cast<float>(y) + offset.y) * zioop::CellSize
             };
         }
 
@@ -108,7 +108,7 @@ namespace gui::net {
                 agent.y = readUnsigned(position.at("y"));
                 const auto subCell = readUnsigned(entry.at("subCell"));
                 if (agent.x >= snapshot.width || agent.y >= snapshot.height ||
-                    subCell >= scene::CELL_OFFSETS.size()) {
+                    subCell >= scene::CellOffsets.size()) {
                     throw std::runtime_error("Agent position outside the matrix");
                 }
                 agent.position = placeOf(agent.x, agent.y, subCell, 0.05f);
@@ -132,7 +132,7 @@ namespace gui::net {
                 const auto x = readUnsigned(position.at("x"));
                 const auto y = readUnsigned(position.at("y"));
                 const auto subCell = readUnsigned(entry.at("subCell"));
-                if (x >= snapshot.width || y >= snapshot.height || subCell >= scene::CELL_OFFSETS.size()) {
+                if (x >= snapshot.width || y >= snapshot.height || subCell >= scene::CellOffsets.size()) {
                     throw std::runtime_error("Resource outside the matrix");
                 }
                 snapshot.resources.push_back({

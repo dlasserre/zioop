@@ -14,7 +14,7 @@ namespace ai {
 
         static thread_local std::mt19937 generator{std::random_device{}()};
         std::uniform_int_distribution<std::size_t> distribution(
-            0, directions.size() - 1
+            0, m_directions.size() - 1
         );
 
         const auto previously = getPreviously(agentId);
@@ -24,15 +24,15 @@ namespace ai {
             return;
         }
 
-        if (previously && previously->command == MessageType::INVOCATION) {
+        if (previously && previously->command == MessageType::Invocation) {
             std::println(
                 "INVOCATION {}: {}",
-                response.header.type == network::Protocol::ResponseType::OK ? "OK" : "KO",
+                response.header.type == network::Protocol::ResponseType::Ok ? "OK" : "KO",
                 response.payload
             );
         }
 
-        move(agentId, directions[distribution(generator)]);
+        move(agentId, m_directions[distribution(generator)]);
     }
 
 }

@@ -4,5 +4,5 @@
 
 
 namespace gui::render {
-    void DrawLookBeams(const FrameView &view);
+    void drawLookBeams(const FrameView &view);
 }

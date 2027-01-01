@@ -24,7 +24,7 @@ namespace gui::world {
 
     class Grass {
     public:
-        static constexpr float HEIGHT = 0.21f;
+        static constexpr float Height = 0.21f;
 
         Grass() = default;
         Grass(const Grass &) = delete;

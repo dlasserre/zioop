@@ -15,7 +15,7 @@ namespace gui::ui {
 
     using AgentMarkers = std::map<std::size_t, AgentMarker>;
 
-    [[nodiscard]] std::optional<AgentMarker> ProjectAgent(const render::FrameView &view, std::size_t id, const scene::AgentView &agent);
+    [[nodiscard]] std::optional<AgentMarker> projectAgent(const render::FrameView &view, std::size_t id, const scene::AgentView &agent);
 
-    [[nodiscard]] std::optional<std::size_t> PickAgent(const render::FrameView &view, Vector2 mouse);
+    [[nodiscard]] std::optional<std::size_t> pickAgent(const render::FrameView &view, Vector2 mouse);
 }

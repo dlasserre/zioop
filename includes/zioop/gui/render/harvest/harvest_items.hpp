@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::render {
-    void DrawHarvestItems(const FrameView &view, const HarvestPlace &place, int type);
+    void drawHarvestItems(const FrameView &view, const HarvestPlace &place, int type);
 }

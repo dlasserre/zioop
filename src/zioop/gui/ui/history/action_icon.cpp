@@ -6,7 +6,7 @@ import std;
 
 namespace gui::ui {
     namespace {
-        constexpr float ICON_RADIUS = 17.0f;
+        constexpr float IconRadius = 17.0f;
 
         std::vector<std::vector<Vector2> > glyph(const scene::ActionType type) {
             switch (type) {
@@ -57,7 +57,7 @@ namespace gui::ui {
         }
     }
 
-    Color ActionColor(const scene::ActionType type) {
+    Color actionColor(const scene::ActionType type) {
         switch (type) {
             case scene::ActionType::Move: return {91, 107, 134, 255};
             case scene::ActionType::Look: return {47, 143, 155, 255};
@@ -75,9 +75,9 @@ namespace gui::ui {
         return TextSecondary;
     }
 
-    void DrawActionIcon(const scene::ActionView &action, const Vector2 center, const bool hovered) {
-        const float radius = hovered ? ICON_RADIUS + 3.0f : ICON_RADIUS;
-        const Color color = ActionColor(action.type);
+    void drawActionIcon(const scene::ActionView &action, const Vector2 center, const bool hovered) {
+        const float radius = hovered ? IconRadius + 3.0f : IconRadius;
+        const Color color = actionColor(action.type);
         if (action.success) {
             DrawCircleV(center, radius + 2.0f, hovered ? Gold : WHITE);
             DrawCircleV(center, radius, color);
@@ -85,7 +85,7 @@ namespace gui::ui {
             DrawCircleV(center, radius, Fade(color, 0.6f));
             for (int i = 0; i < 12; ++i) {
                 const float start = static_cast<float>(i) * 30.0f;
-                DrawRing(center, radius - 0.5f, radius + 1.5f, start, start + 18.0f, 6, hovered ? Gold : FAILURE);
+                DrawRing(center, radius - 0.5f, radius + 1.5f, start, start + 18.0f, 6, hovered ? Gold : Failure);
             }
         }
 
@@ -95,7 +95,7 @@ namespace gui::ui {
 
         if (!action.success) {
             const Vector2 cross{center.x + radius * 0.75f, center.y - radius * 0.75f};
-            DrawCircleV(cross, 7.0f, FAILURE);
+            DrawCircleV(cross, 7.0f, Failure);
             DrawLineEx({cross.x - 3, cross.y - 3}, {cross.x + 3, cross.y + 3}, 2.0f, WHITE);
             DrawLineEx({cross.x + 3, cross.y - 3}, {cross.x - 3, cross.y + 3}, 2.0f, WHITE);
         }

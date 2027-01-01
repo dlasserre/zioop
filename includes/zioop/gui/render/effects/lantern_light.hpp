@@ -7,13 +7,13 @@ namespace gui::render {
     constexpr Color LanternGold{255, 190, 90, 255};
     constexpr Color LanternPink{255, 95, 185, 255};
 
-    [[nodiscard]] float LanternCharge(const scene::AgentMotion &motion);
+    [[nodiscard]] float lanternCharge(const scene::AgentMotion &motion);
 
-    [[nodiscard]] float LanternStrike(const scene::AgentMotion &motion);
+    [[nodiscard]] float lanternStrike(const scene::AgentMotion &motion);
 
-    [[nodiscard]] Vector3 LanternTarget(const FrameView &view, const scene::AgentMotion &motion);
+    [[nodiscard]] Vector3 lanternTarget(const FrameView &view, const scene::AgentMotion &motion);
 
-    [[nodiscard]] int LanternLevel(const scene::AgentMotion &motion);
+    [[nodiscard]] int lanternLevel(const scene::AgentMotion &motion);
 
-    void DrawLantern(const FrameView &view, float night);
+    void drawLantern(const FrameView &view, float night);
 }

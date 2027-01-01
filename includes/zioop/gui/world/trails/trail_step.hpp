@@ -8,8 +8,8 @@ namespace gui::world {
     enum class TrailTrace { Fire, Earth, Storm, Light };
 
     struct TrailStep {
-        static constexpr int MAX_LEVEL = 5;
-        static constexpr float DURATION = 4.0f;
+        static constexpr int MaxLevel = 5;
+        static constexpr float Duration = 4.0f;
 
         TrailTrace trace;
         Vector3 place;
@@ -22,7 +22,7 @@ namespace gui::world {
         float age{0.0f};
 
         [[nodiscard]] float grow(const float small, const float big) const {
-            return std::lerp(small, big, static_cast<float>(level - 1) / static_cast<float>(MAX_LEVEL - 1));
+            return std::lerp(small, big, static_cast<float>(level - 1) / static_cast<float>(MaxLevel - 1));
         }
     };
 }

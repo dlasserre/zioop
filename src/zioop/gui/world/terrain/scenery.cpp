@@ -8,7 +8,7 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float SHADOW_REACH = 7.0f;
+        constexpr float ShadowReach = 7.0f;
     }
 
     void Scenery::load(const std::function<void()> &loaded) {
@@ -189,7 +189,7 @@ namespace gui::world {
         m_instances.push_back({
             .prop = index,
             .transform = transform,
-            .castsShadow = castsShadow && m_ground.outsideDistance(position.x, position.z) < SHADOW_REACH,
+            .castsShadow = castsShadow && m_ground.outsideDistance(position.x, position.z) < ShadowReach,
             .sways = kind == Kind::Grass || kind == Kind::Flower
         });
         return true;

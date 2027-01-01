@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::render {
-    void DrawGiftFlights(const FrameView &view);
+    void drawGiftFlights(const FrameView &view);
 }

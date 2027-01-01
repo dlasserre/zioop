@@ -10,7 +10,7 @@ import std;
 namespace gui::world {
     class Fountain {
     public:
-        static constexpr float RADIUS = 0.36f;
+        static constexpr float Radius = 0.36f;
 
         Fountain() = default;
         Fountain(const Fountain &) = delete;
@@ -41,7 +41,7 @@ namespace gui::world {
             float pillar;
             float lobes;
         };
-        static const std::array<Basin, 3> BASINS;
+        static const std::array<Basin, 3> Basins;
 
         [[nodiscard]] static Mesh makeDisc(const Basin &basin);
 

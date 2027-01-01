@@ -13,7 +13,7 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr int CHUNK_CELLS = 16;
+        constexpr int ChunkCells = 16;
     }
 
     void Terrain::loadProps(const std::function<void()> &loaded) {
@@ -77,15 +77,15 @@ namespace gui::world {
         m_island.settle(width, height);
         m_island.pour(m_pond.basin().outlet(), m_pond.basin().level());
 
-        const int endX = static_cast<int>(width) + Ground::MARGIN;
-        const int endZ = static_cast<int>(height) + Ground::MARGIN;
-        for (int cz = -Ground::MARGIN; cz < endZ; cz += CHUNK_CELLS) {
-            for (int cx = -Ground::MARGIN; cx < endX; cx += CHUNK_CELLS) {
+        const int endX = static_cast<int>(width) + Ground::Margin;
+        const int endZ = static_cast<int>(height) + Ground::Margin;
+        for (int cz = -Ground::Margin; cz < endZ; cz += ChunkCells) {
+            for (int cx = -Ground::Margin; cx < endX; cx += ChunkCells) {
                 m_chunks.push_back(buildGroundChunk(
                     m_ground,
                     cx, cz,
-                    std::min(CHUNK_CELLS, endX - cx),
-                    std::min(CHUNK_CELLS, endZ - cz)));
+                    std::min(ChunkCells, endX - cx),
+                    std::min(ChunkCells, endZ - cz)));
             }
         }
 
@@ -172,6 +172,6 @@ namespace gui::world {
         if (!m_ground.hasFountain()) {
             return std::nullopt;
         }
-        return scene::Obstacle{m_ground.arenaCenter(), Fountain::RADIUS + monster};
+        return scene::Obstacle{m_ground.arenaCenter(), Fountain::Radius + monster};
     }
 }

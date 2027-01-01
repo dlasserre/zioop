@@ -8,7 +8,7 @@
 import std;
 
 namespace gui::render {
-    void DrawGolemSteam(const FrameView &view, const Golem &golem, const float night) {
+    void drawGolemSteam(const FrameView &view, const Golem &golem, const float night) {
         const auto &furnace = golem.furnace;
         const Vector3 drift = Vector3Scale(golem.forward, -0.9f * golem.walk);
         for (std::size_t side = 0; side < golem.steam.size(); ++side) {
@@ -25,10 +25,10 @@ namespace gui::render {
                 cloud.y += golem.height * 0.75f * life * (1.4f - 0.4f * life);
                 cloud.z += golem.height * 0.30f * jitter(1) * life;
                 const float size = golem.height * furnace.puff * (1.0f + 2.2f * life) * (0.85f + 0.5f * jitter(2));
-                DrawSteam(view, cloud, size, golem.strength * 0.45f * std::min(life * 8.0f, 1.0f) * (1.0f - life), night);
+                drawSteam(view, cloud, size, golem.strength * 0.45f * std::min(life * 8.0f, 1.0f) * (1.0f - life), night);
             }
             for (int k = 0; golem.time >= 0.0f && k < 6 + 2 * furnace.puffs; ++k) {
-                const float life = (golem.time - Golem::STRIKE_START + 0.05f - 0.014f * static_cast<float>(k)) / 0.40f;
+                const float life = (golem.time - Golem::StrikeStart + 0.05f - 0.014f * static_cast<float>(k)) / 0.40f;
                 if (life <= 0.0f || life >= 1.0f) {
                     continue;
                 }
@@ -36,13 +36,13 @@ namespace gui::render {
                 const float way = golem.height * 1.1f * (1.0f - (1.0f - life) * (1.0f - life));
                 const Vector3 cloud{from.x + way * 0.5f * jitter(0), from.y + way * (0.8f + 0.4f * jitter(1)),
                                     from.z + way * 0.5f * jitter(2)};
-                DrawSteam(view, cloud, golem.height * furnace.puff * (0.8f + 2.6f * life), 0.60f * (1.0f - life), night);
+                drawSteam(view, cloud, golem.height * furnace.puff * (0.8f + 2.6f * life), 0.60f * (1.0f - life), night);
             }
         }
     }
 
-    void DrawGolemShock(const FrameView &view, const Golem &golem, const float night) {
-        const float life = (golem.time - Golem::STRIKE_START) / 0.45f;
+    void drawGolemShock(const FrameView &view, const Golem &golem, const float night) {
+        const float life = (golem.time - Golem::StrikeStart) / 0.45f;
         if (life <= 0.0f || life >= 1.0f) {
             return;
         }
@@ -53,7 +53,7 @@ namespace gui::render {
             const float far = golem.furnace.blow * (0.4f + 1.3f * open);
             Vector3 cloud{golem.target.x + std::cos(angle) * far, 0.0f, golem.target.z + std::sin(angle) * far};
             cloud.y = view.terrain.heightAt(cloud.x, cloud.z) + golem.furnace.blow * (0.15f + 0.35f * life);
-            DrawSteam(view, cloud, golem.furnace.blow * (0.5f + 0.9f * open), 0.42f * (1.0f - life), night);
+            drawSteam(view, cloud, golem.furnace.blow * (0.5f + 0.9f * open), 0.42f * (1.0f - life), night);
         }
     }
 }

@@ -6,7 +6,7 @@
 import std;
 
 namespace gui::ui {
-    void DrawEnvironmentPanel(const Typography &typography, const world::DayCycle &dayCycle, const std::string &moveKeys) {
+    void drawEnvironmentPanel(const Typography &typography, const world::DayCycle &dayCycle, const std::string &moveKeys) {
         const auto environment = dayCycle.environment();
         const bool night = environment.night > 0.5f;
         const auto clock = dayCycle.clock();
@@ -19,11 +19,11 @@ namespace gui::ui {
         };
         float hintsWidth = 0.0f;
         for (const auto &[key, label]: hints) {
-            hintsWidth += MeasureKeyHint(typography, key, label);
+            hintsWidth += measureKeyHint(typography, key, label);
         }
 
         const Rectangle panel{12.0f, 12.0f, std::max(hintsWidth + 16.0f, 300.0f), 78.0f};
-        DrawPanel(panel, 12.0f, ui::Surface);
+        drawPanel(panel, 12.0f, ui::Surface);
 
         const Vector2 icon{panel.x + 26.0f, panel.y + 25.0f};
         if (night) {
@@ -41,7 +41,7 @@ namespace gui::ui {
 
         float x = panel.x + 12.0f;
         for (const auto &[key, label]: hints) {
-            x += DrawKeyHint(typography, key, label, {x, panel.y + 48.0f});
+            x += drawKeyHint(typography, key, label, {x, panel.y + 48.0f});
         }
     }
 }

@@ -8,7 +8,7 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float TURN = 2.0f * PI;
+        constexpr float Turn = 2.0f * PI;
 
         struct Point {
             Vector3 position, normal;
@@ -35,7 +35,7 @@ namespace gui::world {
             std::vector<int> all(width);
             std::ranges::iota(all, 0);
             std::for_each(std::execution::par, all.begin(), all.end(), [&](const int i) {
-                const float angle = static_cast<float>(i) / static_cast<float>(columns) * TURN;
+                const float angle = static_cast<float>(i) / static_cast<float>(columns) * Turn;
                 const Vector2 way{std::cos(angle), std::sin(angle)};
                 const float edge = outline(angle);
                 const float lip = top(middle.x + way.x * (edge - 0.02f), middle.z + way.y * (edge - 0.02f));

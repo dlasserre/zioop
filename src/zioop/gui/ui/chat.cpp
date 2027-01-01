@@ -8,28 +8,28 @@ import std;
 
 namespace gui::ui {
     namespace {
-        constexpr std::size_t MAX_ENTRIES = 200;
-        constexpr int TEXT_SIZE = 14;
-        constexpr float LINE_HEIGHT = 20.0f;
-        constexpr float TIME_HEIGHT = 17.0f;
-        constexpr float GAP = 14.0f;
-        constexpr float TEXT_WIDTH = 260.0f;
-        constexpr float THREAD_FROM_RIGHT = 40.0f;
-        constexpr float TEXT_FROM_RIGHT = 64.0f;
-        constexpr float BOTTOM_MARGIN = 36.0f;
-        constexpr float TOP_MARGIN = 24.0f;
-        constexpr float FADE_HEIGHT = 50.0f;
-        constexpr float SCROLL_STEP = 60.0f;
+        constexpr std::size_t MaxEntries = 200;
+        constexpr int TextSize = 14;
+        constexpr float LineHeight = 20.0f;
+        constexpr float TimeHeight = 17.0f;
+        constexpr float Gap = 14.0f;
+        constexpr float TextWidth = 260.0f;
+        constexpr float ThreadFromRight = 40.0f;
+        constexpr float TextFromRight = 64.0f;
+        constexpr float BottomMargin = 36.0f;
+        constexpr float TopMargin = 24.0f;
+        constexpr float FadeHeight = 50.0f;
+        constexpr float ScrollStep = 60.0f;
     }
 
     float ChatPanel::Entry::height() const {
-        return static_cast<float>(lines.size()) * LINE_HEIGHT + TIME_HEIGHT;
+        return static_cast<float>(lines.size()) * LineHeight + TimeHeight;
     }
 
     float ChatPanel::contentHeight() const {
         float height = 0.0f;
         for (const auto &entry: m_entries) {
-            height += entry.height() + GAP;
+            height += entry.height() + Gap;
         }
         return height;
     }
@@ -49,7 +49,7 @@ namespace gui::ui {
                 continue;
             }
             m_entries.push_back({.agentId = id, .model = agent.model, .message = agent.message, .at = GetTime()});
-            if (m_entries.size() > MAX_ENTRIES) {
+            if (m_entries.size() > MaxEntries) {
                 m_entries.pop_front();
             }
         }
@@ -64,26 +64,26 @@ namespace gui::ui {
             if (!entry.lines.empty()) {
                 continue;
             }
-            entry.lines = type.wrap(entry.message, TEXT_SIZE, TEXT_WIDTH, entry.message.size(), Weight::Medium);
+            entry.lines = type.wrap(entry.message, TextSize, TextWidth, entry.message.size(), Weight::Medium);
             if (entry.lines.empty()) {
                 entry.lines.emplace_back("...");
             }
             if (m_offset > 0.0f) {
-                m_offset += entry.height() + GAP;
+                m_offset += entry.height() + Gap;
             }
         }
 
         const bool used = wheel != 0.0f && contains(mouse) && !IsCursorHidden();
         if (used) {
-            m_offset += wheel * SCROLL_STEP;
+            m_offset += wheel * ScrollStep;
         }
-        const float room = static_cast<float>(GetScreenHeight()) - BOTTOM_MARGIN - TOP_MARGIN;
-        m_offset = std::clamp(m_offset, 0.0f, std::max(0.0f, contentHeight() - GAP - room));
+        const float room = static_cast<float>(GetScreenHeight()) - BottomMargin - TopMargin;
+        m_offset = std::clamp(m_offset, 0.0f, std::max(0.0f, contentHeight() - Gap - room));
         return used;
     }
 
     bool ChatPanel::contains(const Vector2 point) const {
-        const float top = static_cast<float>(GetScreenHeight()) - BOTTOM_MARGIN - contentHeight();
+        const float top = static_cast<float>(GetScreenHeight()) - BottomMargin - contentHeight();
         return m_visible && point.x >= static_cast<float>(GetScreenWidth()) - ChatPanelWidth && point.y >= top;
     }
 
@@ -94,8 +94,8 @@ namespace gui::ui {
 
         const float right = static_cast<float>(GetScreenWidth());
         const float screenBottom = static_cast<float>(GetScreenHeight());
-        const float thread = right - THREAD_FROM_RIGHT;
-        const float textRight = right - TEXT_FROM_RIGHT;
+        const float thread = right - ThreadFromRight;
+        const float textRight = right - TextFromRight;
 
         constexpr Color shade{13, 16, 24, 210};
         DrawRectangleGradientH(static_cast<int>(right) - 430, 0, 320, static_cast<int>(screenBottom),
@@ -108,7 +108,7 @@ namespace gui::ui {
         };
 
         if (m_entries.empty()) {
-            alignRight("No message yet", screenBottom - BOTTOM_MARGIN - LINE_HEIGHT, TEXT_SIZE, TimeText);
+            alignRight("No message yet", screenBottom - BottomMargin - LineHeight, TextSize, TimeText);
             return;
         }
 
@@ -117,7 +117,7 @@ namespace gui::ui {
             float top;
         };
         std::vector<Placed> placed;
-        float bottom = screenBottom - BOTTOM_MARGIN + m_offset;
+        float bottom = screenBottom - BottomMargin + m_offset;
         for (const auto &entry: m_entries | std::views::reverse) {
             const float top = bottom - entry.height();
             if (bottom < 0.0f) {
@@ -126,14 +126,14 @@ namespace gui::ui {
             if (top < screenBottom) {
                 placed.push_back({&entry, top});
             }
-            bottom = top - GAP;
+            bottom = top - Gap;
         }
         if (placed.empty()) {
             return;
         }
 
         const float threadTop = std::max(0.0f, placed.back().top + placed.back().entry->height() / 2);
-        const float threadBottom = screenBottom - BOTTOM_MARGIN + 10.0f;
+        const float threadBottom = screenBottom - BottomMargin + 10.0f;
         DrawLineEx({thread, threadTop}, {thread, threadBottom}, 3.4f, Color{0, 0, 0, 136});
         DrawLineEx({thread, threadTop}, {thread, threadBottom}, 1.7f, Gold);
         if (m_offset > 0.0f) {
@@ -144,19 +144,19 @@ namespace gui::ui {
         const double now = GetTime();
         for (const auto &[entry, top]: placed) {
             const auto fading = [&](const Color color, const float y) {
-                return Fade(color, std::clamp(std::min(y / FADE_HEIGHT, (screenBottom - y - LINE_HEIGHT) / 14.0f),
+                return Fade(color, std::clamp(std::min(y / FadeHeight, (screenBottom - y - LineHeight) / 14.0f),
                                               0.0f, 1.0f));
             };
 
             float y = top;
             for (const auto &line: entry->lines) {
-                alignRight(line, y, TEXT_SIZE, fading(TextPrimary, y));
-                y += LINE_HEIGHT;
+                alignRight(line, y, TextSize, fading(TextPrimary, y));
+                y += LineHeight;
             }
-            const auto age = Age(static_cast<std::int64_t>((now - entry->at) * 1000.0));
+            const auto age = formatAge(static_cast<std::int64_t>((now - entry->at) * 1000.0));
             alignRight(entry->live ? "live" : age, y, 12, fading(entry->live ? Gold : TimeText, y));
 
-            DrawAgentBadge(type, entry->agentId, roster.color(entry->model), {thread, top + entry->height() / 2},
+            drawAgentBadge(type, entry->agentId, roster.color(entry->model), {thread, top + entry->height() / 2},
                            10.5f, 13);
         }
     }

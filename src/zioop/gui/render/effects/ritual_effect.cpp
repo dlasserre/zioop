@@ -8,7 +8,7 @@ import std;
 
 
 namespace gui::render {
-    void DrawRitualEffects(const FrameView &view) {
+    void drawRitualEffects(const FrameView &view) {
         const bool active = std::ranges::any_of(view.scene.motions() | std::views::values, [](const scene::AgentMotion &motion) {
             return motion.ritual || motion.burst > 0.0f;
         });

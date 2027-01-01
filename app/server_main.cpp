@@ -67,7 +67,7 @@ int main(const int argc, char *argv[]) {
 
         std::thread serverThread([&server] {
             std::println("Running server");
-            server.Start();
+            server.start();
         });
 
         while (!stopRequested) {

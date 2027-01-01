@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::ui {
-    std::optional<AgentMarker> ProjectAgent(const render::FrameView &view, std::size_t id, const scene::AgentView &agent) {
+    std::optional<AgentMarker> projectAgent(const render::FrameView &view, std::size_t id, const scene::AgentView &agent) {
         Vector3 feet = view.agentFeet(id, agent);
         Vector3 head = feet;
         head.y += std::max(view.agentBody(id, agent).height, 0.4f);
@@ -20,12 +20,12 @@ namespace gui::ui {
         return AgentMarker{top, center, {top.x, top.y - 13}, std::max(16.0f, Vector2Distance(top, center)), depth};
     }
 
-    std::optional<std::size_t> PickAgent(const render::FrameView &view, Vector2 mouse) {
+    std::optional<std::size_t> pickAgent(const render::FrameView &view, Vector2 mouse) {
         std::optional<std::size_t> best;
         float distance = std::numeric_limits<float>::max();
         float depth = std::numeric_limits<float>::max();
         for (const auto &[id, agent]: view.snapshot.agents) {
-            const auto mark = ProjectAgent(view, id, agent);
+            const auto mark = projectAgent(view, id, agent);
             if (!mark) continue;
             const float body = Vector2Distance(mouse, mark->body);
             const float badge = Vector2Distance(mouse, mark->badge);

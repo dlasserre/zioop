@@ -10,10 +10,10 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr int MAX_SEGMENTS = 8;
+        constexpr int MaxSegments = 8;
 
         int segmentsAt(const float distance) {
-            return distance < 2.0f ? MAX_SEGMENTS : distance < 5.0f ? 5 : distance < 9.0f ? 4 : distance < 18.0f ? 3 : 2;
+            return distance < 2.0f ? MaxSegments : distance < 5.0f ? 5 : distance < 9.0f ? 4 : distance < 18.0f ? 3 : 2;
         }
 
         float densityAt(const float distance) {
@@ -77,8 +77,8 @@ namespace gui::world {
         m_segmentsLoc = GetShaderLocation(m_shader, "segments");
         m_thickeningLoc = GetShaderLocation(m_shader, "thickening");
 
-        std::array<unsigned short, MAX_SEGMENTS * 6> strip{};
-        for (int segment = 0; segment < MAX_SEGMENTS; ++segment) {
+        std::array<unsigned short, MaxSegments * 6> strip{};
+        for (int segment = 0; segment < MaxSegments; ++segment) {
             int i = segment * 6;
             for (const int corner: {0, 1, 2, 2, 1, 3}) {
                 strip[i++] = static_cast<unsigned short>(segment * 2 + corner);

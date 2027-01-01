@@ -5,9 +5,9 @@
 import std;
 
 namespace gui::render {
-    void DrawFireSmoke(const FrameView &view, const Passage &passage);
+    void drawFireSmoke(const FrameView &view, const Passage &passage);
 
-    void DrawFireFlames(const FrameView &view, const Passage &passage);
+    void drawFireFlames(const FrameView &view, const Passage &passage);
 
-    void DrawFireSparks(const FrameView &view, const Passage &passage, float night, bool light);
+    void drawFireSparks(const FrameView &view, const Passage &passage, float night, bool light);
 }

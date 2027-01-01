@@ -13,7 +13,7 @@ namespace gui::world {
         const auto tint = [&](const float alpha) { return mistColor(night, alpha); };
         BeginBlendMode(BLEND_ALPHA);
         int seed = 0;
-        for (const Vector3 &impact: POND_IMPACTS) {
+        for (const Vector3 &impact: PondImpacts) {
             const float reach = 0.45f + 0.55f * impact.z;
             for (int i = 0; i < static_cast<int>(20.0f * reach); ++i, ++seed) {
                 const float life = std::fmod(time * (0.20f + 0.14f * hash01(seed, 1, 71)) + hash01(seed, 2, 71), 1.0f);

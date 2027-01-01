@@ -38,7 +38,7 @@ namespace gui::net {
                 return fetch(agent, since);
             });
 
-            m_nextRequest = now + zioop::REFRESH_INTERVAL;
+            m_nextRequest = now + zioop::RefreshInterval;
         }
     }
 

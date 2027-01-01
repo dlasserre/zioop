@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::render {
-    void DrawCall(const FrameView &view, const scene::Call &call, bool light);
+    void drawCall(const FrameView &view, const scene::Call &call, bool light);
 }

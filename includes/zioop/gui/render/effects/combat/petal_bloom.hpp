@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::render {
-    void DrawBloom(const FrameView &view, const Impact &impact, bool light);
+    void drawBloom(const FrameView &view, const Impact &impact, bool light);
 
-    void DrawPollen(const FrameView &view, const Impact &impact);
+    void drawPollen(const FrameView &view, const Impact &impact);
 }

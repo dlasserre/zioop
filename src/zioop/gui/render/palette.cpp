@@ -3,19 +3,19 @@
 import std;
 
 namespace gui::render {
-    Color AgentColor(const std::size_t id) {
+    Color agentColor(const std::size_t id) {
         return ColorFromHSV(static_cast<float>((id % 12) * 30), 0.7f, 0.8f);
     }
 
-    Color TeamColor(const std::size_t team) {
+    Color teamColor(const std::size_t team) {
         return ColorFromHSV(std::fmod(static_cast<float>(team) * 137.508f, 360.0f), 0.75f, 0.85f);
     }
 
-    Color ModelColor(const std::size_t index) {
+    Color modelColor(const std::size_t index) {
         return ColorFromHSV(std::fmod(200.0f + static_cast<float>(index) * 137.508f, 360.0f), 0.55f, 0.95f);
     }
 
-    Color LevelColor(const std::size_t level) {
+    Color levelColor(const std::size_t level) {
         switch (level) {
             case 0:
             case 1: return Color{.r = 0, .g = 0, .b = 0, .a = 0};
@@ -26,14 +26,14 @@ namespace gui::render {
         }
     }
 
-    float LevelIntensity(const std::size_t level) {
+    float levelIntensity(const std::size_t level) {
         if (level <= 1) {
             return 0.0f;
         }
         return std::min(0.25f + 0.2f * static_cast<float>(level - 2), 0.9f);
     }
 
-    Vector3 ColorVector(const Color color, const float scale) {
+    Vector3 colorVector(const Color color, const float scale) {
         return {
             static_cast<float>(color.r) / 255.0f * scale,
             static_cast<float>(color.g) / 255.0f * scale,
@@ -41,7 +41,7 @@ namespace gui::render {
         };
     }
 
-    Color HealthColor(const float ratio) {
+    Color healthColor(const float ratio) {
         if (ratio > 0.6f) {
             return Color{.r = 94, .g = 214, .b = 132, .a = 255};
         }

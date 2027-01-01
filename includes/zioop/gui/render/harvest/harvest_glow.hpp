@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::render {
-    void DrawHarvestGlow(const FrameView &view, float night);
+    void drawHarvestGlow(const FrameView &view, float night);
 
-    void CollectHarvestLights(const FrameView &view, float night, std::vector<PointLight> &lights);
+    void collectHarvestLights(const FrameView &view, float night, std::vector<PointLight> &lights);
 }

@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::render {
-    void DrawMysteryGlow(const FrameView &view, float night);
+    void drawMysteryGlow(const FrameView &view, float night);
 
-    void CollectMysteryLights(const FrameView &view, float night, std::vector<PointLight> &lights);
+    void collectMysteryLights(const FrameView &view, float night, std::vector<PointLight> &lights);
 }

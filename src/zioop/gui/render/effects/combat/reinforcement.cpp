@@ -40,10 +40,10 @@ namespace gui::render {
             const Color bright = Fade(color, shine);
             const Color white = Fade(ColorBrightness(color, 0.75f), shine);
             for (const float ring: {1.0f, 0.74f}) {
-                DrawGroundRing(view, feet, radius * ring, 0.050f, bright);
-                DrawGroundRing(view, feet, radius * ring, 0.016f, white);
+                drawGroundRing(view, feet, radius * ring, 0.050f, bright);
+                drawGroundRing(view, feet, radius * ring, 0.016f, white);
             }
-            const auto at = [&](const float angle, const float far) { return Vector3Add(feet, Around(angle, radius * far, 0.0f)); };
+            const auto at = [&](const float angle, const float far) { return Vector3Add(feet, around(angle, radius * far, 0.0f)); };
             constexpr int tips = 5;
             for (int k = 0; k < tips; ++k) {
                 const float angle = turn + static_cast<float>(k) * 2.0f * PI / tips;
@@ -82,52 +82,52 @@ namespace gui::render {
                 points.push_back(at(tail + (head - tail) * part));
                 widths.push_back(0.085f * part * std::sqrt(part));
             }
-            DrawBand(view, points, widths, light ? color : Fade(ColorBrightness(color, -0.35f), 0.75f));
+            drawBand(view, points, widths, light ? color : Fade(ColorBrightness(color, -0.35f), 0.75f));
             if (!light) {
                 return;
             }
             std::ranges::for_each(widths, [](float &width) { width *= 0.40f; });
-            DrawBand(view, points, widths, ColorBrightness(color, 0.8f));
+            drawBand(view, points, widths, ColorBrightness(color, 0.8f));
             if (flight < 1.0f) {
-                DrawGlow(view, points.back(), 0.26f, color, 0.9f);
-                DrawGlow(view, points.back(), 0.09f, WHITE, 1.0f);
+                drawGlow(view, points.back(), 0.26f, color, 0.9f);
+                drawGlow(view, points.back(), 0.09f, WHITE, 1.0f);
             }
             for (int k = 0; k < 40; ++k) {
                 const float leave = world::hash01(k, 3, 1447);
                 const float life = (flight - leave) / 0.7f;
                 if (life > 0.0f && life < 1.0f) {
-                    Vector3 point = Vector3Add(at(leave), Around(world::hash01(k, 5, 1451) * 2.0f * PI, 0.10f * life, 0.0f));
+                    Vector3 point = Vector3Add(at(leave), around(world::hash01(k, 5, 1451) * 2.0f * PI, 0.10f * life, 0.0f));
                     point.y -= 0.22f * life * life;
-                    DrawGlow(view, point, 0.026f, color, 1.4f * (1.0f - life));
+                    drawGlow(view, point, 0.026f, color, 1.4f * (1.0f - life));
                 }
             }
         }
     }
 
-    void DrawCall(const FrameView &view, const scene::Call &call, const bool light) {
+    void drawCall(const FrameView &view, const scene::Call &call, const bool light) {
         const auto &caller = view.scene.motions().at(call.callerId);
         const auto &born = view.scene.motions().at(call.bornId);
         const auto onGround = [&](const Vector3 place) { return Vector3{place.x, view.terrain.heightAt(place.x, place.z), place.z}; };
         const Vector3 feet = onGround(caller.current), end = onGround(born.current);
         const float height = caller.body->height * caller.growth;
-        const Color team = TeamColor(call.teamId);
+        const Color team = teamColor(call.teamId);
         const Color color = light ? ColorBrightness(team, 0.15f) : ColorBrightness(team, -0.25f);
         const float shine = light ? 1.0f : 0.65f;
 
-        const float open = Ramp(call.age, 0.0f, 0.30f);
+        const float open = ramp(call.age, 0.0f, 0.30f);
         drawCircle(view, feet, (0.20f + height * 0.32f) * (0.5f + 0.5f * open), call.age * 1.5f,
-                   shine * open * (1.0f - Ramp(call.age, 0.95f, 1.6f)), color);
+                   shine * open * (1.0f - ramp(call.age, 0.95f, 1.6f)), color);
         const Vector3 top = Vector3Add(feet, {0.0f, height * 1.25f, 0.0f});
         if (light) {
-            const float ready = Wave(call.age, 0.05f, scene::Call::Leave - 0.02f, scene::Call::Leave, scene::Call::Leave + 0.10f);
-            DrawGlow(view, top, 0.30f * ready, color, ready);
-            DrawGlow(view, top, 0.10f * ready, WHITE, ready);
+            const float ready = wave(call.age, 0.05f, scene::Call::Leave - 0.02f, scene::Call::Leave, scene::Call::Leave + 0.10f);
+            drawGlow(view, top, 0.30f * ready, color, ready);
+            drawGlow(view, top, 0.10f * ready, WHITE, ready);
             for (int k = 0; k < 18; ++k) {
                 const float life = (call.age - 0.25f * world::hash01(k, 9, 1453)) / 0.32f;
                 if (life > 0.0f && life < 1.0f) {
                     const float angle = static_cast<float>(k) * 2.4f + 3.0f * life;
-                    const Vector3 start = Vector3Add(feet, Around(angle, 0.20f + height * 0.3f, 0.02f));
-                    DrawGlow(view, Vector3Lerp(start, top, life * life), 0.030f, color, 1.5f * life);
+                    const Vector3 start = Vector3Add(feet, around(angle, 0.20f + height * 0.3f, 0.02f));
+                    drawGlow(view, Vector3Lerp(start, top, life * life), 0.030f, color, 1.5f * life);
                 }
             }
         }
@@ -135,8 +135,8 @@ namespace gui::render {
                   (call.age - scene::Call::Leave) / (scene::Call::Land - scene::Call::Leave), color, light);
         const float landed = (call.age - scene::Call::Land) / 0.55f;
         if (landed > 0.0f && landed < 1.0f) {
-            DrawGroundRing(view, end, 0.08f + 0.42f * std::sqrt(landed), 0.055f, Fade(color, shine * (1.0f - landed)));
+            drawGroundRing(view, end, 0.08f + 0.42f * std::sqrt(landed), 0.055f, Fade(color, shine * (1.0f - landed)));
         }
-        drawCircle(view, end, 0.26f, -call.age * 1.5f, shine * Wave(call.age, scene::Call::Land, scene::Call::Land + 0.12f, 1.75f, 2.2f), color);
+        drawCircle(view, end, 0.26f, -call.age * 1.5f, shine * wave(call.age, scene::Call::Land, scene::Call::Land + 0.12f, 1.75f, 2.2f), color);
     }
 }

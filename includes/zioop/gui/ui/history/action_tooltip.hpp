@@ -12,5 +12,5 @@ namespace gui::ui {
         std::int64_t age;
     };
 
-    void DrawActionTooltip(const Typography &typography, const ActionTooltip &tooltip, Vector2 anchor);
+    void drawActionTooltip(const Typography &typography, const ActionTooltip &tooltip, Vector2 anchor);
 }

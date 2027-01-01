@@ -31,9 +31,9 @@ namespace gui::app {
         }
 
         void drawBodies(const render::FrameView &view, const float night) {
-            render::DrawAgents(view);
-            render::DrawMysteryBoxes(view);
-            render::DrawResources(view, night);
+            render::drawAgents(view);
+            render::drawMysteryBoxes(view);
+            render::drawResources(view, night);
         }
     }
 
@@ -87,7 +87,7 @@ namespace gui::app {
         m_trails.update(deltaTime, view);
         m_trails.paint(*m_lighting, view.elapsed);
         placeLights(view);
-        m_lighting->setMarks(render::GroundMarks(view));
+        m_lighting->setMarks(render::groundMarks(view));
     }
 
     void WorldView::placeLights(const render::FrameView &view) {
@@ -97,11 +97,11 @@ namespace gui::app {
         m_terrain.collectLights(lights, view.elapsed, night);
         m_ambience.collectLights(lights);
         m_trails.collectLights(lights, night);
-        render::CollectHarvestLights(view, night, lights);
-        std::ranges::copy(render::AgentLights(view, night), std::back_inserter(lights));
-        std::ranges::copy(render::LifeLights(view, night), std::back_inserter(lights));
-        std::ranges::copy(render::CombatLights(view, night), std::back_inserter(lights));
-        render::CollectMysteryLights(view, night, lights);
+        render::collectHarvestLights(view, night, lights);
+        std::ranges::copy(render::agentLights(view, night), std::back_inserter(lights));
+        std::ranges::copy(render::lifeLights(view, night), std::back_inserter(lights));
+        std::ranges::copy(render::combatLights(view, night), std::back_inserter(lights));
+        render::collectMysteryLights(view, night, lights);
         m_lighting->setEnvironment(environment, view.camera, std::move(lights));
     }
 
@@ -118,16 +118,16 @@ namespace gui::app {
         drawSolids(view, night);
         drawGlow(view, night);
         if (!path.empty()) {
-            render::DrawHistoryTrail(view, path, pathColor);
+            render::drawHistoryTrail(view, path, pathColor);
         }
         EndMode3D();
     }
 
     void WorldView::drawShadows(const render::FrameView &view, const float night) {
         const Vector3 center{
-            static_cast<float>(view.snapshot.width - 1) * zioop::CELL_SIZE / 2.0f,
+            static_cast<float>(view.snapshot.width - 1) * zioop::CellSize / 2.0f,
             0.0f,
-            static_cast<float>(view.snapshot.height - 1) * zioop::CELL_SIZE / 2.0f
+            static_cast<float>(view.snapshot.height - 1) * zioop::CellSize / 2.0f
         };
         const float radius = static_cast<float>(std::max(view.snapshot.width, view.snapshot.height)) * 0.5f + 5.0f;
 
@@ -147,7 +147,7 @@ namespace gui::app {
         m_trails.drawEarth(view);
         m_trails.drawRocks(view);
         drawBodies(view, night);
-        render::DrawBells(view);
+        render::drawBells(view);
         m_lighting->endColorPass();
     }
 
@@ -155,17 +155,17 @@ namespace gui::app {
         m_terrain.drawGlow(view.camera, view.elapsed, night);
         m_ambience.drawGlow(view.camera, m_assets.glow());
         m_trails.drawEffects(view, night);
-        render::DrawHarvestGlow(view, night);
-        render::DrawMysteryGlow(view, night);
-        render::DrawLevelAuras(view);
-        render::DrawDragonFire(view, night);
-        render::DrawStorm(view, night);
-        render::DrawForge(view, night);
-        render::DrawLantern(view, night);
-        render::DrawLifeEffects(view, night);
-        render::DrawCombatEffects(view, night);
-        render::DrawRitualEffects(view);
-        render::DrawLookBeams(view);
-        render::DrawGiftFlights(view);
+        render::drawHarvestGlow(view, night);
+        render::drawMysteryGlow(view, night);
+        render::drawLevelAuras(view);
+        render::drawDragonFire(view, night);
+        render::drawStorm(view, night);
+        render::drawForge(view, night);
+        render::drawLantern(view, night);
+        render::drawLifeEffects(view, night);
+        render::drawCombatEffects(view, night);
+        render::drawRitualEffects(view);
+        render::drawLookBeams(view);
+        render::drawGiftFlights(view);
     }
 }

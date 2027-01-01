@@ -4,11 +4,11 @@
 
 
 namespace gui::render {
-    [[nodiscard]] float FireCharge(const scene::AgentMotion &motion);
+    [[nodiscard]] float fireCharge(const scene::AgentMotion &motion);
 
-    [[nodiscard]] float FireBreath(const scene::AgentMotion &motion);
+    [[nodiscard]] float fireBreath(const scene::AgentMotion &motion);
 
-    [[nodiscard]] int FireLevel(const scene::AgentMotion &motion);
+    [[nodiscard]] int fireLevel(const scene::AgentMotion &motion);
 
-    void DrawDragonFire(const FrameView &view, float night);
+    void drawDragonFire(const FrameView &view, float night);
 }

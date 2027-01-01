@@ -6,11 +6,11 @@ import std;
 
 
 namespace zioop {
-    inline constexpr float CELL_SIZE = 1.0f;
+    inline constexpr float CellSize = 1.0f;
 }
 
 namespace gui::scene {
-    inline constexpr std::array<Vector2, 4> CELL_OFFSETS{{
+    inline constexpr std::array<Vector2, 4> CellOffsets{{
         {-0.25f, -0.25f}, {0.25f, -0.25f},
         {-0.25f, 0.25f}, {0.25f, 0.25f}
     }};

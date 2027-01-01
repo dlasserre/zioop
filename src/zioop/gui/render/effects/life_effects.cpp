@@ -19,15 +19,15 @@
 import std;
 
 namespace gui::render {
-    void DrawLifeEffects(const FrameView &view, const float night) {
-        const std::vector<Passage> passages = FindPassages(view);
+    void drawLifeEffects(const FrameView &view, const float night) {
+        const std::vector<Passage> passages = findPassages(view);
         if (passages.empty()) {
             return;
         }
         const auto drawStorms = [&](const Lightning &lightning) {
             for (const auto &passage: passages) {
                 if (passage.element == Element::Storm && !passage.peaceful) {
-                    passage.birth ? DrawStormBirth(lightning, passage, night) : DrawStormDeath(lightning, passage, night);
+                    passage.birth ? drawStormBirth(lightning, passage, night) : drawStormDeath(lightning, passage, night);
                 }
             }
         };
@@ -37,19 +37,19 @@ namespace gui::render {
         BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
         for (const auto &passage: passages) {
             if (passage.element == Element::Forge && !passage.peaceful) {
-                DrawForgeSteam(view, passage, night);
+                drawForgeSteam(view, passage, night);
             }
         }
         EndBlendMode();
         BeginBlendMode(BLEND_ALPHA);
         for (const auto &passage: passages) {
-            DrawFireSmoke(view, passage);
+            drawFireSmoke(view, passage);
             if (passage.element == Element::Fire && !passage.peaceful) {
-                DrawFireSparks(view, passage, night, false);
+                drawFireSparks(view, passage, night, false);
             } else if (passage.element == Element::Forge && !passage.peaceful) {
-                DrawForgeSparks(view, passage, night, false);
+                drawForgeSparks(view, passage, night, false);
             } else if (passage.element == Element::Lantern && !passage.peaceful) {
-                DrawSkyLanterns(view, passage, night, false);
+                drawSkyLanterns(view, passage, night, false);
             }
         }
         drawStorms({view, false});
@@ -58,7 +58,7 @@ namespace gui::render {
         view.terrain.flames().begin(view.elapsed);
         for (const auto &passage: passages) {
             if (passage.element == Element::Fire && !passage.peaceful) {
-                DrawFireFlames(view, passage);
+                drawFireFlames(view, passage);
             }
         }
         view.terrain.flames().end();
@@ -66,44 +66,44 @@ namespace gui::render {
         const AdditiveScope additive;
         for (const auto &passage: passages) {
             if (passage.peaceful) {
-                DrawPeace(view, passage, night);
+                drawPeace(view, passage, night);
             } else if (passage.element == Element::Fire) {
-                DrawFireSparks(view, passage, night, true);
+                drawFireSparks(view, passage, night, true);
             } else if (passage.element == Element::Forge) {
-                DrawForgeSparks(view, passage, night, true);
+                drawForgeSparks(view, passage, night, true);
             } else if (passage.element == Element::Lantern) {
-                DrawSkyLanterns(view, passage, night, true);
+                drawSkyLanterns(view, passage, night, true);
             } else if (passage.element == Element::Light) {
-                DrawLightBeam(view, passage, night);
+                drawLightBeam(view, passage, night);
             }
         }
         drawStorms({view, true});
     }
 
-    std::generator<PointLight> LifeLights(const FrameView &view, const float night) {
-        for (const auto &passage: FindPassages(view)) {
+    std::generator<PointLight> lifeLights(const FrameView &view, const float night) {
+        for (const auto &passage: findPassages(view)) {
             const float age = passage.age;
             const auto level = static_cast<float>(passage.level);
             const float flicker = 0.88f + 0.12f * std::sin(age * 43.0f) * std::sin(age * 17.0f);
             float strength = 0.0f;
-            Vector3 color = ColorVector(passage.color, 1.0f);
+            Vector3 color = colorVector(passage.color, 1.0f);
             if (passage.peaceful) {
-                strength = 0.7f * Wave(age, 0.0f, 0.6f, 1.1f, 2.0f);
+                strength = 0.7f * wave(age, 0.0f, 0.6f, 1.1f, 2.0f);
             } else if (passage.element == Element::Fire || passage.element == Element::Forge) {
                 color = {1.0f, 0.46f, 0.15f};
-                strength = passage.birth ? Wave(age, 0.0f, 0.5f, 1.0f, 1.65f) : Wave(age, 0.0f, 0.4f, 0.9f, 1.7f);
+                strength = passage.birth ? wave(age, 0.0f, 0.5f, 1.0f, 1.65f) : wave(age, 0.0f, 0.4f, 0.9f, 1.7f);
                 strength *= (1.2f + 0.6f * level) * flicker;
             } else if (passage.element == Element::Storm) {
                 color = {0.35f, 0.85f, 1.0f};
-                const float strike = passage.birth ? Wave(age, BOLT_FALL, BOLT_FALL + 0.02f, BOLT_FALL + 0.2f, BOLT_FALL + 0.5f)
-                                                   : 0.7f * Wave(age, LAST_SPARK, LAST_SPARK + 0.03f, LAST_SPARK + 0.12f, LAST_SPARK + 0.35f);
-                const float glow = passage.birth ? Wave(age, 0.0f, 0.2f, 1.1f, 1.65f) : Wave(age, 0.0f, 0.4f, 0.9f, 1.6f);
+                const float strike = passage.birth ? wave(age, BoltFall, BoltFall + 0.02f, BoltFall + 0.2f, BoltFall + 0.5f)
+                                                   : 0.7f * wave(age, LastSpark, LastSpark + 0.03f, LastSpark + 0.12f, LastSpark + 0.35f);
+                const float glow = passage.birth ? wave(age, 0.0f, 0.2f, 1.1f, 1.65f) : wave(age, 0.0f, 0.4f, 0.9f, 1.6f);
                 strength = (1.6f + 1.1f * level) * strike * flicker + (0.4f + 0.3f * level) * glow * flicker;
             } else if (passage.element == Element::Lantern) {
                 color = {1.0f, 0.58f, 0.32f};
-                strength = (0.8f + 0.4f * level) * (passage.birth ? Wave(age, 0.0f, 0.7f, 1.0f, 1.65f) : Wave(age, 0.0f, 0.2f, 0.9f, 1.7f));
+                strength = (0.8f + 0.4f * level) * (passage.birth ? wave(age, 0.0f, 0.7f, 1.0f, 1.65f) : wave(age, 0.0f, 0.2f, 0.9f, 1.7f));
             } else {
-                strength = 1.3f * (passage.birth ? Wave(age, 0.0f, 0.4f, 0.8f, 1.5f) : Wave(age, 0.0f, 0.4f, 1.0f, 1.8f));
+                strength = 1.3f * (passage.birth ? wave(age, 0.0f, 0.4f, 0.8f, 1.5f) : wave(age, 0.0f, 0.4f, 1.0f, 1.8f));
             }
             if (strength > 0.01f) {
                 co_yield PointLight{
@@ -116,19 +116,19 @@ namespace gui::render {
         }
     }
 
-    std::vector<GroundMark> GroundMarks(const FrameView &view) {
+    std::vector<GroundMark> groundMarks(const FrameView &view) {
         std::vector<GroundMark> marks;
         for (const auto &corpse: view.scene.corpses()) {
-            const int level = std::max({FireLevel(corpse.motion), StormLevel(corpse.motion), ForgeLevel(corpse.motion)});
+            const int level = std::max({fireLevel(corpse.motion), stormLevel(corpse.motion), forgeLevel(corpse.motion)});
             if (corpse.peaceful || level == 0 || corpse.age < 0.0f) {
                 continue;
             }
             marks.push_back({
                 .position = view.corpseFeet(corpse),
                 .radius = 0.22f + 0.06f * static_cast<float>(level),
-                .strength = Wave(corpse.age, 0.0f, 1.0f, 4.2f, scene::MarkDuration),
-                .heat = Wave(corpse.age, 0.0f, 0.8f, 1.2f, 4.7f),
-                .storm = StormLevel(corpse.motion) > 0
+                .strength = wave(corpse.age, 0.0f, 1.0f, 4.2f, scene::MarkDuration),
+                .heat = wave(corpse.age, 0.0f, 0.8f, 1.2f, 4.7f),
+                .storm = stormLevel(corpse.motion) > 0
             });
         }
         return marks;

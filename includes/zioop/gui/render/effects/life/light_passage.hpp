@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::render {
-    void DrawLightBeam(const FrameView &view, const Passage &passage, float night);
+    void drawLightBeam(const FrameView &view, const Passage &passage, float night);
 
-    void DrawPeace(const FrameView &view, const Passage &passage, float night);
+    void drawPeace(const FrameView &view, const Passage &passage, float night);
 }

@@ -42,7 +42,7 @@ namespace gui::scene {
                 return;
             }
             motion.lookCount = agent.lookCount;
-            motion.lookDirection = LookVector(*agent.lookDirection);
+            motion.lookDirection = lookVector(*agent.lookDirection);
             motion.lookTime = 0.0f;
             motion.rotation = std::atan2(motion.lookDirection.x, motion.lookDirection.z) * RAD2DEG;
         }
@@ -87,13 +87,13 @@ namespace gui::scene {
             moveTo(motion, agent.position);
             noticeAction(id, agent, motion, previous, changes);
             if (levelUp) {
-                PlayOnce(motion, motion.body->levelUpAnimation);
+                playOnce(motion, motion.body->levelUpAnimation);
                 motion.burst = BurstDuration;
             }
             lookAround(motion, agent);
         }
         if (agent.health >= agent.maxHealth) {
-            CloseWounds(motion);
+            closeWounds(motion);
         }
         motion.level = agent.level;
         motion.ritual = agent.ritual;
@@ -113,7 +113,7 @@ namespace gui::scene {
                 const auto before = previous.agents.find(id);
                 m_events.addCare(id, before != previous.agents.end() ? before->second.health : agent.health, agent);
             }
-            PlayOnce(motion, ActionAnimation(*motion.body, agent.action));
+            playOnce(motion, actionAnimation(*motion.body, agent.action));
         }
 
         if (agent.attackTarget && agent.attackCount != motion.attackCount) {
@@ -141,19 +141,19 @@ namespace gui::scene {
             const auto victim = m_motions.find(targetId);
             if (victim == m_motions.end()) {
                 attacker.aim.reset();
-                PlayOnce(attacker, attacker.body->attackAnimation);
+                playOnce(attacker, attacker.body->attackAnimation);
                 continue;
             }
-            Face(attacker, attacker.target, victim->second.target);
-            Face(victim->second, victim->second.target, attacker.target);
-            PlayOnce(attacker, attacker.body->attackAnimation);
+            face(attacker, attacker.target, victim->second.target);
+            face(victim->second, victim->second.target, attacker.target);
+            playOnce(attacker, attacker.body->attackAnimation);
             attacker.aim = victim->second.target;
-            victim->second.hitDelay = ArrivalOf(WeaponOf(attacker));
+            victim->second.hitDelay = arrivalOf(weaponOf(attacker));
         }
     }
 
     void SceneState::removeMissing(const MatrixSnapshot &previous, const MatrixSnapshot &next, const Changes &changes) {
-        constexpr std::size_t MAX_CORPSES = 64;
+        constexpr std::size_t maxCorpses = 64;
         for (auto it = m_motions.begin(); it != m_motions.end();) {
             if (next.agents.contains(it->first)) {
                 ++it;
@@ -173,7 +173,7 @@ namespace gui::scene {
                     .peaceful = !killed,
                     .age = -delay
                 });
-                if (m_corpses.size() > MAX_CORPSES) {
+                if (m_corpses.size() > maxCorpses) {
                     m_corpses.erase(m_corpses.begin());
                 }
             }
@@ -185,18 +185,18 @@ namespace gui::scene {
         m_harvest.update(deltaTime);
         m_boxes.update(deltaTime);
         for (auto &motion: m_motions | std::views::values) {
-            AdvanceMotion(motion, deltaTime);
+            advanceMotion(motion, deltaTime);
             if (obstacle) {
-                WalkAround(motion, *obstacle);
+                walkAround(motion, *obstacle);
             }
         }
 
         m_events.update(deltaTime, m_motions);
 
         for (auto &corpse: m_corpses) {
-            AdvanceCorpse(corpse, deltaTime);
+            advanceCorpse(corpse, deltaTime);
         }
-        std::erase_if(m_corpses, IsGone);
+        std::erase_if(m_corpses, isGone);
     }
 
     void SceneState::clearCorpses() {

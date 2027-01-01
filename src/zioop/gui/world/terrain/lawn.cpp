@@ -8,16 +8,16 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr int PATCH = 2;
-        constexpr int TUFTS_PER_CELL = 30;
-        constexpr int BLADES_PER_TUFT = 26;
-        constexpr int SHORT_BLADES_PER_CELL = 900;
-        constexpr float LAWN_LENGTH = 0.17f;
-        constexpr int LAWN_BLADES_PER_CELL = 2200;
-        constexpr float LAWN_LIGHT = 1.75f;
-        constexpr int PATCH_CELLS = PATCH * PATCH;
-        constexpr int QUADS = PATCH * Ground::RESOLUTION;
-        constexpr int SIDE = QUADS + 1;
+        constexpr int PatchSize = 2;
+        constexpr int TuftsPerCell = 30;
+        constexpr int BladesPerTuft = 26;
+        constexpr int ShortBladesPerCell = 900;
+        constexpr float LawnLength = 0.17f;
+        constexpr int LawnBladesPerCell = 2200;
+        constexpr float LawnLight = 1.75f;
+        constexpr int PatchCells = PatchSize * PatchSize;
+        constexpr int Quads = PatchSize * Ground::Resolution;
+        constexpr int Side = Quads + 1;
 
         Color greenAt(const float warmth, const float light) {
             constexpr Vector3 deep{36.0f, 68.0f, 30.0f}, fresh{72.0f, 102.0f, 38.0f}, pale{118.0f, 126.0f, 60.0f};
@@ -68,7 +68,7 @@ namespace gui::world {
             Vector2 m_limit;
             std::vector<Scenery::Footprint> m_obstacles;
             std::minstd_rand m_engine;
-            std::array<Soil, SIDE * SIDE> m_grid{};
+            std::array<Soil, Side * Side> m_grid{};
             bool m_empty{true};
             bool m_lawn{false};
             float m_lowest{std::numeric_limits<float>::max()};
@@ -78,35 +78,35 @@ namespace gui::world {
         LawnPatch::LawnPatch(const Ground &field, const Scenery &scenery, const int cx0, const int cz0)
             : m_field(field),
               m_origin{static_cast<float>(cx0) - 0.5f, static_cast<float>(cz0) - 0.5f},
-              m_middle{m_origin.x + PATCH * 0.5f, m_origin.y + PATCH * 0.5f},
+              m_middle{m_origin.x + PatchSize * 0.5f, m_origin.y + PatchSize * 0.5f},
               m_limit{
-                  std::min(static_cast<float>(PATCH), static_cast<float>(field.width()) + Ground::MARGIN - 0.5f - m_origin.x),
-                  std::min(static_cast<float>(PATCH), static_cast<float>(field.height()) + Ground::MARGIN - 0.5f - m_origin.y)
+                  std::min(static_cast<float>(PatchSize), static_cast<float>(field.width()) + Ground::Margin - 0.5f - m_origin.x),
+                  std::min(static_cast<float>(PatchSize), static_cast<float>(field.height()) + Ground::Margin - 0.5f - m_origin.y)
               },
-              m_obstacles(scenery.footprintsAround(m_middle, PATCH)),
+              m_obstacles(scenery.footprintsAround(m_middle, PatchSize)),
               m_engine(1u + static_cast<unsigned>(hash01(cx0, cz0, 907) * 1.0e6f)) {
             survey();
         }
 
         void LawnPatch::survey() {
-            for (int j = 0; j < SIDE; ++j) {
-                for (int i = 0; i < SIDE; ++i) {
-                    const float x = m_origin.x + static_cast<float>(i) / Ground::RESOLUTION;
-                    const float z = m_origin.y + static_cast<float>(j) / Ground::RESOLUTION;
+            for (int j = 0; j < Side; ++j) {
+                for (int i = 0; i < Side; ++i) {
+                    const float x = m_origin.x + static_cast<float>(i) / Ground::Resolution;
+                    const float z = m_origin.y + static_cast<float>(j) / Ground::Resolution;
                     const float height = m_field.heightAt(x, z);
                     const Vector3 normal = m_field.normalAt(x, z);
                     const float meadow = m_field.meadowAt(x, z, Ground::bareness(height, normal) * 0.7f);
-                    m_grid[j * SIDE + i] = {
+                    m_grid[j * Side + i] = {
                         height, {normal.x, normal.z}, meadow,
                         smooth(Clamp((fbm(x * 0.55f + 210.0f, z * 0.55f + 210.0f) - 0.3f) / 0.4f, 0.0f, 1.0f)),
                         fbm(x * 0.30f + 340.0f, z * 0.30f + 340.0f),
                         1.0f,
-                        Lerp(LAWN_LENGTH, 1.0f, smooth(Clamp((m_field.outsideDistance(x, z) - 0.15f) / 1.1f, 0.0f, 1.0f)))
+                        Lerp(LawnLength, 1.0f, smooth(Clamp((m_field.outsideDistance(x, z) - 0.15f) / 1.1f, 0.0f, 1.0f)))
                     };
                     m_lowest = std::min(m_lowest, height);
                     m_highest = std::max(m_highest, height);
                     m_empty = m_empty && meadow < 0.05f;
-                    m_lawn = m_lawn || m_grid[j * SIDE + i].length < 0.5f;
+                    m_lawn = m_lawn || m_grid[j * Side + i].length < 0.5f;
                 }
             }
         }
@@ -116,17 +116,17 @@ namespace gui::world {
         }
 
         std::optional<std::pair<Vector2, LawnPatch::Soil>> LawnPatch::pick() {
-            const Vector2 local{random() * PATCH, random() * PATCH};
+            const Vector2 local{random() * PatchSize, random() * PatchSize};
             if (local.x > m_limit.x || local.y > m_limit.y) {
                 return std::nullopt;
             }
-            const float u = local.x * Ground::RESOLUTION, v = local.y * Ground::RESOLUTION;
-            const int i = std::min(static_cast<int>(u), QUADS - 1);
-            const int j = std::min(static_cast<int>(v), QUADS - 1);
+            const float u = local.x * Ground::Resolution, v = local.y * Ground::Resolution;
+            const int i = std::min(static_cast<int>(u), Quads - 1);
+            const int j = std::min(static_cast<int>(v), Quads - 1);
             const float tx = u - static_cast<float>(i);
             const float tz = v - static_cast<float>(j);
-            const Soil &a = m_grid[j * SIDE + i], &b = m_grid[j * SIDE + i + 1];
-            const Soil &c = m_grid[(j + 1) * SIDE + i], &d = m_grid[(j + 1) * SIDE + i + 1];
+            const Soil &a = m_grid[j * Side + i], &b = m_grid[j * Side + i + 1];
+            const Soil &c = m_grid[(j + 1) * Side + i], &d = m_grid[(j + 1) * Side + i + 1];
             const float wa = (1.0f - tx) * (1.0f - tz), wb = tx * (1.0f - tz), wc = (1.0f - tx) * tz, wd = tx * tz;
 
             Soil ground{
@@ -162,14 +162,14 @@ namespace gui::world {
 
         std::vector<LawnPatch::Tuft> LawnPatch::growTufts() {
             std::vector<Tuft> tufts;
-            tufts.reserve(PATCH_CELLS * TUFTS_PER_CELL);
-            for (int k = 0; k < PATCH_CELLS * TUFTS_PER_CELL; ++k) {
+            tufts.reserve(PatchCells * TuftsPerCell);
+            for (int k = 0; k < PatchCells * TuftsPerCell; ++k) {
                 if (const auto found = pick()) {
                     const auto &[spot, ground] = *found;
                     tufts.push_back({
                         .center = spot,
                         .ground = ground,
-                        .height = Grass::HEIGHT * ground.length * (0.7f + 0.6f * ground.tall) * ground.room * (0.7f + 0.5f * random())
+                        .height = Grass::Height * ground.length * (0.7f + 0.6f * ground.tall) * ground.room * (0.7f + 0.5f * random())
                                   * Lerp(0.55f, 1.0f, std::min(ground.meadow * 1.3f, 1.0f)),
                         .angle = random() * 2.0f * PI,
                         .spread = 0.035f + 0.05f * random(),
@@ -196,7 +196,7 @@ namespace gui::world {
                 .width = (0.0032f + 0.0028f * random()) * Lerp(0.70f, 1.0f, tuft.ground.length),
                 .seed = random(),
                 .slope = slope,
-                .tone = greenAt(tuft.warmth + (random() - 0.5f) * 0.25f, (0.88f + 0.24f * random()) * Lerp(LAWN_LIGHT, 1.0f, tuft.ground.length))
+                .tone = greenAt(tuft.warmth + (random() - 0.5f) * 0.25f, (0.88f + 0.24f * random()) * Lerp(LawnLight, 1.0f, tuft.ground.length))
             };
 
             const float roll = random();
@@ -222,24 +222,24 @@ namespace gui::world {
                 return;
             }
             const auto &[spot, ground] = *found;
-            if (order >= PATCH_CELLS * SHORT_BLADES_PER_CELL / BLADES_PER_TUFT && ground.length > 0.5f) {
+            if (order >= PatchCells * ShortBladesPerCell / BladesPerTuft && ground.length > 0.5f) {
                 return;
             }
             Blade blade{
                 .root = {spot.x, ground.height - 0.006f, spot.y},
-                .height = Grass::HEIGHT * Lerp(0.18f, 1.0f, ground.length) * (0.35f + 0.4f * random()) * Lerp(0.6f, 1.0f, ground.room),
+                .height = Grass::Height * Lerp(0.18f, 1.0f, ground.length) * (0.35f + 0.4f * random()) * Lerp(0.6f, 1.0f, ground.room),
                 .angle = random() * 2.0f * PI,
                 .bend = 0.3f + 0.6f * random(),
                 .width = (0.0038f + 0.0027f * random()) * Lerp(0.62f, 1.0f, ground.length),
                 .seed = random(),
                 .slope = ground.slope,
-                .tone = greenAt(ground.dry * 0.8f + (random() - 0.5f) * 0.4f, (0.75f + 0.2f * random()) * Lerp(LAWN_LIGHT, 1.0f, ground.length))
+                .tone = greenAt(ground.dry * 0.8f + (random() - 0.5f) * 0.4f, (0.75f + 0.2f * random()) * Lerp(LawnLight, 1.0f, ground.length))
             };
 
             const float colony = valueNoise(spot.x * 0.7f + 610.0f, spot.y * 0.7f + 610.0f);
             if (ground.room > 0.7f && colony > 0.62f && random() < Lerp(0.014f, 0.035f, ground.length)) {
                 const float family = valueNoise(spot.x * 0.25f + 820.0f, spot.y * 0.25f + 820.0f) + (random() - 0.5f) * 0.12f;
-                blade.height = Grass::HEIGHT * Lerp(0.35f, 1.0f, ground.length) * (0.8f + 0.55f * random());
+                blade.height = Grass::Height * Lerp(0.35f, 1.0f, ground.length) * (0.8f + 0.55f * random());
                 blade.bend = 0.1f + 0.2f * random();
                 blade.width = 0.0022f;
                 blade.tone.a = Blade::Leaf;
@@ -262,29 +262,29 @@ namespace gui::world {
             }
 
             const auto tufts = growTufts();
-            const int looseBlades = SHORT_BLADES_PER_CELL + (m_lawn ? LAWN_BLADES_PER_CELL : 0);
+            const int looseBlades = ShortBladesPerCell + (m_lawn ? LawnBladesPerCell : 0);
             std::vector<Blade> blades;
-            blades.reserve(PATCH_CELLS * (TUFTS_PER_CELL * BLADES_PER_TUFT + looseBlades));
-            for (int round = 0; round < BLADES_PER_TUFT; ++round) {
+            blades.reserve(PatchCells * (TuftsPerCell * BladesPerTuft + looseBlades));
+            for (int round = 0; round < BladesPerTuft; ++round) {
                 for (const Tuft &tuft: tufts) {
                     addTuftBlade(tuft, blades);
                 }
-                for (int k = 0; k < PATCH_CELLS * looseBlades / BLADES_PER_TUFT; ++k) {
+                for (int k = 0; k < PatchCells * looseBlades / BladesPerTuft; ++k) {
                     addLooseBlade(k, blades);
                 }
             }
 
-            const float middleHeight = (m_lowest + m_highest) * 0.5f + Grass::HEIGHT * 0.5f;
-            const float radius = std::hypot(PATCH * 0.72f, (m_highest - m_lowest) * 0.5f) + Grass::HEIGHT * 2.0f;
+            const float middleHeight = (m_lowest + m_highest) * 0.5f + Grass::Height * 0.5f;
+            const float radius = std::hypot(PatchSize * 0.72f, (m_highest - m_lowest) * 0.5f) + Grass::Height * 2.0f;
             grass.plant(blades, {m_middle.x, middleHeight, m_middle.y}, radius);
         }
     }
 
     void sowLawn(const Ground &ground, const Scenery &scenery, Grass &grass) {
-        const int endX = static_cast<int>(ground.width()) + Ground::MARGIN;
-        const int endZ = static_cast<int>(ground.height()) + Ground::MARGIN;
-        for (int cz = -Ground::MARGIN; cz < endZ; cz += PATCH) {
-            for (int cx = -Ground::MARGIN; cx < endX; cx += PATCH) {
+        const int endX = static_cast<int>(ground.width()) + Ground::Margin;
+        const int endZ = static_cast<int>(ground.height()) + Ground::Margin;
+        for (int cz = -Ground::Margin; cz < endZ; cz += PatchSize) {
+            for (int cx = -Ground::Margin; cx < endX; cx += PatchSize) {
                 LawnPatch(ground, scenery, cx, cz).sow(grass);
             }
         }

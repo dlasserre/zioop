@@ -5,5 +5,5 @@
 
 
 namespace gui::ui {
-    void DrawCombatNumbers(const render::FrameView &view, const Typography &typography);
+    void drawCombatNumbers(const render::FrameView &view, const Typography &typography);
 }

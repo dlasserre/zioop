@@ -7,7 +7,7 @@
 import std;
 
 namespace gui::render {
-    Sky::Sky() : m_shader(LoadShaderFiles(nullptr, "sky.fs")) {
+    Sky::Sky() : m_shader(loadShaderFiles(nullptr, "sky.fs")) {
         m_resolutionLoc = GetShaderLocation(m_shader, "resolution");
         m_forwardLoc = GetShaderLocation(m_shader, "cameraForward");
         m_rightLoc = GetShaderLocation(m_shader, "cameraRight");
@@ -37,20 +37,20 @@ namespace gui::render {
         const float tanHalfFov = std::tan(camera.fovy * DEG2RAD * 0.5f);
 
         SetShaderValue(m_shader, m_resolutionLoc, &resolution, SHADER_UNIFORM_VEC2);
-        SetVector(m_shader, m_forwardLoc, forward);
-        SetVector(m_shader, m_rightLoc, right);
-        SetVector(m_shader, m_upLoc, up);
-        SetFloat(m_shader, m_tanHalfFovLoc, tanHalfFov);
-        SetVector(m_shader, m_sunDirectionLoc, environment.sunDirection);
-        SetVector(m_shader, m_sunColorLoc, environment.sunColor);
-        SetVector(m_shader, m_zenithLoc, environment.zenithColor);
-        SetVector(m_shader, m_horizonLoc, environment.horizonColor);
-        SetFloat(m_shader, m_nightLoc, environment.night);
-        SetFloat(m_shader, m_timeLoc, time);
-        SetVector(m_shader, m_cameraLoc, camera.position);
-        SetVector(m_shader, m_keyDirectionLoc, environment.keyDirection);
-        SetVector(m_shader, m_keyColorLoc, environment.keyColor);
-        SetVector(m_shader, m_cloudAmbientLoc, environment.skyAmbient);
+        setVector(m_shader, m_forwardLoc, forward);
+        setVector(m_shader, m_rightLoc, right);
+        setVector(m_shader, m_upLoc, up);
+        setFloat(m_shader, m_tanHalfFovLoc, tanHalfFov);
+        setVector(m_shader, m_sunDirectionLoc, environment.sunDirection);
+        setVector(m_shader, m_sunColorLoc, environment.sunColor);
+        setVector(m_shader, m_zenithLoc, environment.zenithColor);
+        setVector(m_shader, m_horizonLoc, environment.horizonColor);
+        setFloat(m_shader, m_nightLoc, environment.night);
+        setFloat(m_shader, m_timeLoc, time);
+        setVector(m_shader, m_cameraLoc, camera.position);
+        setVector(m_shader, m_keyDirectionLoc, environment.keyDirection);
+        setVector(m_shader, m_keyColorLoc, environment.keyColor);
+        setVector(m_shader, m_cloudAmbientLoc, environment.skyAmbient);
 
         BeginShaderMode(m_shader);
         DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), WHITE);

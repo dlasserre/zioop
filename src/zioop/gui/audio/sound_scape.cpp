@@ -6,7 +6,7 @@ import std;
 
 namespace gui::audio {
     namespace {
-        constexpr float LOUDEST = 0.84f;
+        constexpr float Loudest = 0.84f;
 
         std::filesystem::path settingsPath() {
             return std::filesystem::path(GetApplicationDirectory()) / "sound.txt";
@@ -17,7 +17,7 @@ namespace gui::audio {
             const std::span samples(static_cast<float *>(buffer), static_cast<std::size_t>(frames) * 2);
             for (std::size_t i = 0; i < samples.size(); i += 2) {
                 const float peak = std::max(std::abs(samples[i]), std::abs(samples[i + 1]));
-                const float wanted = peak > LOUDEST ? LOUDEST / peak : 1.0f;
+                const float wanted = peak > Loudest ? Loudest / peak : 1.0f;
                 gain = std::min(wanted, gain + (1.0f - gain) * 0.00015f);
                 samples[i] *= gain;
                 samples[i + 1] *= gain;

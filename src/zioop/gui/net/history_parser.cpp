@@ -22,7 +22,7 @@ namespace gui::net {
             const auto name = entry.at("type").get<std::string>();
             batch.actions.push_back({
                 .id = entry.at("id").get<std::size_t>(),
-                .type = scene::ParseActionType(name),
+                .type = scene::parseActionType(name),
                 .name = name,
                 .at = entry.at("at").get<std::int64_t>(),
                 .x = position.at("x").get<std::size_t>(),

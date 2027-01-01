@@ -15,10 +15,10 @@ namespace game {
             };
 
             static const std::vector<Item> resources = {
-                {.type = core::Type::APPLE, .weight = 50.0f},
-                {.type = core::Type::MAGIC_WATER, .weight = 20.0f},
-                {.type = core::Type::CAKE, .weight = 20.0f},
-                {.type = core::Type::MEAT, .weight = 10.0f},
+                {.type = core::Type::Apple, .weight = 50.0f},
+                {.type = core::Type::MagicWater, .weight = 20.0f},
+                {.type = core::Type::Cake, .weight = 20.0f},
+                {.type = core::Type::Meat, .weight = 10.0f},
             };
 
             static std::discrete_distribution<size_t> dist = [] {
@@ -31,7 +31,7 @@ namespace game {
     }
 
     Cell::Cell(std::mt19937 &engine) {
-        for (int i = 0; i < SUBCELL_COUNT; ++i) {
+        for (int i = 0; i < SubcellCount; ++i) {
             addResource(getRandomResource(engine));
             m_nextRepop = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
         }
@@ -158,9 +158,9 @@ namespace game {
             m_mystery.reset();
         }
 
-        if (now >= m_nextRepop && countResources() < SUBCELL_COUNT) {
+        if (now >= m_nextRepop && countResources() < SubcellCount) {
             pushResource(getRandomResource(engine));
-            m_nextRepop = now + REPOP_TIME;
+            m_nextRepop = now + RepopTime;
         }
     }
 
@@ -175,7 +175,7 @@ namespace game {
         std::optional<std::size_t> bestTarget;
         std::vector<Resource>::iterator bestIt{};
 
-        for (std::size_t step = 0; step < SUBCELL_COUNT; ++step) {
+        for (std::size_t step = 0; step < SubcellCount; ++step) {
             const auto target = *current ^ step;
 
             if (m_agents[target] != nullptr && m_agents[target] != &agent) {
@@ -213,7 +213,7 @@ namespace game {
         m_agents[*current] = nullptr;
         m_agents[*bestTarget] = &agent;
 
-        m_nextRepop = now + REPOP_TIME;
+        m_nextRepop = now + RepopTime;
 
         return taken;
     }

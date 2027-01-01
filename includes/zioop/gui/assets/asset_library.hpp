@@ -21,11 +21,11 @@ namespace gui::assets {
 
     enum class HarvestProp : std::size_t { AppleTree1, AppleTree2, AppleTree3, Spring, Spit, Table, Log, Stone, Count };
 
-    inline void UnloadHarvestProp(LoadedModel prop) {
+    inline void unloadHarvestProp(LoadedModel prop) {
         unloadModel(prop);
     }
 
-    using OwnedProp = Owned<LoadedModel, &UnloadHarvestProp>;
+    using OwnedProp = Owned<LoadedModel, &unloadHarvestProp>;
 
     class AssetLibrary {
     public:

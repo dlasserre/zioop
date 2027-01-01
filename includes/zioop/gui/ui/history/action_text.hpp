@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::ui {
-    [[nodiscard]] std::string DescribeAction(const scene::ActionView &action, std::size_t count);
+    [[nodiscard]] std::string describeAction(const scene::ActionView &action, std::size_t count);
 }

@@ -40,7 +40,7 @@ namespace gui::world {
                 const float light = 0.75f + 0.4f * hash01(i, s, 1023);
                 Blade blade{
                     .root = {islet.position.x + x, islet.topAt(x, z) - 0.006f, islet.position.z + z},
-                    .height = Grass::HEIGHT * (0.4f + 0.8f * hash01(i, s, 1025)),
+                    .height = Grass::Height * (0.4f + 0.8f * hash01(i, s, 1025)),
                     .angle = hash01(i, s, 1027) * 2.0f * PI,
                     .bend = 0.2f + 0.6f * hash01(i, s, 1029),
                     .width = 0.005f + 0.004f * hash01(i, s, 1031),

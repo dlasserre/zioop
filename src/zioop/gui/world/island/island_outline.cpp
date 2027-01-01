@@ -8,16 +8,16 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr int ANGLES = 1440;
-        constexpr float TURN = 2.0f * PI;
+        constexpr int Angles = 1440;
+        constexpr float Turn = 2.0f * PI;
     }
 
     void IslandOutline::settle(const std::size_t width, const std::size_t height) {
         const Vector2 half{static_cast<float>(width) * 0.5f, static_cast<float>(height) * 0.5f};
         m_middle = {half.x - 0.5f, half.y - 0.5f};
-        m_reach.resize(ANGLES);
-        for (int i = 0; i < ANGLES; ++i) {
-            const float angle = static_cast<float>(i) / ANGLES * TURN;
+        m_reach.resize(Angles);
+        for (int i = 0; i < Angles; ++i) {
+            const float angle = static_cast<float>(i) / Angles * Turn;
             const Vector2 way{std::cos(angle), std::sin(angle)};
             const float margin = std::min(11.5f, 9.6f + 2.6f * cloudy({way.x * 2.1f + 9.0f, 0.5f, way.y * 2.1f + 9.0f}, 2, 311)
                                  + 1.0f * cloudy({way.x * 9.0f + 40.0f, 0.5f, way.y * 9.0f + 40.0f}, 3, 331));
@@ -32,9 +32,9 @@ namespace gui::world {
     }
 
     float IslandOutline::reach(const float angle) const {
-        const float place = angle / TURN * ANGLES + ANGLES;
+        const float place = angle / Turn * Angles + Angles;
         const int first = static_cast<int>(place);
-        return Lerp(m_reach[static_cast<std::size_t>(first % ANGLES)], m_reach[static_cast<std::size_t>((first + 1) % ANGLES)],
+        return Lerp(m_reach[static_cast<std::size_t>(first % Angles)], m_reach[static_cast<std::size_t>((first + 1) % Angles)],
                     place - static_cast<float>(first));
     }
 

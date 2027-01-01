@@ -78,9 +78,9 @@ namespace gui::world {
         copyScene();
         lighting.shareWith(m_waterShader);
         SetShaderValue(m_waterShader, m_waterTimeLoc, &time, SHADER_UNIFORM_FLOAT);
-        const Vector4 frame{origin.x, origin.y, std::sin(PondBasin::ANGLE), std::cos(PondBasin::ANGLE)};
+        const Vector4 frame{origin.x, origin.y, std::sin(PondBasin::Angle), std::cos(PondBasin::Angle)};
         SetShaderValue(m_waterShader, m_waterFrameLoc, &frame, SHADER_UNIFORM_VEC4);
-        SetShaderValueV(m_waterShader, m_waterImpactsLoc, POND_IMPACTS.data(), SHADER_UNIFORM_VEC3, static_cast<int>(POND_IMPACTS.size()));
+        SetShaderValueV(m_waterShader, m_waterImpactsLoc, PondImpacts.data(), SHADER_UNIFORM_VEC3, static_cast<int>(PondImpacts.size()));
 
         Material material = m_material;
         std::array<MaterialMap, 12> maps{};

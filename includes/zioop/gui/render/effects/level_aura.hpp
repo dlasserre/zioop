@@ -4,5 +4,5 @@
 
 
 namespace gui::render {
-    void DrawLevelAuras(const FrameView &view);
+    void drawLevelAuras(const FrameView &view);
 }

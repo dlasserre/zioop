@@ -29,8 +29,8 @@ namespace gui::world {
         const int w = static_cast<int>(ground.width());
         const int h = static_cast<int>(ground.height());
 
-        for (int z = -Ground::MARGIN; z < h + Ground::MARGIN; ++z) {
-            for (int x = -Ground::MARGIN; x < w + Ground::MARGIN; ++x) {
+        for (int z = -Ground::Margin; z < h + Ground::Margin; ++z) {
+            for (int x = -Ground::Margin; x < w + Ground::Margin; ++x) {
                 const bool inside = x >= 0 && x < w && z >= 0 && z < h;
                 const float fx = static_cast<float>(x);
                 const float fz = static_cast<float>(z);
@@ -88,8 +88,8 @@ namespace gui::world {
         const int w = static_cast<int>(ground.width());
         const int h = static_cast<int>(ground.height());
 
-        for (int z = -Ground::MARGIN; z < h + Ground::MARGIN; ++z) {
-            for (int x = -Ground::MARGIN; x < w + Ground::MARGIN; ++x) {
+        for (int z = -Ground::Margin; z < h + Ground::Margin; ++z) {
+            for (int x = -Ground::Margin; x < w + Ground::Margin; ++x) {
                 const bool inside = x >= 0 && x < w && z >= 0 && z < h;
                 const float fx = static_cast<float>(x);
                 const float fz = static_cast<float>(z);

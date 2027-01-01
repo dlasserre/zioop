@@ -39,13 +39,13 @@ namespace gui::assets {
         int mouth{-1};
     };
 
-    [[nodiscard]] int FindBone(const Model &model, std::string_view name);
+    [[nodiscard]] int findBone(const Model &model, std::string_view name);
 
-    [[nodiscard]] FireSockets FindFireSockets(const Model &model);
+    [[nodiscard]] FireSockets findFireSockets(const Model &model);
 
-    [[nodiscard]] BoltSockets FindBoltSockets(const Model &model);
+    [[nodiscard]] BoltSockets findBoltSockets(const Model &model);
 
-    [[nodiscard]] ForgeSockets FindForgeSockets(const Model &model);
+    [[nodiscard]] ForgeSockets findForgeSockets(const Model &model);
 
-    [[nodiscard]] LampSockets FindLampSockets(const Model &model);
+    [[nodiscard]] LampSockets findLampSockets(const Model &model);
 }

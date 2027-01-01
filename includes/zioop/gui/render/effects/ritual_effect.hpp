@@ -4,5 +4,5 @@
 
 
 namespace gui::render {
-    void DrawRitualEffects(const FrameView &view);
+    void drawRitualEffects(const FrameView &view);
 }

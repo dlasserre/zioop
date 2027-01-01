@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::render {
-    void DrawForgeSteam(const FrameView &view, const Passage &passage, float night);
+    void drawForgeSteam(const FrameView &view, const Passage &passage, float night);
 
-    void DrawForgeSparks(const FrameView &view, const Passage &passage, float night, bool light);
+    void drawForgeSparks(const FrameView &view, const Passage &passage, float night, bool light);
 }

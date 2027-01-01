@@ -8,7 +8,7 @@
 import std;
 
 namespace gui::render {
-    void DrawFlame(const FrameView &view, const Texture2D &film, const Vector3 foot, const Vector3 along,
+    void drawFlame(const FrameView &view, const Texture2D &film, const Vector3 foot, const Vector3 along,
                    const float width, const int seed, const float strength) {
         const Vector3 toEye = Vector3Subtract(view.camera.position, foot);
         const Vector3 side = Vector3Scale(Vector3Normalize(Vector3CrossProduct(along, toEye)), width * 0.5f);

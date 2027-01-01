@@ -6,12 +6,12 @@ import std;
 import zioop.core.types;
 
 namespace gui::render {
-    inline constexpr int APPLE = std::to_underlying(core::Type::APPLE);
-    inline constexpr int CAKE = std::to_underlying(core::Type::CAKE);
-    inline constexpr int MEAT = std::to_underlying(core::Type::MEAT);
-    inline constexpr int MAGIC_WATER = std::to_underlying(core::Type::MAGIC_WATER);
+    inline constexpr int Apple = std::to_underlying(core::Type::Apple);
+    inline constexpr int Cake = std::to_underlying(core::Type::Cake);
+    inline constexpr int Meat = std::to_underlying(core::Type::Meat);
+    inline constexpr int MagicWater = std::to_underlying(core::Type::MagicWater);
 
-    inline constexpr float PROP_SCALE = 0.1f;
+    inline constexpr float PropScale = 0.1f;
 
     struct HarvestPlace {
         const scene::HarvestSpot &spot;
@@ -27,11 +27,11 @@ namespace gui::render {
         bool hanging{false};
     };
 
-    void ForEachHarvestPlace(const FrameView &view, const std::function<void(const HarvestPlace &)> &visit);
+    void forEachHarvestPlace(const FrameView &view, const std::function<void(const HarvestPlace &)> &visit);
 
-    [[nodiscard]] float Pop(float t);
+    [[nodiscard]] float pop(float t);
 
-    [[nodiscard]] Vector3 TurnAround(Vector3 local, float angle);
+    [[nodiscard]] Vector3 turnAround(Vector3 local, float angle);
 
-    [[nodiscard]] std::optional<ItemAnchor> AnchorOnSpot(const HarvestPlace &place, std::size_t slot, float time);
+    [[nodiscard]] std::optional<ItemAnchor> anchorOnSpot(const HarvestPlace &place, std::size_t slot, float time);
 }

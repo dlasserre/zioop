@@ -12,21 +12,21 @@ namespace gui::assets {
             float zOffset;
         };
 
-        constexpr std::array<ResourceFile, 4> resourceFiles = {{
+        constexpr std::array<ResourceFile, 4> ResourceFiles = {{
             {
-                .type = core::Type::APPLE,
+                .type = core::Type::Apple,
                 .path = "harvest/Apple.glb",
                 .scale = .11f, .zOffset = .095f
             },{
-                .type = core::Type::CAKE,
+                .type = core::Type::Cake,
                 .path = "harvest/Cake.glb",
                 .scale = .085f, .zOffset = .095f
             },{
-                .type = core::Type::MEAT,
+                .type = core::Type::Meat,
                 .path = "harvest/Meat.glb",
                 .scale = .10f, .zOffset = .095f
             },{
-                .type = core::Type::MAGIC_WATER,
+                .type = core::Type::MagicWater,
                 .path = "harvest/Vial.glb",
                 .scale = .10f, .zOffset = .095f
             }
@@ -39,7 +39,7 @@ namespace gui::assets {
             float size;
         };
 
-        constexpr std::array<CreatureFile, 16> creatureFiles{{
+        constexpr std::array<CreatureFile, 16> CreatureFiles{{
             {.aiModel = "claude", .level = 1, .path = "monsters/Claude_1.glb", .size = 0.42f},
             {.aiModel = "claude", .level = 2, .path = "monsters/Claude_2.glb", .size = 0.48f},
             {.aiModel = "claude", .level = 3, .path = "monsters/Claude_3.glb", .size = 0.56f},
@@ -58,7 +58,7 @@ namespace gui::assets {
             {.aiModel = "alien", .level = 4, .path = "monsters/Alien_4.glb", .size = 0.74f}
         }};
 
-        std::string_view FindFamily(const std::string_view aiModel) {
+        std::string_view findFamily(const std::string_view aiModel) {
             if (aiModel.empty()) {
                 return "bot";
             }
@@ -107,14 +107,14 @@ namespace gui::assets {
     }
 
     std::expected<void, AssetError> AssetLibrary::loadResources(const std::function<void()> &loaded) {
-        for (const auto &model: resourceFiles) {
-            auto resource = LoadModelRender(model.path).transform([&](const ModelRender &render) {
+        for (const auto &model: ResourceFiles) {
+            auto resource = loadModelRender(model.path).transform([&](const ModelRender &render) {
                 ResourceModel newResource{
                     .resource = OwnedModel{render},
                     .scale = model.scale,
                     .zOffset = model.zOffset
                 };
-                const Vector2 range = PoseHeightRange(newResource.resource->model);
+                const Vector2 range = poseHeightRange(newResource.resource->model);
                 newResource.minY = range.x;
                 newResource.height = range.y - range.x;
                 return newResource;
@@ -147,15 +147,15 @@ namespace gui::assets {
     }
 
     std::expected<void, AssetError> AssetLibrary::loadCreatures(const std::function<void()> &loaded) {
-        auto agent = LoadModelRender("Alien.gltf");
+        auto agent = loadModelRender("Alien.gltf");
         if (!agent) {
             return std::unexpected(std::move(agent).error());
         }
         m_agent = OwnedModel{*agent};
         loaded();
 
-        for (const auto &[aiModel, level, file, size]: creatureFiles) {
-            auto body = LoadModelRender(file, size, true);
+        for (const auto &[aiModel, level, file, size]: CreatureFiles) {
+            auto body = loadModelRender(file, size, true);
             if (!body) {
                 return std::unexpected(std::move(body).error());
             }
@@ -167,7 +167,7 @@ namespace gui::assets {
 
     std::expected<void, AssetError> AssetLibrary::loadMysteryBoxes(const std::function<void()> &loaded) {
         for (const std::string_view rarity: {"Common", "Rare", "Legendary"}) {
-            auto box = LoadMysteryBox(rarity);
+            auto box = loadMysteryBox(rarity);
             if (!box) {
                 return std::unexpected(std::move(box).error());
             }
@@ -179,10 +179,10 @@ namespace gui::assets {
 
     void AssetLibrary::loadIcons() {
         const std::pair<core::Type, const char *> inventoryIcons[] = {
-            {core::Type::MEAT, "meat.png"},
-            {core::Type::CAKE, "cake.png"},
-            {core::Type::APPLE, "fruit.png"},
-            {core::Type::MAGIC_WATER, "magic_water.png"}
+            {core::Type::Meat, "meat.png"},
+            {core::Type::Cake, "cake.png"},
+            {core::Type::Apple, "fruit.png"},
+            {core::Type::MagicWater, "magic_water.png"}
         };
         for (const auto &[type, filename]: inventoryIcons) {
             const auto iconPath = assetPath(std::format("icons/{}", filename));
@@ -195,7 +195,7 @@ namespace gui::assets {
     }
 
     const ModelRender &AssetLibrary::agent(const std::string_view aiModel, const std::size_t level) const {
-        const std::string_view family = FindFamily(aiModel);
+        const std::string_view family = findFamily(aiModel);
         const ModelRender *best = nullptr;
         for (const auto &creature: m_creatures) {
             if (creature.aiModel == family && (!best || creature.level <= level)) {

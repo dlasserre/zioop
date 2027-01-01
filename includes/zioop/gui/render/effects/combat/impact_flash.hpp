@@ -5,9 +5,9 @@
 import std;
 
 namespace gui::render {
-    void DrawShock(const FrameView &view, const Impact &impact, bool light);
+    void drawShock(const FrameView &view, const Impact &impact, bool light);
 
-    void DrawFlash(const FrameView &view, const Impact &impact, bool light);
+    void drawFlash(const FrameView &view, const Impact &impact, bool light);
 
-    void DrawSlashes(const FrameView &view, const Impact &impact, bool light);
+    void drawSlashes(const FrameView &view, const Impact &impact, bool light);
 }

@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::render {
-    void DrawResources(const FrameView &view, float night);
+    void drawResources(const FrameView &view, float night);
 }

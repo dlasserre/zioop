@@ -7,17 +7,17 @@
 import std;
 
 namespace gui::audio {
-    std::string SoundPath(const std::string_view name) {
+    std::string soundPath(const std::string_view name) {
         return assets::assetPath(std::format("sounds/{}.ogg", name));
     }
 
-    std::vector<std::string> SoundFiles(const std::string_view name) {
-        if (const auto path = SoundPath(name); FileExists(path.c_str())) {
+    std::vector<std::string> soundFiles(const std::string_view name) {
+        if (const auto path = soundPath(name); FileExists(path.c_str())) {
             return {path};
         }
         std::vector<std::string> files;
         for (int number = 1; number <= 3; ++number) {
-            if (const auto path = SoundPath(std::format("{}_{}", name, number)); FileExists(path.c_str())) {
+            if (const auto path = soundPath(std::format("{}_{}", name, number)); FileExists(path.c_str())) {
                 files.push_back(path);
             }
         }

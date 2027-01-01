@@ -1843,7 +1843,7 @@
 									"_parent": {
 										"$ref": "coSJGN1VQjAe1IO8kTBuOR"
 									},
-									"name": "DrawAgents",
+									"name": "drawAgents",
 									"parameters": [
 										{
 											"_type": "UMLParameter",
@@ -1862,7 +1862,7 @@
 									"_parent": {
 										"$ref": "coSJGN1VQjAe1IO8kTBuOR"
 									},
-									"name": "DrawResources",
+									"name": "drawResources",
 									"parameters": [
 										{
 											"_type": "UMLParameter",
@@ -7265,7 +7265,7 @@
 											"top": 526,
 											"width": 180,
 											"height": 12,
-											"text": "+DrawAgents(): void",
+											"text": "+drawAgents(): void",
 											"horizontalAlignment": 0
 										},
 										{
@@ -7286,7 +7286,7 @@
 											"top": 540,
 											"width": 180,
 											"height": 12,
-											"text": "+DrawResources(): void",
+											"text": "+drawResources(): void",
 											"horizontalAlignment": 0
 										}
 									],
@@ -22105,7 +22105,7 @@
 											"top": 1065,
 											"width": 341,
 											"height": 12,
-											"text": "+DrawAgents(): void",
+											"text": "+drawAgents(): void",
 											"horizontalAlignment": 0
 										},
 										{
@@ -22126,7 +22126,7 @@
 											"top": 1079,
 											"width": 341,
 											"height": 12,
-											"text": "+DrawResources(): void",
+											"text": "+drawResources(): void",
 											"horizontalAlignment": 0
 										}
 									],

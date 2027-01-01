@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::ui {
-    Callout MakeCallout(Vector2 badge, const Speech &speech, CalloutPlace place) {
+    Callout makeCallout(Vector2 badge, const Speech &speech, CalloutPlace place) {
         const float side = place.right ? 1.0f : -1.0f;
         const Vector2 elbow{badge.x + side * (18.0f + std::abs(place.rise - 34.0f) * 0.2f), badge.y - place.rise};
         const float x = place.right ? elbow.x + 2.0f : elbow.x - 2.0f - speech.width;
@@ -15,13 +15,13 @@ namespace gui::ui {
         };
     }
 
-    Rectangle CalloutBounds(const Callout &callout) {
+    Rectangle calloutBounds(const Callout &callout) {
         const auto &text = callout.text;
         return {text.x - 10, text.y - 4, text.width + 20, text.height + 12};
     }
 
-    float HiddenCost(const Callout &callout, Rectangle screen, std::span<const Rectangle> taken) {
-        const Rectangle box = CalloutBounds(callout);
+    float hiddenCost(const Callout &callout, Rectangle screen, std::span<const Rectangle> taken) {
+        const Rectangle box = calloutBounds(callout);
         const auto area = [](Rectangle r) { return r.width * r.height; };
         float hidden = 4.0f * (area(box) - area(GetCollisionRec(box, screen)));
         for (const auto &other: taken) {
@@ -33,7 +33,7 @@ namespace gui::ui {
         return hidden;
     }
 
-    void DrawPointer(const Callout &callout, Color color) {
+    void drawPointer(const Callout &callout, Color color) {
         const Vector2 out = Vector2Normalize(Vector2Subtract(callout.elbow, callout.badge));
         const Vector2 start = Vector2Add(callout.badge, Vector2Scale(out, 10.0f));
         for (const auto &[thickness, tint]: {std::pair{3.4f, Color{0, 0, 0, 136}}, std::pair{1.7f, color}}) {

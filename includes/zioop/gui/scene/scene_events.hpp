@@ -10,9 +10,9 @@ namespace gui::scene {
 
     using Attacks = std::vector<std::pair<std::size_t, std::size_t>>;
 
-    [[nodiscard]] Weapon WeaponOf(const AgentMotion &motion);
+    [[nodiscard]] Weapon weaponOf(const AgentMotion &motion);
 
-    [[nodiscard]] float ArrivalOf(Weapon weapon);
+    [[nodiscard]] float arrivalOf(Weapon weapon);
 
     struct GiftFlight {
         static constexpr float Duration = 0.75f;

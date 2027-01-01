@@ -7,9 +7,9 @@
 import std;
 
 namespace gui::ui {
-    inline constexpr Color FAILURE{232, 55, 44, 255};
+    inline constexpr Color Failure{232, 55, 44, 255};
 
-    [[nodiscard]] Color ActionColor(scene::ActionType type);
+    [[nodiscard]] Color actionColor(scene::ActionType type);
 
-    void DrawActionIcon(const scene::ActionView &action, Vector2 center, bool hovered);
+    void drawActionIcon(const scene::ActionView &action, Vector2 center, bool hovered);
 }

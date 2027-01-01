@@ -12,7 +12,7 @@ int main()
    SetTargetFPS(fps);
 
    const Shader shader = LoadShader(nullptr, "./assets/shaders/test.fs");
-   const int emplacementTemps = GetShaderLocation(shader, "time");
+   const int timeLocation = GetShaderLocation(shader, "time");
    const int resolutionLocation = GetShaderLocation(shader, "resolution");
 
    const Vector2 resolution{
@@ -23,7 +23,7 @@ int main()
 
    while (!WindowShouldClose()) {
        const auto seconds = static_cast<float>(GetTime());
-       SetShaderValue(shader, emplacementTemps, &seconds, SHADER_UNIFORM_FLOAT);
+       SetShaderValue(shader, timeLocation, &seconds, SHADER_UNIFORM_FLOAT);
        BeginDrawing();
        ClearBackground(BLACK);
 

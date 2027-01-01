@@ -10,9 +10,9 @@ import std;
 namespace gui::world {
     class Ground {
     public:
-        static constexpr int MARGIN = 12;
-        static constexpr int RESOLUTION = 8;
-        static constexpr float MEDALLION_RADIUS = 0.50f;
+        static constexpr int Margin = 12;
+        static constexpr int Resolution = 8;
+        static constexpr float MedallionRadius = 0.50f;
         static constexpr Vector3 CampfirePosition{-2.4f, 0.0f, -2.4f};
 
         Ground(const Pond &pond, const Island &island) : m_pond(pond), m_island(island) {

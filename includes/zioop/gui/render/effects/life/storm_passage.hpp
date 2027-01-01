@@ -6,10 +6,10 @@
 import std;
 
 namespace gui::render {
-    inline constexpr float BOLT_FALL = 0.36f;
-    inline constexpr float LAST_SPARK = 1.30f;
+    inline constexpr float BoltFall = 0.36f;
+    inline constexpr float LastSpark = 1.30f;
 
-    void DrawStormBirth(const Lightning &lightning, const Passage &passage, float night);
+    void drawStormBirth(const Lightning &lightning, const Passage &passage, float night);
 
-    void DrawStormDeath(const Lightning &lightning, const Passage &passage, float night);
+    void drawStormDeath(const Lightning &lightning, const Passage &passage, float night);
 }

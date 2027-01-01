@@ -68,10 +68,10 @@ namespace {
 
     Claude::Point step(const Claude::Point &from, const core::Direction direction) {
         switch (direction) {
-            case core::Direction::NORTH: return {from.first, from.second - 1};
-            case core::Direction::SOUTH: return {from.first, from.second + 1};
-            case core::Direction::EAST: return {from.first + 1, from.second};
-            case core::Direction::WEST: return {from.first - 1, from.second};
+            case core::Direction::North: return {from.first, from.second - 1};
+            case core::Direction::South: return {from.first, from.second + 1};
+            case core::Direction::East: return {from.first + 1, from.second};
+            case core::Direction::West: return {from.first - 1, from.second};
         }
         return from;
     }
@@ -315,7 +315,7 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
     using MessageType = network::Protocol::MessageType;
 
     switch (previous.command) {
-        case MessageType::MOVE: {
+        case MessageType::Move: {
             if (ok) {
                 if (const auto position = readPoint(payload.value("position", nlohmann::json{}))) {
                     memory.position = position;
@@ -325,9 +325,9 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
             const auto direction = directionOf(previous.parameters);
             if (memory.position && direction) {
                 const bool outOfMap = payload.value("message", std::string{}) == "Cell out of matrix";
-                if (outOfMap && *direction == core::Direction::EAST) {
+                if (outOfMap && *direction == core::Direction::East) {
                     memory.maxX = memory.position->first;
-                } else if (outOfMap && *direction == core::Direction::SOUTH) {
+                } else if (outOfMap && *direction == core::Direction::South) {
                     memory.maxY = memory.position->second;
                 }
                 auto &blocked = memory.cells[step(*memory.position, *direction)];
@@ -337,15 +337,15 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
             memory.target.reset();
             break;
         }
-        case MessageType::LOOK:
+        case MessageType::Look:
             if (ok) {
                 absorbLook(memory, payload);
             }
             break;
-        case MessageType::TAKE:
-        case MessageType::INVENTORY: {
+        case MessageType::Take:
+        case MessageType::Inventory: {
             const auto type = previous.parameters.value("type", -1);
-            if (previous.command == MessageType::TAKE && memory.position) {
+            if (previous.command == MessageType::Take && memory.position) {
                 auto &here = memory.cells[*memory.position];
                 if (type >= 0 && type < static_cast<int>(ResourceKinds)) {
                     auto &count = here.resources[static_cast<std::size_t>(type)];
@@ -353,7 +353,7 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
                 }
             }
             if (!ok) {
-                if (previous.command == MessageType::TAKE && type >= 0 && type < static_cast<int>(ResourceKinds) &&
+                if (previous.command == MessageType::Take && type >= 0 && type < static_cast<int>(ResourceKinds) &&
                     payload.value("message", std::string{}) == "Type not found") {
                     memory.untakeable[static_cast<std::size_t>(type)] = true;
                     std::println("[{}] Type {} rejected by the server, ignoring it from now on.",
@@ -361,7 +361,7 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
                 }
                 break;
             }
-            const auto &holder = previous.command == MessageType::TAKE && payload.contains("inventory")
+            const auto &holder = previous.command == MessageType::Take && payload.contains("inventory")
                                      ? payload.at("inventory")
                                      : payload;
             if (const auto items = holder.find("resources"); items != holder.end() && items->is_array()) {
@@ -380,24 +380,24 @@ void Claude::remember(Memory &memory, const Decision &previous, const bool ok, c
             if (const auto health = payload.find("health"); health != payload.end() && health->is_number_integer()) {
                 feelHealth(memory, health->get<int>());
             }
-            if (memory.ritualBackoff > 0 && previous.command == MessageType::TAKE && ok) {
+            if (memory.ritualBackoff > 0 && previous.command == MessageType::Take && ok) {
                 --memory.ritualBackoff;
             }
             break;
         }
-        case MessageType::ATTACK:
+        case MessageType::Attack:
             rememberAttack(memory, previous, ok, payload);
             break;
-        case MessageType::GIVE:
+        case MessageType::Give:
             rememberGive(memory, previous, ok, payload);
             break;
-        case MessageType::INVOCATION:
+        case MessageType::Invocation:
             rememberInvocation(memory, previous, ok, payload);
             break;
-        case MessageType::HEAL:
+        case MessageType::Heal:
             rememberHeal(memory, previous, ok, payload);
             break;
-        case MessageType::RITUAL:
+        case MessageType::Ritual:
             if (!ok) {
                 memory.ritualBackoff = 6;
                 break;
@@ -470,8 +470,8 @@ void Claude::rememberAttack(Memory &memory, const Decision &previous, const bool
     using Status = core::Result::AttackStatus;
     const auto status = static_cast<Status>(payload.value("killed", -1));
 
-    if (ok && (status == Status::KILLED || status == Status::DAMAGED)) {
-        if (status == Status::KILLED) {
+    if (ok && (status == Status::Killed || status == Status::Damaged)) {
+        if (status == Status::Killed) {
             memory.enemies.erase(target);
             memory.pendingShout = std::format("Enemy #{} defeated!", target);
             std::println("[{}] Enemy #{} defeated.", self, target);
@@ -605,7 +605,7 @@ void Claude::rememberGive(Memory &memory, const Decision &previous, const bool o
     const auto targetId = previous.parameters.value("target", std::size_t{0});
     const int type = previous.parameters.value("type", -1);
 
-    if (!ok || payload.value("status", -1) != std::to_underlying(core::Result::GiveStatus::GIVEN)) {
+    if (!ok || payload.value("status", -1) != std::to_underlying(core::Result::GiveStatus::Given)) {
         memory.nextGive = memory.clock + GiveBackoff;
         std::println(std::cerr, "[{}] Gift refused: {}", self, payload.value("message", std::string{}));
         return;
@@ -836,7 +836,7 @@ std::optional<core::Direction> Claude::stepAway(const Memory &memory, const Poin
 
     std::optional<core::Direction> best;
     int bestDistance = -1;
-    for (const auto direction: directions) {
+    for (const auto direction: m_directions) {
         const Point next = step(*memory.position, direction);
         if (next.first < 0 || next.second < 0 ||
             (memory.maxX && next.first > *memory.maxX) || (memory.maxY && next.second > *memory.maxY)) {
@@ -858,8 +858,8 @@ std::optional<core::Direction> Claude::stepToward(const Memory &memory, const Po
     const int dx = target.first - memory.position->first;
     const int dy = target.second - memory.position->second;
 
-    const auto horizontal = dx > 0 ? core::Direction::EAST : core::Direction::WEST;
-    const auto vertical = dy > 0 ? core::Direction::SOUTH : core::Direction::NORTH;
+    const auto horizontal = dx > 0 ? core::Direction::East : core::Direction::West;
+    const auto vertical = dy > 0 ? core::Direction::South : core::Direction::North;
 
     if (dx == 0 && dy == 0) {
         return std::nullopt;
@@ -884,8 +884,8 @@ void Claude::decide(
 
     if (memory.inRitual) {
         memory.plannedMove.reset();
-        if (memory.ritualLooks < directions.size()) {
-            look(agentId, directions[memory.ritualLooks++]);
+        if (memory.ritualLooks < m_directions.size()) {
+            look(agentId, m_directions[memory.ritualLooks++]);
             return;
         }
         waitForRitual(agentId);
@@ -973,7 +973,7 @@ void Claude::decide(
         }
     }
 
-    if (previous == MessageType::LOOK && memory.plannedMove) {
+    if (previous == MessageType::Look && memory.plannedMove) {
         const auto direction = *memory.plannedMove;
         memory.plannedMove.reset();
         move(agentId, direction);
@@ -1020,8 +1020,8 @@ void Claude::decide(
     const auto direction = memory.target
         .and_then([&](const Point &target) { return stepToward(memory, target); })
         .or_else([this] {
-            std::uniform_int_distribution<std::size_t> pick(0, directions.size() - 1);
-            return std::optional{directions[pick(rng())]};
+            std::uniform_int_distribution<std::size_t> pick(0, m_directions.size() - 1);
+            return std::optional{m_directions[pick(rng())]};
         })
         .value();
 
@@ -1037,7 +1037,7 @@ void Claude::think(
     ++memory.clock;
 
     const auto payload = nlohmann::json::parse(response.payload, nullptr, false);
-    const bool ok = response.header.type == network::Protocol::ResponseType::OK;
+    const bool ok = response.header.type == network::Protocol::ResponseType::Ok;
     const auto previously = getPreviously(agentId);
 
     if (!previously) {
@@ -1057,7 +1057,7 @@ void Claude::think(
     }
 
     try {
-        if (previously->command != network::Protocol::MessageType::RITUAL && absorbRitualEvent(memory, payload)) {
+        if (previously->command != network::Protocol::MessageType::Ritual && absorbRitualEvent(memory, payload)) {
             std::println("[{}] Ritual completed, level {}", agentId, memory.level);
         } else {
             remember(memory, *previously, ok, payload.is_object() ? payload : nlohmann::json::object());

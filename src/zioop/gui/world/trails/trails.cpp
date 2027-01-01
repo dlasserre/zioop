@@ -11,19 +11,19 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float STEP_LENGTH = 0.13f;
-        constexpr float REST_DELAY = 0.35f;
-        constexpr float REST_AGE = 1.5f;
+        constexpr float StepLength = 0.13f;
+        constexpr float RestDelay = 0.35f;
+        constexpr float RestAge = 1.5f;
 
         TrailTrace traceOf(const scene::AgentMotion &motion) {
-            return render::FireLevel(motion) > 0 ? TrailTrace::Fire
-                   : render::ForgeLevel(motion) > 0 ? TrailTrace::Earth
-                   : render::StormLevel(motion) > 0 ? TrailTrace::Storm
+            return render::fireLevel(motion) > 0 ? TrailTrace::Fire
+                   : render::forgeLevel(motion) > 0 ? TrailTrace::Earth
+                   : render::stormLevel(motion) > 0 ? TrailTrace::Storm
                    : TrailTrace::Light;
         }
 
         int levelOf(const scene::AgentMotion &motion) {
-            return std::clamp(static_cast<int>(motion.level) - (motion.evolution ? 1 : 0), 1, TrailStep::MAX_LEVEL);
+            return std::clamp(static_cast<int>(motion.level) - (motion.evolution ? 1 : 0), 1, TrailStep::MaxLevel);
         }
     }
 
@@ -38,7 +38,7 @@ namespace gui::world {
         for (TrailStep &step: m_steps) {
             step.age += deltaTime;
         }
-        std::erase_if(m_steps, [](const TrailStep &step) { return step.age > TrailStep::DURATION; });
+        std::erase_if(m_steps, [](const TrailStep &step) { return step.age > TrailStep::Duration; });
         m_clods.update(deltaTime);
 
         std::erase_if(m_walkers, [&](const auto &walker) { return !view.snapshot.agents.contains(walker.first); });
@@ -61,12 +61,12 @@ namespace gui::world {
             return;
         }
         const Vector3 start = walker.last;
-        const auto count = static_cast<int>(distance / STEP_LENGTH);
+        const auto count = static_cast<int>(distance / StepLength);
         const TrailTrace trace = traceOf(motion);
         const float size = std::clamp(motion.body->height * motion.growth / 0.62f, 0.5f, 1.2f);
         const int level = levelOf(motion);
         for (int i = 1; i <= count; ++i) {
-            const Vector3 place = Vector3Lerp(start, feet, static_cast<float>(i) * STEP_LENGTH / distance);
+            const Vector3 place = Vector3Lerp(start, feet, static_cast<float>(i) * StepLength / distance);
             TrailStep step{.trace = trace, .place = place, .last = walker.last, .size = size, .level = level, .seed = m_nextSeed++, .owner = id};
             if (trace == TrailTrace::Fire) {
                 const float side = size * step.grow(0.08f, 0.15f) * (walker.left ? -1.0f : 1.0f) / distance;
@@ -80,7 +80,7 @@ namespace gui::world {
         }
         walker.still += deltaTime;
         holdGround({.trace = trace, .place = feet, .last = walker.last, .size = size, .level = level, .seed = m_nextSeed, .owner = id, .rest = true},
-                   walker.still > REST_DELAY);
+                   walker.still > RestDelay);
     }
 
     void Trails::holdGround(const TrailStep &here, const bool still) {
@@ -88,7 +88,7 @@ namespace gui::world {
             return step.rest && step.owner == here.owner && Vector3Distance(step.place, here.place) < 0.5f;
         });
         if (ground != m_steps.end()) {
-            ground->age = std::min(ground->age, REST_AGE);
+            ground->age = std::min(ground->age, RestAge);
             ground->size = here.size;
             ground->level = here.level;
         } else if (still) {
@@ -104,10 +104,10 @@ namespace gui::world {
             }
             const float flicker = 0.75f + 0.25f * std::sin(step.age * 21.0f + static_cast<float>(step.seed));
             const auto [color, strength] = step.trace == TrailTrace::Fire
-                                               ? std::pair{Vector3{1.0f, 0.36f, 0.07f}, 1.3f * flicker * (1.0f - render::Ramp(step.age, 0.5f, 2.4f))}
+                                               ? std::pair{Vector3{1.0f, 0.36f, 0.07f}, 1.3f * flicker * (1.0f - render::ramp(step.age, 0.5f, 2.4f))}
                                                : step.trace == TrailTrace::Storm
-                                               ? std::pair{Vector3{0.10f, 0.75f, 1.0f}, 1.2f * flicker * (1.0f - render::Ramp(step.age, 0.2f, 2.0f))}
-                                               : std::pair{Vector3{0.05f, 0.70f, 1.0f}, 0.6f * (1.0f - render::Ramp(step.age, 0.5f, 3.2f))};
+                                               ? std::pair{Vector3{0.10f, 0.75f, 1.0f}, 1.2f * flicker * (1.0f - render::ramp(step.age, 0.2f, 2.0f))}
+                                               : std::pair{Vector3{0.05f, 0.70f, 1.0f}, 0.6f * (1.0f - render::ramp(step.age, 0.5f, 3.2f))};
             if (strength > 0.02f) {
                 lights.push_back({
                     .position = {step.place.x, step.place.y + 0.12f, step.place.z},

@@ -7,9 +7,9 @@
 import std;
 
 namespace game {
-    constexpr unsigned int MAX_AGENTS_PER_CELL = 4;
-    constexpr int SUBCELL_COUNT = 4;
-    constexpr std::chrono::seconds REPOP_TIME(10);
+    constexpr unsigned int MaxAgentsPerCell = 4;
+    constexpr int SubcellCount = 4;
+    constexpr std::chrono::seconds RepopTime(10);
 
     class Agent;
 
@@ -94,9 +94,9 @@ namespace game {
         [[nodiscard]] std::optional<MysteryBox> takeMysteryBox();
 
     private:
-        std::array<Agent *, MAX_AGENTS_PER_CELL> m_agents{};
+        std::array<Agent *, MaxAgentsPerCell> m_agents{};
         core::Position m_pos{};
-        std::array<std::vector<Resource>, SUBCELL_COUNT> m_resources{};
+        std::array<std::vector<Resource>, SubcellCount> m_resources{};
         std::optional<MysteryBox> m_mystery{};
         Clock::time_point m_nextRepop;
 

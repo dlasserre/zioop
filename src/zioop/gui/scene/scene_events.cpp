@@ -4,18 +4,18 @@ import std;
 
 namespace gui::scene {
     namespace {
-        Vector3 Along(const Vector3 from, const Vector3 to) {
+        Vector3 along(const Vector3 from, const Vector3 to) {
             const float dx = to.x - from.x, dz = to.z - from.z;
             const float length = std::hypot(dx, dz);
             return length > 0.0f ? Vector3{dx / length, 0.0f, dz / length} : Vector3{0.0f, 0.0f, 1.0f};
         }
 
-        float LifeShare(const int health, const AgentView &agent) {
+        float lifeShare(const int health, const AgentView &agent) {
             return std::clamp(static_cast<float>(health) / static_cast<float>(std::max(1, agent.maxHealth)), 0.0f, 1.0f);
         }
     }
 
-    Weapon WeaponOf(const AgentMotion &motion) {
+    Weapon weaponOf(const AgentMotion &motion) {
         return motion.body->fire.mouth >= 0    ? Weapon::Fire
                : motion.body->bolt.mouth >= 0  ? Weapon::Lightning
                : motion.body->forge.mouth >= 0 ? Weapon::Iron
@@ -23,7 +23,7 @@ namespace gui::scene {
                                                : Weapon::Claws;
     }
 
-    float ArrivalOf(const Weapon weapon) {
+    float arrivalOf(const Weapon weapon) {
         switch (weapon) {
             case Weapon::Fire: return 0.44f;
             case Weapon::Lightning: return 0.33f;
@@ -49,8 +49,8 @@ namespace gui::scene {
         m_cares.push_back({
             .id = id,
             .gain = std::max(0, agent.health - healthBefore),
-            .lifeBefore = LifeShare(healthBefore, agent),
-            .lifeAfter = LifeShare(agent.health, agent)
+            .lifeBefore = lifeShare(healthBefore, agent),
+            .lifeAfter = lifeShare(agent.health, agent)
         });
     }
 
@@ -77,14 +77,14 @@ namespace gui::scene {
             const int first = loss * stronger / levels, last = loss * (stronger + level) / levels;
             m_blows.push_back({
                 .victimId = targetId,
-                .weapon = WeaponOf(attacker),
+                .weapon = weaponOf(attacker),
                 .level = attacker.level,
                 .place = victim->second.target,
-                .direction = Along(attacker.target, victim->second.target),
+                .direction = along(attacker.target, victim->second.target),
                 .height = victim->second.body->height * victim->second.growth,
                 .damage = last - first,
-                .lifeBefore = LifeShare(before->second.health - first, before->second),
-                .lifeAfter = LifeShare(before->second.health - last, before->second),
+                .lifeBefore = lifeShare(before->second.health - first, before->second),
+                .lifeAfter = lifeShare(before->second.health - last, before->second),
                 .seed = static_cast<int>(attackerId * 7919 + attacker.attackCount * 104729),
                 .delay = victim->second.hitDelay,
                 .age = -victim->second.hitDelay
@@ -116,7 +116,7 @@ namespace gui::scene {
             blow.age += deltaTime;
             const auto victim = motions.find(blow.victimId);
             if (coming && blow.age >= 0.0f && victim != motions.end()) {
-                TakeBlow(victim->second, blow);
+                takeBlow(victim->second, blow);
             }
         }
         std::erase_if(m_blows, [](const Blow &blow) { return blow.age >= Blow::Duration; });

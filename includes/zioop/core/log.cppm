@@ -4,9 +4,9 @@ import std;
 
 namespace core {
 
-    export enum class Level { DEBUG, INFO, WARNING, ERROR };
+    export enum class Level { Debug, Info, Warning, Error };
 
-    export inline auto threshold = Level::DEBUG;
+    export inline auto threshold = Level::Debug;
 
     inline std::mutex &outputMutex() {
         static std::mutex mutex;
@@ -30,22 +30,22 @@ namespace core {
 
     export template <typename... Args>
     void debug(std::format_string<Args...> message, Args &&...a) {
-        write(Level::DEBUG, message, std::forward<Args>(a)...);
+        write(Level::Debug, message, std::forward<Args>(a)...);
     }
 
     export template <typename... Args>
     void info(std::format_string<Args...> message, Args &&...a) {
-        write(Level::INFO, message, std::forward<Args>(a)...);
+        write(Level::Info, message, std::forward<Args>(a)...);
     }
 
     export template <typename... Args>
     void warn(std::format_string<Args...> message, Args &&...a) {
-        write(Level::WARNING, message, std::forward<Args>(a)...);
+        write(Level::Warning, message, std::forward<Args>(a)...);
     }
 
     export template <typename... Args>
     void err(std::format_string<Args...> message, Args &&...a) {
-        write(Level::ERROR, message, std::forward<Args>(a)...);
+        write(Level::Error, message, std::forward<Args>(a)...);
     }
 
 }

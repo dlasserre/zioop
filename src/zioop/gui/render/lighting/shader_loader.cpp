@@ -11,7 +11,7 @@ namespace gui::render {
         }
     }
 
-    Shader LoadLitShader() {
+    Shader loadLitShader() {
         const std::string fragment = "#version 330\n" + assets::readText("shaders/marks.glsl") + assets::readText("shaders/lit.fs");
         const Shader shader = LoadShaderFromMemory(assets::readText("shaders/lit.vs").c_str(), fragment.c_str());
         if (GetShaderLocation(shader, "markCount") < 0) {
@@ -20,7 +20,7 @@ namespace gui::render {
         return shader;
     }
 
-    Shader LoadShaderFiles(const char *vertex, const char *fragment) {
+    Shader loadShaderFiles(const char *vertex, const char *fragment) {
         const auto vertexPath = vertex ? shaderPath(vertex) : std::string{};
         const auto fragmentPath = shaderPath(fragment);
         const Shader shader = LoadShader(vertex ? vertexPath.c_str() : nullptr, fragmentPath.c_str());
@@ -30,11 +30,11 @@ namespace gui::render {
         return shader;
     }
 
-    void SetVector(const Shader shader, const int location, const Vector3 value) {
+    void setVector(const Shader shader, const int location, const Vector3 value) {
         SetShaderValue(shader, location, &value, SHADER_UNIFORM_VEC3);
     }
 
-    void SetFloat(const Shader shader, const int location, const float value) {
+    void setFloat(const Shader shader, const int location, const float value) {
         SetShaderValue(shader, location, &value, SHADER_UNIFORM_FLOAT);
     }
 }

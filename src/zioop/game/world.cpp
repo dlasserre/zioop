@@ -32,9 +32,9 @@ namespace {
             return std::nullopt;
         }
         if (std::abs(dx) > std::abs(dy)) {
-            return dx > 0 ? core::Direction::EAST : core::Direction::WEST;
+            return dx > 0 ? core::Direction::East : core::Direction::West;
         }
-        return dy > 0 ? core::Direction::SOUTH : core::Direction::NORTH;
+        return dy > 0 ? core::Direction::South : core::Direction::North;
     }
 
     bool succeeded(std::expected<core::Result, core::Error> &result) {
@@ -48,11 +48,11 @@ namespace {
             [](const R::Taken &r) { return r.taken; },
             [](const R::Heal &r) { return r.success; },
             [](const R::Dropped &r) { return r.success; },
-            [](const R::Ritual &r) { return r.result == R::RitualStartResult::STARTED; },
-            [](const R::Give &r) { return r.status == R::GiveStatus::GIVEN; },
+            [](const R::Ritual &r) { return r.result == R::RitualStartResult::Started; },
+            [](const R::Give &r) { return r.status == R::GiveStatus::Given; },
             [](const R::Attack &r) {
-                return r.status == core::Result::AttackStatus::DAMAGED || r.status ==
-                       core::Result::AttackStatus::KILLED;
+                return r.status == core::Result::AttackStatus::Damaged || r.status ==
+                       core::Result::AttackStatus::Killed;
             },
             [](const R::Error &) { return false; },
             [](const core::Error &) { return false; },
@@ -62,14 +62,14 @@ namespace {
 }
 
 namespace game {
-    constexpr int BROADCAST_RANGE = 3;
+    constexpr int BroadcastRange = 3;
     constexpr auto SpeechDuration = std::chrono::seconds(4);
 
     [[nodiscard]] static constexpr std::size_t getBroadCastRange(
         std::size_t level
     ) noexcept {
         level = std::clamp(level, std::size_t{1}, std::size_t{11});
-        return BROADCAST_RANGE * (11 - level + 9) / 10;
+        return BroadcastRange * (11 - level + 9) / 10;
     }
 
     World::World(Matrix matrix)
@@ -90,7 +90,7 @@ namespace game {
             return true;
         } else if constexpr (is_expected_v<R>) {
             if (!agent) return R{
-                std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND, std::to_underlying(agentId)})
+                std::unexpected(core::Error{core::ErrorCode::AgentNotFound, std::to_underlying(agentId)})
             };
             return std::invoke(std::forward<F>(f), *agent);
         } else {
@@ -183,31 +183,31 @@ namespace game {
         const core::Type type,
         const core::AgentId targetId
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::GIVE, .target = targetId, .resource = type},
+        return recordAction(clientId, agentId, {.type = GameCommand::Give, .target = targetId, .resource = type},
             [this, &targetId, &type](Agent &agent)
                 -> std::expected<core::Result, core::Error> {
                 const auto target = m_agentRegistry.getAgent(targetId);
 
                 if (!target) {
                     return std::unexpected(core::Error{
-                        core::ErrorCode::TARGET_NOT_FOUND, std::to_underlying(targetId)
+                        core::ErrorCode::TargetNotFound, std::to_underlying(targetId)
                     });
                 }
 
                 if (*target == agent) {
-                    return std::unexpected(core::Error{core::ErrorCode::CANT_GIVE_YOURSELF});
+                    return std::unexpected(core::Error{core::ErrorCode::CantGiveYourself});
                 }
 
                 const auto cell = m_matrix.getCell(*target);
                 const auto targetCell = m_matrix.getCell(agent);
 
                 if (targetCell != cell) {
-                    return std::unexpected(core::Error{core::ErrorCode::TARGET_TOO_FAR, std::to_underlying(targetId)});
+                    return std::unexpected(core::Error{core::ErrorCode::TargetTooFar, std::to_underlying(targetId)});
                 }
 
                 const core::Result::GiveStatus &result =
                         agent.getInventory().give(type, target->getInventory());
-                if (result == core::Result::GiveStatus::GIVEN) {
+                if (result == core::Result::GiveStatus::Given) {
                     agent.give(type, targetId);
                 }
 
@@ -227,25 +227,25 @@ namespace game {
         const core::AgentId agentId,
         const core::Type type
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::TAKE, .resource = type},
+        return recordAction(clientId, agentId, {.type = GameCommand::Take, .resource = type},
             [type, this](Agent &agent)
                 -> std::expected<core::Result, core::Error> {
                 if (agent.isRitualInProgress()) {
-                    return std::unexpected(core::Error{core::ErrorCode::RITUAL_IN_PROGRESS});
+                    return std::unexpected(core::Error{core::ErrorCode::RitualInProgress});
                 }
 
                 if (Cell *cell = m_matrix.getCell(agent)) {
                     if (!cell->contains(type)) {
-                        return std::unexpected(core::Error{core::ErrorCode::RESOURCE_NOT_FOUND});
+                        return std::unexpected(core::Error{core::ErrorCode::ResourceNotFound});
                     }
 
                     if (auto resource = cell->take(agent, type)) {
                         agent.getInventory().add(std::move(*resource), Inventory::Clock::now());
                     } else {
-                        return std::unexpected(core::Error{core::ErrorCode::CANT_TAKE_RESOURCE});
+                        return std::unexpected(core::Error{core::ErrorCode::CantTakeResource});
                     }
                 } else {
-                    return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+                    return std::unexpected(core::Error{core::ErrorCode::CellNotFound});
                 }
 
                 return core::Result{
@@ -259,14 +259,14 @@ namespace game {
     }
 
     std::optional<StatusAttack> World::attackRefusal(const Agent &agent, const Agent &target) {
-        if (target.killed()) return StatusAttack::ALREADY_KILLED;
-        if (agent.isRitualInProgress() || target.isRitualInProgress()) return StatusAttack::RITUAL_IN_PROGRESS;
-        if (agent.getClientId() == target.getClientId()) return StatusAttack::SAME_OWNER;
+        if (target.killed()) return StatusAttack::AlreadyKilled;
+        if (agent.isRitualInProgress() || target.isRitualInProgress()) return StatusAttack::RitualInProgress;
+        if (agent.getClientId() == target.getClientId()) return StatusAttack::SameOwner;
         if (
             const auto *cell = m_matrix.getCell(agent);
             !cell || cell != m_matrix.getCell(target)
         )
-            return StatusAttack::TOO_FAR;
+            return StatusAttack::TooFar;
 
         return std::nullopt;
     }
@@ -305,7 +305,7 @@ namespace game {
         const core::AgentId agentId,
         const core::AgentId targetId
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::ATTACK, .target = targetId},
+        return recordAction(clientId, agentId, {.type = GameCommand::Attack, .target = targetId},
             [this, &targetId](Agent &agent)
                 -> std::expected<core::Result, core::Error> {
                 const auto response = [&](const core::Result::AttackStatus status) {
@@ -320,7 +320,7 @@ namespace game {
 
                 const auto target = m_agentRegistry.getAgent(targetId);
                 if (!target) {
-                    return std::unexpected(core::Error(core::ErrorCode::TARGET_NOT_FOUND,
+                    return std::unexpected(core::Error(core::ErrorCode::TargetNotFound,
                         std::to_underlying(targetId)));
                 }
 
@@ -337,7 +337,7 @@ namespace game {
                         .data = core::Event::Died{}
                     });
                     m_agentRegistry.removeAgent(targetId);
-                    return response(core::Result::AttackStatus::KILLED);
+                    return response(core::Result::AttackStatus::Killed);
                 }
 
                 emitUnlocked({
@@ -348,7 +348,7 @@ namespace game {
                         .health = target->getHealth()
                     }
                 });
-                return response(core::Result::AttackStatus::DAMAGED);
+                return response(core::Result::AttackStatus::Damaged);
             });
     }
 
@@ -373,15 +373,15 @@ namespace game {
         const core::ClientId clientId,
         const core::AgentId agentId
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::HEAL},
+        return recordAction(clientId, agentId, {.type = GameCommand::Heal},
             [](Agent &agent) -> std::expected<core::Result, core::Error> {
                 auto &inventory = agent.getInventory();
 
-                if (!inventory.has(core::Type::MAGIC_WATER)) {
-                    return std::unexpected(core::Error{core::ErrorCode::NO_WATER_ITEM});
+                if (!inventory.has(core::Type::MagicWater)) {
+                    return std::unexpected(core::Error{core::ErrorCode::NoWaterItem});
                 }
 
-                inventory.remove(core::Type::MAGIC_WATER, 1);
+                inventory.remove(core::Type::MagicWater, 1);
                 agent.heal(50);
 
                 return core::Result{
@@ -393,24 +393,24 @@ namespace game {
             });
     }
 
-    std::expected<core::Result, core::Error> World::instanciatAgent(
+    std::expected<core::Result, core::Error> World::instantiateAgent(
         const core::ClientId clientId,
         const core::AgentId agentId
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::INVOCATION},
+        return recordAction(clientId, agentId, {.type = GameCommand::Invocation},
             [this, &clientId](Agent &agent)
                 -> std::expected<core::Result, core::Error> {
                 auto &inventory = agent.getInventory();
                 const auto &index = agent.getLevel() - 1;
-                auto &cost = requirementsAgentInvocation[index];
+                auto &cost = InvocationRequirements[index];
 
                 if (!inventory.hasAll(cost)) {
-                    return std::unexpected(core::Error{core::ErrorCode::NO_REQUIRED_RESOURCES});
+                    return std::unexpected(core::Error{core::ErrorCode::NoRequiredResources});
                 }
 
                 const auto newAgent = placeAgent(clientId);
                 if (!newAgent) {
-                    return std::unexpected(core::Error{core::ErrorCode::FAILED_TO_CREATE_MONSTER});
+                    return std::unexpected(core::Error{core::ErrorCode::FailedToCreateMonster});
                 }
 
                 inventory.remove(cost);
@@ -432,7 +432,7 @@ namespace game {
 
         const auto &placement = placeAgent(clientId);
         if (!placement) {
-            return std::unexpected(core::Error{core::ErrorCode::CANT_INIT_CLIENT});
+            return std::unexpected(core::Error{core::ErrorCode::CantInitClient});
         }
 
         return core::Result{
@@ -448,11 +448,11 @@ namespace game {
         const core::AgentId agentId,
         const std::string &message
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::BROADCAST},
+        return recordAction(clientId, agentId, {.type = GameCommand::Broadcast},
             [&](Agent &speaker) -> std::expected<core::Result, core::Error> {
                 const auto *cell = m_matrix.getCell(speaker);
                 if (!cell) {
-                    return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+                    return std::unexpected(core::Error{core::ErrorCode::CellNotFound});
                 }
                 const auto [x, y] = cell->getPosition();
                 speaker.say(message, std::chrono::steady_clock::now() + SpeechDuration);
@@ -492,10 +492,10 @@ namespace game {
         const core::AgentId agentId,
         const core::Direction direction
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::MOVE},
+        return recordAction(clientId, agentId, {.type = GameCommand::Move},
             [&](Agent &agent) -> std::expected<core::Result, core::Error> {
                 if (agent.isRitualInProgress()) {
-                    return std::unexpected(core::Error{core::ErrorCode::RITUAL_IN_PROGRESS});
+                    return std::unexpected(core::Error{core::ErrorCode::RitualInProgress});
                 }
                 const auto position = m_matrix.moveAgent(agent, direction);
 
@@ -517,7 +517,7 @@ namespace game {
         const core::AgentId agentId,
         const std::vector<core::InventoryResource> &resources
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::DROP},
+        return recordAction(clientId, agentId, {.type = GameCommand::Drop},
             [&resources, this](Agent &agent) -> std::expected<core::Result, core::Error> {
                 auto &inventory = agent.getInventory();
 
@@ -525,21 +525,21 @@ namespace game {
 
                 for (const auto &[type, quantity]: resources) {
                     const auto index = std::to_underlying(type);
-                    if (index < 0 || index >= RESOURCE_KIND) {
-                        return std::unexpected(core::Error{core::ErrorCode::INVALID_PAYLOAD});
+                    if (index < 0 || index >= ResourceKind) {
+                        return std::unexpected(core::Error{core::ErrorCode::InvalidPayload});
                     }
                     if (quantity > std::numeric_limits<std::size_t>::max() - required[index]) {
-                        return std::unexpected(core::Error{core::ErrorCode::INVALID_PAYLOAD});
+                        return std::unexpected(core::Error{core::ErrorCode::InvalidPayload});
                     }
                     required[index] += quantity;
                 }
 
                 if (!inventory.hasAll(required)) {
-                    return std::unexpected(core::Error{core::ErrorCode::NOT_ENOUGH_RESOURCES});
+                    return std::unexpected(core::Error{core::ErrorCode::NotEnoughResources});
                 }
 
                 auto *cell = m_matrix.getCell(agent);
-                if (!cell) return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+                if (!cell) return std::unexpected(core::Error{core::ErrorCode::CellNotFound});
 
                 for (const auto &[type, quantity]: resources) {
                     inventory.remove(type, quantity);
@@ -575,21 +575,21 @@ namespace game {
         const core::ClientId clientId,
         const core::AgentId agentId
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::RITUAL},
+        return recordAction(clientId, agentId, {.type = GameCommand::Ritual},
             [&](Agent &agent) -> std::expected<core::Result, core::Error> {
                 if (agent.isRitualInProgress()) {
-                    return std::unexpected(core::Error{core::ErrorCode::RITUAL_ALREADY_IN_PROGRESS});
+                    return std::unexpected(core::Error{core::ErrorCode::RitualAlreadyInProgress});
                 }
 
                 const auto duration = RitualTimePerLevel * (agent.getLevel() + 1);
                 if (!agent.startRitual(duration, std::chrono::steady_clock::now())) {
-                    return std::unexpected(core::Error{core::ErrorCode::NOT_ENOUGH_RESOURCES});
+                    return std::unexpected(core::Error{core::ErrorCode::NotEnoughResources});
                 }
 
                 return core::Result{
                     .agentId = agent.getId(),
                     .data = core::Result::Ritual{
-                        .result = core::Result::RitualStartResult::STARTED
+                        .result = core::Result::RitualStartResult::Started
                     }
                 };
             });
@@ -600,11 +600,11 @@ namespace game {
         const core::AgentId agentId,
         const core::Direction direction
     ) {
-        return recordAction(clientId, agentId, {.type = GameCommand::LOOK},
+        return recordAction(clientId, agentId, {.type = GameCommand::Look},
             [&](Agent &agent) -> std::expected<core::Result, core::Error> {
                 const auto &origin = m_matrix.getCell(agent);
                 if (!origin) {
-                    return std::unexpected(core::Error{core::ErrorCode::CELL_NOT_FOUND});
+                    return std::unexpected(core::Error{core::ErrorCode::CellNotFound});
                 }
                 const auto positions = m_matrix.getVisiblePositions(
                     origin->getPosition(),
@@ -661,7 +661,7 @@ namespace game {
 
         const auto &agent = m_agentRegistry.getAgent(agentId);
         if (!agent) {
-            return std::unexpected(core::Error{core::ErrorCode::AGENT_NOT_FOUND, std::to_underlying(agentId)});
+            return std::unexpected(core::Error{core::ErrorCode::AgentNotFound, std::to_underlying(agentId)});
         }
 
         return core::HistorySnapshot{

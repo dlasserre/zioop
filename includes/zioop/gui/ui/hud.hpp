@@ -8,5 +8,5 @@
 import std;
 
 namespace gui::ui {
-    void DrawEnvironmentPanel(const Typography &typography, const world::DayCycle &dayCycle, const std::string &moveKeys);
+    void drawEnvironmentPanel(const Typography &typography, const world::DayCycle &dayCycle, const std::string &moveKeys);
 }

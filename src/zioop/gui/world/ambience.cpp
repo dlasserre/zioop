@@ -13,18 +13,18 @@ namespace gui::world {
             Color light;
         };
 
-        constexpr std::array BREEDS{
+        constexpr std::array Breeds{
             Breed{"butterflies/Butterfly_Azure.glb", {60, 190, 255, 255}},
             Breed{"butterflies/Butterfly_Lemon.glb", {255, 225, 90, 255}},
             Breed{"butterflies/Butterfly_Monarch.glb", {255, 150, 50, 255}}
         };
 
-        constexpr int BUTTERFLIES = 20;
-        constexpr float BUTTERFLY_SIZE = 0.075f;
+        constexpr int Butterflies = 20;
+        constexpr float ButterflySize = 0.075f;
 
-        constexpr Color GOLDEN{255, 190, 80, 255};
-        constexpr Color MAGIC_BLUE{40, 215, 255, 255};
-        constexpr Color MAGIC_VIOLET{175, 85, 255, 255};
+        constexpr Color Golden{255, 190, 80, 255};
+        constexpr Color MagicBlue{40, 215, 255, 255};
+        constexpr Color MagicViolet{175, 85, 255, 255};
 
         Vector2 flat(const Vector3 place) { return {place.x, place.z}; }
 
@@ -38,7 +38,7 @@ namespace gui::world {
     }
 
     void Ambience::load() {
-        for (const Breed &breed: BREEDS) {
+        for (const Breed &breed: Breeds) {
             m_breeds.push_back(assets::loadModel(breed.file));
         }
     }
@@ -91,7 +91,7 @@ namespace gui::world {
                 return Vector2Distance(flat(top), wanted[i]);
             });
             m_clouds.push_back({bush, i});
-            for (int n = 0; n < BUTTERFLIES; ++n) {
+            for (int n = 0; n < Butterflies; ++n) {
                 m_butterflies.push_back({i, roll(0.0f, 100.0f)});
             }
             std::erase_if(bushes, [&](const Vector3 &top) { return Vector3Distance(top, bush) < 2.0f; });
@@ -117,7 +117,7 @@ namespace gui::world {
             .radius = m_zoneRadius * 1.5f
         });
         for (const Cloud &cloud: m_clouds) {
-            const Vector4 color = ColorNormalize(BREEDS[cloud.breed].light);
+            const Vector4 color = ColorNormalize(Breeds[cloud.breed].light);
             lights.push_back({
                 .position = {cloud.middle.x, cloud.middle.y + 0.35f, cloud.middle.z},
                 .color = Vector3Scale({color.x, color.y, color.z}, 0.8f * m_night),
@@ -144,18 +144,18 @@ namespace gui::world {
         const std::array<float, 4> shine{0.35f * m_night, 0.35f * m_night, 0.35f * m_night, 0.35f * m_night};
         for (const Butterfly &butterfly: m_butterflies) {
             const Vector3 place = placeOf(butterfly, m_time);
-            if (!lighting.sees(place, BUTTERFLY_SIZE)) {
+            if (!lighting.sees(place, ButterflySize)) {
                 continue;
             }
             Vector3 ahead = Vector3Subtract(placeOf(butterfly, m_time + 0.06f), place);
             ahead.y *= 0.4f;
             const Matrix turn = MatrixRotateXYZ({-std::atan2(ahead.y, std::hypot(ahead.x, ahead.z)), std::atan2(ahead.x, ahead.z), 0.0f});
-            const Matrix transform = MatrixMultiply(MatrixMultiply(MatrixScale(BUTTERFLY_SIZE, BUTTERFLY_SIZE, BUTTERFLY_SIZE), turn),
+            const Matrix transform = MatrixMultiply(MatrixMultiply(MatrixScale(ButterflySize, ButterflySize, ButterflySize), turn),
                                                     MatrixTranslate(place.x, place.y, place.z));
             const float beat = m_time * (44.0f + 10.0f * std::sin(butterfly.seed)) + butterfly.seed * 40.0f;
             lighting.setFlap({0.35f + 0.9f * std::sin(beat), 0.7f * std::cos(beat), 0.15f, 0.0f});
             const std::size_t breed = m_clouds[butterfly.cloud].breed;
-            const Color color = ColorLerp(WHITE, BREEDS[breed].light, 0.75f * m_night);
+            const Color color = ColorLerp(WHITE, Breeds[breed].light, 0.75f * m_night);
             lighting.drawModel(m_breeds[breed].at(Vector3Distance(camera.position, place) * 1.8f), transform, color, shine);
         }
         lighting.setFlap({});
@@ -172,13 +172,13 @@ namespace gui::world {
             };
             const float breath = 0.5f + 0.5f * std::sin(m_time * (0.5f + 0.006f * s) + s * 5.0f);
             const float light = (0.12f + 0.88f * breath * breath) * (mote.magic ? 1.0f : 0.85f);
-            const Color color = !mote.magic ? GOLDEN : std::fmod(s, 1.0f) < 0.35f ? MAGIC_VIOLET : MAGIC_BLUE;
+            const Color color = !mote.magic ? Golden : std::fmod(s, 1.0f) < 0.35f ? MagicViolet : MagicBlue;
             drawPoint(camera, glow, place, mote.size, color, light);
         }
         for (const Butterfly &butterfly: m_butterflies) {
             if (m_night > 0.05f) {
-                DrawBillboard(camera, glow, placeOf(butterfly, m_time), BUTTERFLY_SIZE * 3.0f,
-                              Fade(BREEDS[m_clouds[butterfly.cloud].breed].light, 0.30f * m_night));
+                DrawBillboard(camera, glow, placeOf(butterfly, m_time), ButterflySize * 3.0f,
+                              Fade(Breeds[m_clouds[butterfly.cloud].breed].light, 0.30f * m_night));
             }
         }
     }

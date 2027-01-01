@@ -12,5 +12,5 @@ namespace gui::assets {
         int gift{-1};
     };
 
-    [[nodiscard]] std::expected<MysteryBoxModel, AssetError> LoadMysteryBox(std::string_view rarity);
+    [[nodiscard]] std::expected<MysteryBoxModel, AssetError> loadMysteryBox(std::string_view rarity);
 }

@@ -18,7 +18,7 @@ namespace gui::audio {
     private:
         enum class Cue : std::size_t { Blow, Hit, Death, Birth, LevelUp, Care, Call, Take, Gift, Step, Count };
 
-        static constexpr std::size_t WEAPONS = 5;
+        static constexpr std::size_t Weapons = 5;
 
         struct Recording {
             std::array<Sound, 3> voices{};
@@ -42,6 +42,6 @@ namespace gui::audio {
         void play(Cue cue, Vector3 place, scene::Weapon weapon = {}, float gain = 1.0f);
 
         Camera3D m_ears{};
-        std::array<std::array<Variants, WEAPONS>, static_cast<std::size_t>(Cue::Count)> m_cues;
+        std::array<std::array<Variants, Weapons>, static_cast<std::size_t>(Cue::Count)> m_cues;
     };
 }

@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::render {
-    void DrawGiftFlights(const FrameView &view) {
+    void drawGiftFlights(const FrameView &view) {
         for (const auto &gift: view.scene.gifts()) {
             const Texture2D icon = view.assets.inventoryIcon(gift.resource);
             if (!icon.id) {

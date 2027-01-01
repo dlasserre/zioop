@@ -12,7 +12,7 @@ import std;
 
 
 namespace gui::render {
-    void DrawLevelAuras(const FrameView &view) {
+    void drawLevelAuras(const FrameView &view) {
         const bool active = std::ranges::any_of(view.snapshot.agents | std::views::values, [](const auto &agent) {
             return agent.level >= 2;
         });
@@ -29,21 +29,21 @@ namespace gui::render {
                 continue;
             }
             const auto motion = view.scene.motions().find(id);
-            if (motion == view.scene.motions().end() || scene::Presence(motion->second) < 1.0f) {
+            if (motion == view.scene.motions().end() || scene::presence(motion->second) < 1.0f) {
                 continue;
             }
 
             const auto tier = static_cast<float>(agent.level - 1);
-            const bool burning = FireLevel(motion->second) > 0;
-            const bool stormy = StormLevel(motion->second) > 0;
-            const bool forging = ForgeLevel(motion->second) > 0;
-            const bool shining = LanternLevel(motion->second) > 0;
+            const bool burning = fireLevel(motion->second) > 0;
+            const bool stormy = stormLevel(motion->second) > 0;
+            const bool forging = forgeLevel(motion->second) > 0;
+            const bool shining = lanternLevel(motion->second) > 0;
             const bool ownEffects = burning || stormy || forging || shining;
             const Color color = burning  ? Color{255, 120, 40, 255}
                                 : stormy ? Color{50, 200, 255, 255}
                                 : forging ? Color{255, 165, 70, 255}
                                 : shining ? LanternPink
-                                         : LevelColor(agent.level);
+                                         : levelColor(agent.level);
             const float seed = static_cast<float>(id);
             const float pulse = 0.8f + 0.2f * std::sin(view.elapsed * 3.0f + seed);
             const float height = view.agentBody(id, agent).height;

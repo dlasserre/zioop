@@ -4,7 +4,7 @@
 
 
 namespace gui::render {
-    void DrawAgents(const FrameView &view);
+    void drawAgents(const FrameView &view);
 
-    void DrawBells(const FrameView &view);
+    void drawBells(const FrameView &view);
 }

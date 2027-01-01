@@ -15,7 +15,7 @@ namespace gui::audio {
             float gain;
         };
 
-        constexpr std::array<Voice, 5> LANDSCAPE{{
+        constexpr std::array<Voice, 5> Landscape{{
             {"waterfall", 3.2f, 2.1f},
             {"fountain", 1.9f, 2.1f},
             {"stream", 1.5f, 1.26f},
@@ -23,11 +23,11 @@ namespace gui::audio {
             {"torch", 0.9f, 1.68f}
         }};
 
-        constexpr float DAY_GAIN = 1.25f;
-        constexpr float NIGHT_GAIN = 1.5f;
+        constexpr float DayGain = 1.25f;
+        constexpr float NightGain = 1.5f;
 
         Music loadLoop(const std::string_view name) {
-            const auto path = SoundPath(name);
+            const auto path = soundPath(name);
             if (!FileExists(path.c_str())) {
                 return {};
             }
@@ -45,7 +45,7 @@ namespace gui::audio {
         m_day.music = loadLoop("day");
         m_night.music = loadLoop("night");
         for (std::size_t kind = 0; kind < m_landscape.size(); ++kind) {
-            m_landscape[kind].music = loadLoop(LANDSCAPE[kind].name);
+            m_landscape[kind].music = loadLoop(Landscape[kind].name);
         }
     }
 
@@ -61,15 +61,15 @@ namespace gui::audio {
     }
 
     void AmbientLoops::update(const float deltaTime, const Camera3D &ears, const float night, const std::span<const SoundSource> sources) {
-        play(m_day, DAY_GAIN * (1.0f - night), 0.0f, deltaTime);
-        play(m_night, NIGHT_GAIN * night, 0.0f, deltaTime);
+        play(m_day, DayGain * (1.0f - night), 0.0f, deltaTime);
+        play(m_night, NightGain * night, 0.0f, deltaTime);
 
         for (std::size_t kind = 0; kind < m_landscape.size(); ++kind) {
-            const auto &[name, reach, gain] = LANDSCAPE[kind];
+            const auto &[name, reach, gain] = Landscape[kind];
             float power = 0.0f, side = 0.0f;
             for (const SoundSource &source: sources) {
                 if (static_cast<std::size_t>(source.kind) == kind) {
-                    const auto [distance, pan] = Hear(ears, source.position);
+                    const auto [distance, pan] = hear(ears, source.position);
                     const float level = gain / (1.0f + distance * distance / (reach * reach));
                     power += level * level;
                     side += level * level * pan;
@@ -86,8 +86,8 @@ namespace gui::audio {
         const float share = 1.0f - std::exp(-6.0f * deltaTime);
         loop.gain = Lerp(loop.gain, gain, share);
         loop.pan = Lerp(loop.pan, pan, share);
-        SetMusicVolume(loop.music, loop.gain / CENTER_LEVEL);
-        SetMusicPan(loop.music, RaylibPan(loop.pan));
+        SetMusicVolume(loop.music, loop.gain / CenterLevel);
+        SetMusicPan(loop.music, raylibPan(loop.pan));
         UpdateMusicStream(loop.music);
     }
 }

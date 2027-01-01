@@ -10,7 +10,7 @@ import std;
 
 
 namespace gui::render {
-    void DrawLookBeams(const FrameView &view) {
+    void drawLookBeams(const FrameView &view) {
         const bool active = std::ranges::any_of(view.scene.motions() | std::views::values, [](const scene::AgentMotion &motion) {
             return motion.lookTime >= 0.0f;
         });
@@ -25,13 +25,13 @@ namespace gui::render {
                 continue;
             }
 
-            const float fade = LookFade(motion.lookTime);
+            const float fade = lookFade(motion.lookTime);
             const float extend = std::min(motion.lookTime / 0.25f, 1.0f);
-            const float length = LookLength(motion.level) * extend;
+            const float length = lookLength(motion.level) * extend;
             const float spread = std::max(0.25f, static_cast<float>(motion.level) - 0.6f) * 0.7f * extend;
-            const Color tint = ColorBrightness(AgentColor(id), 0.35f);
+            const Color tint = ColorBrightness(agentColor(id), 0.35f);
 
-            const Vector3 eye = EyePosition(view, motion);
+            const Vector3 eye = eyePosition(view, motion);
             const float groundAtEnd = view.terrain.heightAt(
                 eye.x + motion.lookDirection.x * length,
                 eye.z + motion.lookDirection.z * length

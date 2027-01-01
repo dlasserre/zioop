@@ -11,7 +11,7 @@ import zioop.network.utils;
 
 namespace gui::net {
     namespace {
-        constexpr auto GET_HISTORY = static_cast<network::Protocol::MessageType>(15);
+        constexpr auto GetHistory = static_cast<network::Protocol::MessageType>(15);
     }
 
     MatrixConnection::MatrixConnection() {
@@ -60,11 +60,11 @@ namespace gui::net {
                 open();
             }
 
-            const auto [type, payload] = exchange(Protocol::MessageType::GET_MATRIX, "{}");
-            if (type == Protocol::ResponseType::KO) {
+            const auto [type, payload] = exchange(Protocol::MessageType::GetMatrix, "{}");
+            if (type == Protocol::ResponseType::Ko) {
                 throw std::runtime_error("GET_MATRIX rejected: " + payload);
             }
-            if (type != Protocol::ResponseType::OK && type != Protocol::ResponseType::MATRIX_STATE) {
+            if (type != Protocol::ResponseType::Ok && type != Protocol::ResponseType::MatrixState) {
                 throw std::runtime_error("Unexpected response to GET_MATRIX");
             }
             return parseSnapshot(nlohmann::json::parse(payload));
@@ -84,13 +84,13 @@ namespace gui::net {
             if (m_socket == INVALID_SOCKET) {
                 open();
             }
-            response = exchange(GET_HISTORY, nlohmann::json{{"agentID", agentId}, {"since", since}}.dump());
+            response = exchange(GetHistory, nlohmann::json{{"agentID", agentId}, {"since", since}}.dump());
         } catch (...) {
             close();
             throw;
         }
 
-        if (response.type != Protocol::ResponseType::OK) {
+        if (response.type != Protocol::ResponseType::Ok) {
             return std::unexpected("GET_HISTORY rejected: " + response.payload);
         }
         try {

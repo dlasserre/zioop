@@ -20,14 +20,14 @@ namespace gui::ui {
         if (layout.card) {
             const auto id = *view.selected;
             const auto &agent = view.snapshot.agents.at(id);
-            DrawSelectedCard(view, type, {id, agent, roster.color(agent.model), layout.marks.at(id)}, *layout.card,
+            drawSelectedCard(view, type, {id, agent, roster.color(agent.model), layout.marks.at(id)}, *layout.card,
                              layout.selectedSpeech);
         }
     }
 
     void AgentCards::placeMarkers(const render::FrameView &view, Layout &layout) {
         for (const auto &[id, agent]: view.snapshot.agents) {
-            const auto mark = ProjectAgent(view, id, agent);
+            const auto mark = projectAgent(view, id, agent);
             if (!mark) {
                 continue;
             }
@@ -45,13 +45,13 @@ namespace gui::ui {
         if (selected == layout.marks.end()) {
             return;
         }
-        layout.card = PlaceCard(selected->second, rightEdge);
+        layout.card = placeCard(selected->second, rightEdge);
         if (!layout.card) {
             return;
         }
         auto bounds = layout.card->bounds;
         const auto &message = view.snapshot.agents.at(selected->first).message;
-        layout.selectedSpeech = WrapSpeech(type, message, std::min(165.0f, bounds.width));
+        layout.selectedSpeech = wrapSpeech(type, message, std::min(165.0f, bounds.width));
         bounds.height += layout.selectedSpeech.height();
         layout.taken.push_back(bounds);
         layout.messages.push_back(bounds);
@@ -64,19 +64,19 @@ namespace gui::ui {
                 m_places.erase(id);
                 continue;
             }
-            auto speech = WrapSpeech(type, agent.message, 190.0f);
+            auto speech = wrapSpeech(type, agent.message, 190.0f);
             const auto cost = [&](const std::size_t place) {
-                return HiddenCost(MakeCallout(mark->second.badge, speech, CALLOUT_PLACES[place]), layout.screen, layout.taken)
+                return hiddenCost(makeCallout(mark->second.badge, speech, CalloutPlaces[place]), layout.screen, layout.taken)
                        + 90.0f * static_cast<float>(place);
             };
-            const std::size_t best = std::ranges::min(std::views::iota(std::size_t{0}, CALLOUT_PLACES.size()), {}, cost);
+            const std::size_t best = std::ranges::min(std::views::iota(std::size_t{0}, CalloutPlaces.size()), {}, cost);
             const auto place = m_places.try_emplace(id, best).first;
             if (cost(best) + 900.0f < cost(place->second)) {
                 place->second = best;
             }
 
-            const auto callout = MakeCallout(mark->second.badge, speech, CALLOUT_PLACES[place->second]);
-            layout.taken.push_back(CalloutBounds(callout));
+            const auto callout = makeCallout(mark->second.badge, speech, CalloutPlaces[place->second]);
+            layout.taken.push_back(calloutBounds(callout));
             layout.messages.push_back(callout.text);
             layout.spoken.push_back({std::move(speech), callout, roster.color(agent.model)});
         }
@@ -86,20 +86,20 @@ namespace gui::ui {
     void AgentCards::drawOverlay(const render::FrameView &view, const Typography &type, const ModelRoster &roster, const Layout &layout) {
         for (const auto &line: layout.spoken) {
             const auto &text = line.callout.text;
-            DrawHalo({text.x - 40, text.y - 24, text.width + 80, text.height + 48});
+            drawHalo({text.x - 40, text.y - 24, text.width + 80, text.height + 48});
         }
         for (const auto &line: layout.spoken) {
-            DrawPointer(line.callout, line.color);
+            drawPointer(line.callout, line.color);
         }
         const auto awayRight = layout.card && layout.card->onRight ? view.selected : std::nullopt;
-        DrawThoughts(view, type, layout.marks, layout.messages, awayRight);
+        drawThoughts(view, type, layout.marks, layout.messages, awayRight);
         for (const auto &[id, mark]: layout.marks) {
             if (id != view.selected) {
-                DrawAgentBadge(type, id, roster.color(view.snapshot.agents.at(id).model), mark.badge, 10.0f, 13);
+                drawAgentBadge(type, id, roster.color(view.snapshot.agents.at(id).model), mark.badge, 10.0f, 13);
             }
         }
         for (const auto &[speech, callout, color]: layout.spoken) {
-            DrawSpeech(type, speech, {callout.text.x, callout.text.y}, !callout.right);
+            drawSpeech(type, speech, {callout.text.x, callout.text.y}, !callout.right);
         }
     }
 }

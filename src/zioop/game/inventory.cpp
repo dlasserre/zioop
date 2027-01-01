@@ -7,7 +7,7 @@ import std;
 namespace game {
 
     void Inventory::add(Resource&& resource, const Clock::time_point now) {
-        resource.expiresAt = now + lifetimes[std::to_underlying(resource.type)];
+        resource.expiresAt = now + Lifetimes[std::to_underlying(resource.type)];
         m_resources.emplace_back(resource);
     }
 
@@ -100,14 +100,14 @@ namespace game {
         });
 
         if (it == m_resources.end()) {
-            return core::Result::GiveStatus::RESOURCE_NOT_FOUND;
+            return core::Result::GiveStatus::ResourceNotFound;
         }
 
         const auto &resource = *it;
 
         target.received(resource);
         m_resources.erase(it);
-        return core::Result::GiveStatus::GIVEN;
+        return core::Result::GiveStatus::Given;
     }
 
 }

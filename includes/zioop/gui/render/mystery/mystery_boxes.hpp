@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::render {
-    void DrawMysteryBoxes(const FrameView &view);
+    void drawMysteryBoxes(const FrameView &view);
 }

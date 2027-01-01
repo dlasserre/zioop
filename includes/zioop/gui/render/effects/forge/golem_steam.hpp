@@ -6,7 +6,7 @@
 import std;
 
 namespace gui::render {
-    void DrawGolemSteam(const FrameView &view, const Golem &golem, float night);
+    void drawGolemSteam(const FrameView &view, const Golem &golem, float night);
 
-    void DrawGolemShock(const FrameView &view, const Golem &golem, float night);
+    void drawGolemShock(const FrameView &view, const Golem &golem, float night);
 }

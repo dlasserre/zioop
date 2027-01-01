@@ -16,7 +16,7 @@ namespace network {
         m_sender(
             event.clientId,
             Protocol::encode(
-                Protocol::ResponseType::EVENT,
+                Protocol::ResponseType::Event,
                 serialize(event)
             )
         );

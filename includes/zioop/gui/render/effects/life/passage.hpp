@@ -32,7 +32,7 @@ namespace gui::render {
         [[nodiscard]] float fade() const { return std::min(life * 7.0f, 1.0f) * (1.0f - life); }
     };
 
-    [[nodiscard]] std::vector<Passage> FindPassages(const FrameView &view);
+    [[nodiscard]] std::vector<Passage> findPassages(const FrameView &view);
 
-    [[nodiscard]] Particle FromBody(const Passage &passage, int k, float start, float end, float duration);
+    [[nodiscard]] Particle fromBody(const Passage &passage, int k, float start, float end, float duration);
 }

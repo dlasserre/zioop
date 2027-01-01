@@ -8,9 +8,9 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float PATH_WIDTH = 0.21f;
+        constexpr float PathWidth = 0.21f;
 
-        constexpr Vector2 CELL_SPOTS[8] = {
+        constexpr Vector2 CellSpots[8] = {
             {-0.5f, -0.5f}, {0.5f, -0.5f}, {-0.5f, 0.5f}, {0.5f, 0.5f},
             {0.0f, -0.5f}, {0.0f, 0.5f}, {-0.5f, 0.0f}, {0.5f, 0.0f}
         };
@@ -92,11 +92,11 @@ namespace gui::world {
             const float along = side % 2 == 0 ? forward : -forward;
             const float across = side < 2 ? dz : dx;
             if (along > 0.0f) {
-                path = std::max(path, edge(std::abs(across - pathLine(side, along)) + ragged, PATH_WIDTH));
+                path = std::max(path, edge(std::abs(across - pathLine(side, along)) + ragged, PathWidth));
             }
         }
         if (hasFountain()) {
-            path = std::max(path, edge(std::hypot(dx, dz) + ragged * 2.0f, MEDALLION_RADIUS + 0.22f));
+            path = std::max(path, edge(std::hypot(dx, dz) + ragged * 2.0f, MedallionRadius + 0.22f));
         }
         return path;
     }
@@ -121,7 +121,7 @@ namespace gui::world {
     }
 
     Vector2 Ground::cellSpot(const float roll) {
-        return CELL_SPOTS[static_cast<int>(roll * 8.0f) % 8];
+        return CellSpots[static_cast<int>(roll * 8.0f) % 8];
     }
 
     float Ground::bareness(const float height, const Vector3 normal) {

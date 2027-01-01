@@ -9,7 +9,7 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float MODEL_SCALE = 0.1f;
+        constexpr float ModelScale = 0.1f;
 
         class Dresser {
         public:
@@ -52,19 +52,19 @@ namespace gui::world {
 
         void Dresser::placeLandmarks() {
             const Vector2 cliff = m_basin.toWorld(0.0f, 0.0f);
-            m_dressing.still.push_back({PondItem::Cliff, {cliff.x, m_basin.level() - PondBasin::WATERLINE, cliff.y}, MODEL_SCALE, PondBasin::ANGLE, 0.0f});
+            m_dressing.still.push_back({PondItem::Cliff, {cliff.x, m_basin.level() - PondBasin::Waterline, cliff.y}, ModelScale, PondBasin::Angle, 0.0f});
 
             Vector3 spot = on(-0.40f, 2.20f);
             spot.y -= 0.02f;
-            m_dressing.still.push_back({PondItem::Wreck, spot, 0.118f, PondBasin::ANGLE + 62.0f * DEG2RAD, 0.0f});
+            m_dressing.still.push_back({PondItem::Wreck, spot, 0.118f, PondBasin::Angle + 62.0f * DEG2RAD, 0.0f});
             spot = on(1.40f, 2.55f);
             spot.y -= 0.03f;
-            m_dressing.still.push_back({PondItem::Chest, spot, 0.078f, PondBasin::ANGLE + 0.35f, 0.0f});
+            m_dressing.still.push_back({PondItem::Chest, spot, 0.078f, PondBasin::Angle + 0.35f, 0.0f});
         }
 
         void Dresser::floatLilies() {
-            const Vector2 low{PondBasin::CENTER.x - PondBasin::HALF.x - 0.75f, PondBasin::CENTER.y - PondBasin::HALF.y - 0.4f};
-            const Vector2 high{PondBasin::CENTER.x + PondBasin::HALF.x + 0.75f, PondBasin::CENTER.y + PondBasin::HALF.y + 0.75f};
+            const Vector2 low{PondBasin::Center.x - PondBasin::Half.x - 0.75f, PondBasin::Center.y - PondBasin::Half.y - 0.4f};
+            const Vector2 high{PondBasin::Center.x + PondBasin::Half.x + 0.75f, PondBasin::Center.y + PondBasin::Half.y + 0.75f};
             std::vector<Vector3> taken;
             for (int i = 0; i < 1400 && taken.size() < 62; ++i) {
                 const float x = Lerp(low.x, high.x, random()), z = Lerp(low.y, high.y, random());
@@ -72,7 +72,7 @@ namespace gui::world {
                 const float scale = 0.075f + 0.045f * random();
                 const float radius = scale * std::array{1.55f, 1.25f, 0.95f}[kind];
                 const float shore = m_basin.shoreAt({x, z}), turn = random() * 2.0f * PI, phase = random() * 2.0f * PI;
-                const bool splashed = std::ranges::any_of(POND_IMPACTS, [&](const Vector3 &impact) {
+                const bool splashed = std::ranges::any_of(PondImpacts, [&](const Vector3 &impact) {
                     return std::hypot(x - impact.x, z - impact.y) < 0.75f + 0.65f * impact.z;
                 });
                 const float raft = valueNoise(x * 1.15f + 70.0f, z * 1.15f + 70.0f, 61);
@@ -96,10 +96,10 @@ namespace gui::world {
             for (const float degrees: {-14.0f, -3.0f, 9.0f, 21.0f, 36.0f, 128.0f, 143.0f, 155.0f, 168.0f, 181.0f, 193.0f}) {
                 const float angle = (degrees + 5.0f * (random() - 0.5f)) * DEG2RAD;
                 float reach = 0.4f;
-                while (reach < 1.4f && m_basin.shoreAt({PondBasin::CENTER.x + std::cos(angle) * PondBasin::HALF.x * reach, PondBasin::CENTER.y + std::sin(angle) * PondBasin::HALF.y * reach}) < -0.10f) {
+                while (reach < 1.4f && m_basin.shoreAt({PondBasin::Center.x + std::cos(angle) * PondBasin::Half.x * reach, PondBasin::Center.y + std::sin(angle) * PondBasin::Half.y * reach}) < -0.10f) {
                     reach += 0.01f;
                 }
-                const float x = PondBasin::CENTER.x + std::cos(angle) * PondBasin::HALF.x * reach, z = PondBasin::CENTER.y + std::sin(angle) * PondBasin::HALF.y * reach;
+                const float x = PondBasin::Center.x + std::cos(angle) * PondBasin::Half.x * reach, z = PondBasin::Center.y + std::sin(angle) * PondBasin::Half.y * reach;
                 const bool front = degrees > 30.0f && degrees < 150.0f;
                 m_dressing.still.push_back({variantOf(PondItem::ReedA, static_cast<int>(random() * 3.0f)),
                                    afloat(x, z, -0.02f), (front ? 0.045f : 0.062f) + 0.02f * random(), random() * 2.0f * PI, 0.0f});
@@ -110,7 +110,7 @@ namespace gui::world {
             for (int i = 0; i < 46; ++i) {
                 const float angle = (static_cast<float>(i) + random()) / 46.0f * 2.0f * PI;
                 const float reach = 0.90f + 0.20f * random();
-                const float x = PondBasin::CENTER.x + std::cos(angle) * PondBasin::HALF.x * reach, z = PondBasin::CENTER.y + std::sin(angle) * PondBasin::HALF.y * reach;
+                const float x = PondBasin::Center.x + std::cos(angle) * PondBasin::Half.x * reach, z = PondBasin::Center.y + std::sin(angle) * PondBasin::Half.y * reach;
                 const float size = random();
                 if (z > 0.7f && valueNoise(angle * 3.0f + 5.0f, 0.5f, 67) > 0.30f) {
                     Vector3 p = on(x, z);

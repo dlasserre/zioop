@@ -63,7 +63,7 @@ namespace gui::world {
     void Pond::prepare(const render::Lighting &lighting, const float time) const {
         const Shader lit = lighting.shader();
         const Vector2 center = m_basin.center();
-        const Vector4 water = m_ready ? Vector4{center.x, m_basin.level(), center.y, PondBasin::HALF.x + 0.7f} : Vector4{};
+        const Vector4 water = m_ready ? Vector4{center.x, m_basin.level(), center.y, PondBasin::Half.x + 0.7f} : Vector4{};
         SetShaderValue(lit, GetShaderLocation(lit, "pond"), &water, SHADER_UNIFORM_VEC4);
         SetShaderValue(lit, GetShaderLocation(lit, "pondTime"), &time, SHADER_UNIFORM_FLOAT);
     }
@@ -81,7 +81,7 @@ namespace gui::world {
         lighting.setSway(0.0f, time);
 
         const Vector2 center = m_basin.center();
-        if (lighting.sees({center.x, m_basin.level(), center.y}, PondBasin::HALF.x + 0.8f) || lighting.sees(m_meshes.brook, MatrixIdentity())) {
+        if (lighting.sees({center.x, m_basin.level(), center.y}, PondBasin::Half.x + 0.8f) || lighting.sees(m_meshes.brook, MatrixIdentity())) {
             lighting.setMatte(1.0f);
             m_water.drawBed(lighting, m_meshes.bed);
             lighting.setMatte(0.0f);

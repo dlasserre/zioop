@@ -7,5 +7,5 @@ import std;
 
 
 namespace gui::render {
-    void DrawHistoryTrail(const FrameView &view, std::span<const scene::ActionView> path, Color color);
+    void drawHistoryTrail(const FrameView &view, std::span<const scene::ActionView> path, Color color);
 }

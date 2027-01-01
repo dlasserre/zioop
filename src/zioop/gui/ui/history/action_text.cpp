@@ -8,10 +8,10 @@ namespace gui::ui {
         std::string resourceWithArticle(const std::optional<int> resource) {
             if (resource) {
                 switch (static_cast<core::Type>(*resource)) {
-                    case core::Type::APPLE: return "an apple";
-                    case core::Type::CAKE: return "a cake";
-                    case core::Type::MEAT: return "some meat";
-                    case core::Type::MAGIC_WATER: return "some magic water";
+                    case core::Type::Apple: return "an apple";
+                    case core::Type::Cake: return "a cake";
+                    case core::Type::Meat: return "some meat";
+                    case core::Type::MagicWater: return "some magic water";
                     default: break;
                 }
             }
@@ -21,17 +21,17 @@ namespace gui::ui {
         std::string towards(const std::optional<int> direction) {
             if (direction) {
                 switch (static_cast<core::Direction>(*direction)) {
-                    case core::Direction::NORTH: return " north";
-                    case core::Direction::SOUTH: return " south";
-                    case core::Direction::EAST: return " east";
-                    case core::Direction::WEST: return " west";
+                    case core::Direction::North: return " north";
+                    case core::Direction::South: return " south";
+                    case core::Direction::East: return " east";
+                    case core::Direction::West: return " west";
                 }
             }
             return {};
         }
     }
 
-    std::string DescribeAction(const scene::ActionView &action, const std::size_t count) {
+    std::string describeAction(const scene::ActionView &action, const std::size_t count) {
         const auto times = count > 1 ? std::format(" {} times", count) : std::string{};
         switch (action.type) {
             case scene::ActionType::Move:

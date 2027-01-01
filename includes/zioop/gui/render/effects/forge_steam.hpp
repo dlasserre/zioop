@@ -4,13 +4,13 @@
 
 
 namespace gui::render {
-    [[nodiscard]] float ForgeCharge(const scene::AgentMotion &motion);
+    [[nodiscard]] float forgeCharge(const scene::AgentMotion &motion);
 
-    [[nodiscard]] float ForgeStrike(const scene::AgentMotion &motion);
+    [[nodiscard]] float forgeStrike(const scene::AgentMotion &motion);
 
-    [[nodiscard]] int ForgeLevel(const scene::AgentMotion &motion);
+    [[nodiscard]] int forgeLevel(const scene::AgentMotion &motion);
 
-    [[nodiscard]] Vector3 ForgeTarget(const FrameView &view, const scene::AgentMotion &motion);
+    [[nodiscard]] Vector3 forgeTarget(const FrameView &view, const scene::AgentMotion &motion);
 
-    void DrawForge(const FrameView &view, float night);
+    void drawForge(const FrameView &view, float night);
 }

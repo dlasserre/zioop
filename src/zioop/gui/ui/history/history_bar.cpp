@@ -9,12 +9,12 @@ import std;
 
 namespace gui::ui {
     namespace {
-        constexpr float LEFT_MARGIN = 66.0f;
-        constexpr float RIGHT_MARGIN = 62.0f;
-        constexpr float LINE_FROM_BOTTOM = 66.0f;
-        constexpr float PIXELS_PER_SECOND = 38.0f;
-        constexpr float MIN_WIDTH = 46.0f;
-        constexpr float MAX_WIDTH = 130.0f;
+        constexpr float LeftMargin = 66.0f;
+        constexpr float RightMargin = 62.0f;
+        constexpr float LineFromBottom = 66.0f;
+        constexpr float PixelsPerSecond = 38.0f;
+        constexpr float MinWidth = 46.0f;
+        constexpr float MaxWidth = 130.0f;
 
         bool groupable(const scene::ActionType type) {
             return type == scene::ActionType::Move || type == scene::ActionType::Look || type == scene::ActionType::Inventory;
@@ -23,7 +23,7 @@ namespace gui::ui {
 
     void HistoryBar::update(const scene::AgentHistory &history, const float rightEdge, const Vector2 mouse) {
         const float bottom = static_cast<float>(GetScreenHeight());
-        m_visible = history.available() && rightEdge > LEFT_MARGIN + RIGHT_MARGIN + MAX_WIDTH && bottom > 260.0f;
+        m_visible = history.available() && rightEdge > LeftMargin + RightMargin + MaxWidth && bottom > 260.0f;
         m_hovered.reset();
         if (!m_visible) {
             m_agent.reset();
@@ -60,7 +60,7 @@ namespace gui::ui {
 
     void HistoryBar::layout() {
         m_groups.clear();
-        float right = m_bounds.x + m_bounds.width - RIGHT_MARGIN;
+        float right = m_bounds.x + m_bounds.width - RightMargin;
         std::int64_t end = m_frozenAt;
 
         for (std::size_t next = m_actions.size(); next > 0;) {
@@ -73,8 +73,8 @@ namespace gui::ui {
             }
 
             const float seconds = static_cast<float>(end - m_actions[first].at) / 1000.0f;
-            const float width = std::clamp(seconds * PIXELS_PER_SECOND, MIN_WIDTH, MAX_WIDTH);
-            if (right - width < m_bounds.x + LEFT_MARGIN) {
+            const float width = std::clamp(seconds * PixelsPerSecond, MinWidth, MaxWidth);
+            if (right - width < m_bounds.x + LeftMargin) {
                 break;
             }
             right -= width;
@@ -101,21 +101,21 @@ namespace gui::ui {
         }
 
         const float bottom = m_bounds.y + m_bounds.height;
-        const float line = bottom - LINE_FROM_BOTTOM;
+        const float line = bottom - LineFromBottom;
         DrawRectangleGradientV(0, static_cast<int>(bottom) - 170, GetScreenWidth(), 170,
                                Color{13, 16, 24, 0}, Color{13, 16, 24, 210});
 
         if (const auto agent = view.snapshot.agents.find(*m_agent); agent != view.snapshot.agents.end()) {
-            DrawAgentBadge(type, *m_agent, roster.color(agent->second.model), {34.0f, line}, 14.0f, 15);
+            drawAgentBadge(type, *m_agent, roster.color(agent->second.model), {34.0f, line}, 14.0f, 15);
         }
 
-        const float live = m_bounds.x + m_bounds.width - RIGHT_MARGIN + 4.0f;
+        const float live = m_bounds.x + m_bounds.width - RightMargin + 4.0f;
         const Color liveColor = m_frozen ? TextSecondary : Gold;
         DrawLineEx({live, line - 32.0f}, {live, line + 28.0f}, 2.0f, liveColor);
         type.drawShadowed(m_frozen ? "paused" : "live", {live + 6.0f, line - 36.0f}, 13, liveColor, Weight::SemiBold);
 
         if (m_groups.empty()) {
-            type.drawShadowed("No action yet", {LEFT_MARGIN, line - 9.0f}, 14, TimeText, Weight::Medium);
+            type.drawShadowed("No action yet", {LeftMargin, line - 9.0f}, 14, TimeText, Weight::Medium);
             return;
         }
 
@@ -123,7 +123,7 @@ namespace gui::ui {
         for (const auto &group: m_groups) {
             drawGroup(view, type, roster, group);
             if (lastLabel - group.center() >= 90.0f) {
-                DrawCentered(type, Age(m_now - m_actions[group.last].at), {group.center(), line + 24.0f}, 13, TimeText,
+                drawCentered(type, formatAge(m_now - m_actions[group.last].at), {group.center(), line + 24.0f}, 13, TimeText,
                              Weight::Medium);
                 lastLabel = group.center();
             }
@@ -131,22 +131,22 @@ namespace gui::ui {
         if (m_hovered) {
             const auto &group = m_groups[*m_hovered];
             const auto &action = m_actions[group.last];
-            DrawActionTooltip(type, {action, group.count(), m_now - action.at}, {group.center(), line});
+            drawActionTooltip(type, {action, group.count(), m_now - action.at}, {group.center(), line});
         }
     }
 
     void HistoryBar::drawGroup(const render::FrameView &view, const Typography &type, const ModelRoster &roster,
                                const Group &group) const {
         const auto &action = m_actions[group.last];
-        const float line = m_bounds.y + m_bounds.height - LINE_FROM_BOTTOM;
+        const float line = m_bounds.y + m_bounds.height - LineFromBottom;
         const Vector2 center{group.center(), line};
 
         DrawRectangleRounded({group.x + 1.5f, line - 4.0f, group.width - 3.0f, 8.0f}, 1.0f, 6,
-                             Fade(ActionColor(action.type), action.success ? 1.0f : 0.45f));
-        DrawActionIcon(action, center, m_hovered && &m_groups[*m_hovered] == &group);
+                             Fade(actionColor(action.type), action.success ? 1.0f : 0.45f));
+        drawActionIcon(action, center, m_hovered && &m_groups[*m_hovered] == &group);
 
         if (group.count() > 1) {
-            DrawCentered(type, std::format("×{}", group.count()), {center.x, line - 41.0f}, 14, TextPrimary,
+            drawCentered(type, std::format("×{}", group.count()), {center.x, line - 41.0f}, 14, TextPrimary,
                          Weight::Medium);
             return;
         }
@@ -163,7 +163,7 @@ namespace gui::ui {
             const auto target = view.snapshot.agents.find(*action.targetId);
             const Color color = target == view.snapshot.agents.end() ? TextSecondary
                                                                      : roster.color(target->second.model);
-            DrawAgentBadge(type, *action.targetId, color, {center.x + (both ? 11.0f : 0.0f), above}, 8.5f, 11);
+            drawAgentBadge(type, *action.targetId, color, {center.x + (both ? 11.0f : 0.0f), above}, 8.5f, 11);
         }
     }
 }

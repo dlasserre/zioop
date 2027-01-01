@@ -8,7 +8,7 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float STREAM_STEP = 22.0f;
+        constexpr float StreamStep = 22.0f;
 
         struct Vertex {
             Vector3 position, normal;
@@ -55,8 +55,8 @@ namespace gui::world {
         const std::vector<Vector3> &stream,
         const PondBasin::Heights &brook
     ) {
-        const Vector2 low{PondBasin::CENTER.x - PondBasin::HALF.x - 0.75f, PondBasin::CENTER.y - PondBasin::HALF.y - 0.4f};
-        const Vector2 high{PondBasin::CENTER.x + PondBasin::HALF.x + 0.75f, PondBasin::CENTER.y + PondBasin::HALF.y + 0.75f};
+        const Vector2 low{PondBasin::Center.x - PondBasin::Half.x - 0.75f, PondBasin::Center.y - PondBasin::Half.y - 0.4f};
+        const Vector2 high{PondBasin::Center.x + PondBasin::Half.x + 0.75f, PondBasin::Center.y + PondBasin::Half.y + 0.75f};
 
         const auto shoreOf = [&](const Vector2 p, const float half) { return std::min(basin.shoreAt(basin.toLocal(p.x, p.y)), brook(p.x, p.y) - half); };
         const auto pebbles = [&](const Vector2 at) {
@@ -78,13 +78,13 @@ namespace gui::world {
         meshes.surface[0] = grid(low, high, 0.09f, [&](const float x, const float z) { return water(basin.toWorld(x, z), basin.level()); });
 
         const auto beside = [&](const float along, const float side) {
-            const float last = static_cast<float>(stream.size() - 1), place = std::min(along * STREAM_STEP, last);
+            const float last = static_cast<float>(stream.size() - 1), place = std::min(along * StreamStep, last);
             const auto point = [&](const float i) { return stream[static_cast<std::size_t>(Clamp(i, 0.0f, last))]; };
             const Vector3 here = Vector3Lerp(point(place), point(place + 1.0f), place - std::floor(place));
             const Vector3 way = Vector3Normalize(Vector3Subtract(point(place + 4.0f), point(place - 4.0f)));
             return Vector3{here.x - way.z * side, here.y, here.z + way.x * side};
         };
-        const Vector2 start{0.0f, -0.95f}, end{static_cast<float>(stream.size() - 1) / STREAM_STEP, 0.95f};
+        const Vector2 start{0.0f, -0.95f}, end{static_cast<float>(stream.size() - 1) / StreamStep, 0.95f};
         meshes.bed[1] = grid(start, end, 0.06f, [&](const float along, const float side) {
             const Vector3 p = beside(along, side);
             return pebbles({p.x, p.z});

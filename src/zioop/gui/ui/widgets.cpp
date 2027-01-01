@@ -5,7 +5,7 @@
 import std;
 
 namespace gui::ui {
-    void DrawPanel(const Rectangle rectangle, const float radius, const Color fill, const Color outline) {
+    void drawPanel(const Rectangle rectangle, const float radius, const Color fill, const Color outline) {
         const float shortest = std::max(1.0f, std::min(rectangle.width, rectangle.height));
         const float roundness = std::min(1.0f, radius * 2.0f / shortest);
 
@@ -15,12 +15,12 @@ namespace gui::ui {
         DrawRectangleRoundedLinesEx(rectangle, roundness, 16, 1.0f, outline);
     }
 
-    float MeasureKeyHint(const Typography &typography, const std::string &key, const std::string &label) {
+    float measureKeyHint(const Typography &typography, const std::string &key, const std::string &label) {
         return std::max(typography.measure(key, 12, Weight::SemiBold).x + 12.0f, 22.0f) + 6.0f
                + typography.measure(label, 13).x + 14.0f;
     }
 
-    float DrawKeyHint(const Typography &typography, const std::string &key, const std::string &label,
+    float drawKeyHint(const Typography &typography, const std::string &key, const std::string &label,
                       const Vector2 position) {
         constexpr int keySize = 12;
         constexpr int labelSize = 13;
@@ -50,7 +50,7 @@ namespace gui::ui {
         return chip.width + 6.0f + labelText.x + 14.0f;
     }
 
-    void DrawAgentBadge(const Typography &type, const std::size_t id, const Color color, const Vector2 center,
+    void drawAgentBadge(const Typography &type, const std::size_t id, const Color color, const Vector2 center,
                         const float radius, const int size) {
         const auto label = std::to_string(id);
         const auto measured = type.measure(label, size, Weight::SemiBold);
@@ -61,13 +61,13 @@ namespace gui::ui {
                           Weight::SemiBold);
     }
 
-    Rectangle ThoughtBounds(const Vector2 badge, const float reach, const bool right) {
+    Rectangle thoughtBounds(const Vector2 badge, const float reach, const bool right) {
         constexpr float width = 32.0f, height = 18.0f;
         return {right ? badge.x + reach + 5.0f : badge.x - reach - 5.0f - width, badge.y - 13.0f, width, height};
     }
 
-    void DrawThought(const Vector2 badge, const float reach, const bool right, const float opacity, const float time) {
-        const Rectangle bubble = ThoughtBounds(badge, reach, right);
+    void drawThought(const Vector2 badge, const float reach, const bool right, const float opacity, const float time) {
+        const Rectangle bubble = thoughtBounds(badge, reach, right);
         const Color edge = Fade(Color{16, 20, 28, 255}, 0.6f * opacity);
         const Color fill = Fade(TextPrimary, opacity);
         const Vector2 trail{badge.x + (right ? 1.0f : -1.0f) * (reach + 2.5f), badge.y + 3.5f};
@@ -83,7 +83,7 @@ namespace gui::ui {
         }
     }
 
-    void DrawHalo(const Rectangle bounds) {
+    void drawHalo(const Rectangle bounds) {
         rlPushMatrix();
         rlTranslatef(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, 0.0f);
         rlScalef(bounds.width / bounds.height, 1.0f, 1.0f);
@@ -91,12 +91,12 @@ namespace gui::ui {
         rlPopMatrix();
     }
 
-    void DrawCentered(const Typography &type, const std::string &text, const Vector2 top, const int size,
+    void drawCentered(const Typography &type, const std::string &text, const Vector2 top, const int size,
                       const Color color, const Weight weight) {
         type.drawShadowed(text, {top.x - type.measure(text, size, weight).x / 2, top.y}, size, color, weight);
     }
 
-    std::string Age(const std::int64_t milliseconds) {
+    std::string formatAge(const std::int64_t milliseconds) {
         const auto seconds = std::max<std::int64_t>(milliseconds, 0) / 1000;
         return seconds < 60 ? std::format("{} s", seconds) : std::format("{} min", seconds / 60);
     }

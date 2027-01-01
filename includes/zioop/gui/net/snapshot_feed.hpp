@@ -7,7 +7,7 @@ import std;
 
 
 namespace zioop {
-    inline constexpr auto REFRESH_INTERVAL = std::chrono::milliseconds(250);
+    inline constexpr auto RefreshInterval = std::chrono::milliseconds(250);
 }
 
 namespace gui {

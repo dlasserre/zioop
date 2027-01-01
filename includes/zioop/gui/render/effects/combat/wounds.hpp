@@ -6,9 +6,9 @@
 import std;
 
 namespace gui::render {
-    void DrawLickingFlames(const FrameView &view, const Impact &impact);
+    void drawLickingFlames(const FrameView &view, const Impact &impact);
 
-    void DrawLeftArcs(const Lightning &lightning, const Impact &impact);
+    void drawLeftArcs(const Lightning &lightning, const Impact &impact);
 
-    void DrawDentSteam(const FrameView &view, const Impact &impact, float night);
+    void drawDentSteam(const FrameView &view, const Impact &impact, float night);
 }

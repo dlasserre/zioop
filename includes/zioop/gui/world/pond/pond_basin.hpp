@@ -9,10 +9,10 @@ namespace gui::world {
     public:
         using Heights = std::function<float(float, float)>;
 
-        static constexpr float ANGLE = 80.0f * DEG2RAD;
-        static constexpr float WATERLINE = 0.3f;
-        static constexpr Vector2 CENTER{0.1f, 1.80f};
-        static constexpr Vector2 HALF{2.75f, 2.05f};
+        static constexpr float Angle = 80.0f * DEG2RAD;
+        static constexpr float Waterline = 0.3f;
+        static constexpr Vector2 Center{0.1f, 1.80f};
+        static constexpr Vector2 Half{2.75f, 2.05f};
 
         struct Area {
             Vector2 from, to;
@@ -41,7 +41,7 @@ namespace gui::world {
 
         [[nodiscard]] Vector2 origin() const { return m_origin; }
 
-        [[nodiscard]] Vector2 center() const { return toWorld(CENTER.x, CENTER.y); }
+        [[nodiscard]] Vector2 center() const { return toWorld(Center.x, Center.y); }
 
         [[nodiscard]] Vector2 outlet() const { return toWorld(-2.25f, 1.9f); }
 

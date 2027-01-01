@@ -18,12 +18,12 @@ namespace gui::render {
             float strength;
         };
 
-        void DrawSpray(const FrameView &view, const HarvestPlace &place, const Color color) {
-            constexpr int Drops = 14;
+        void drawSpray(const FrameView &view, const HarvestPlace &place, const Color color) {
+            constexpr int drops = 14;
             if (Vector3Distance(place.base, view.camera.position) > 5.0f || place.spot.growth < 1.0f) {
                 return;
             }
-            for (int k = 0; k < Drops; ++k) {
+            for (int k = 0; k < drops; ++k) {
                 const float rhythm = 1.6f + 0.9f * world::hash01(place.x * 31 + k, place.z, 951);
                 const float beat = view.elapsed * rhythm + world::hash01(place.x * 31 + k, place.z, 952);
                 const int jump = static_cast<int>(std::fmod(beat, 4096.0f));
@@ -36,29 +36,29 @@ namespace gui::render {
                     continue;
                 }
                 const auto [x, z] = world::Water::Impacts[k % 2 == 0 ? 0 : 1 + k / 2 % 2];
-                const Vector3 away = Around(random(954) * 2.0f * PI, 0.05f + (0.15f + 0.35f * random(955)) * t, 0.0f);
+                const Vector3 away = around(random(954) * 2.0f * PI, 0.05f + (0.15f + 0.35f * random(955)) * t, 0.0f);
                 const Vector3 local{x + away.x, world::Water::Level + height, z + away.z};
                 DrawBillboard(view.camera, view.assets.glow(),
-                              Vector3Add(place.base, Vector3Scale(TurnAround(local, place.angle), PROP_SCALE)),
+                              Vector3Add(place.base, Vector3Scale(turnAround(local, place.angle), PropScale)),
                               0.0045f + 0.0045f * random(956), color);
             }
         }
 
-        std::optional<Ember> GlowOf(const HarvestPlace &place, const float time) {
+        std::optional<Ember> glowOf(const HarvestPlace &place, const float time) {
             const float full = (place.spot.count(std::max(place.spot.kind, 0)) > 0 ? 1.0f : 0.35f) * place.spot.growth;
             const float beat = time * 1.3f + place.angle;
-            if (place.spot.kind == MAGIC_WATER) {
+            if (place.spot.kind == MagicWater) {
                 return Ember{Vector3Add(place.base, {0.0f, 0.05f, 0.0f}), {70, 180, 255, 255}, full * (0.88f + 0.12f * std::sin(beat))};
             }
-            if (place.spot.kind == MEAT) {
+            if (place.spot.kind == Meat) {
                 return Ember{Vector3Add(place.base, {0.0f, 0.04f, 0.0f}), {255, 110, 35, 255}, full * (0.85f + 0.15f * std::sin(beat * 3.7f))};
             }
             return std::nullopt;
         }
 
-        void DrawSparks(const FrameView &view, const HarvestPlace &place, const Ember &ember, const float night) {
+        void drawSparks(const FrameView &view, const HarvestPlace &place, const Ember &ember, const float night) {
             const Vector3 position = ember.position;
-            const bool water = place.spot.kind == MAGIC_WATER;
+            const bool water = place.spot.kind == MagicWater;
             const int seedX = place.x * 31 + 7, seedZ = place.z * 17 + 3;
             for (int k = 0; k < 5; ++k) {
                 const float offset = world::hash01(seedX + k, seedZ, 911);
@@ -77,17 +77,17 @@ namespace gui::render {
         }
     }
 
-    void DrawHarvestGlow(const FrameView &view, const float night) {
+    void drawHarvestGlow(const FrameView &view, const float night) {
         const Texture2D glow = view.assets.glow();
         const AdditiveScope additive;
 
-        ForEachHarvestPlace(view, [&](const HarvestPlace &place) {
-            const auto ember = GlowOf(place, view.elapsed);
+        forEachHarvestPlace(view, [&](const HarvestPlace &place) {
+            const auto ember = glowOf(place, view.elapsed);
             if (!ember) {
                 return;
             }
             const auto &[position, color, strength] = *ember;
-            const bool water = place.spot.kind == MAGIC_WATER;
+            const bool water = place.spot.kind == MagicWater;
             const float power = strength * (water ? 0.10f + 0.50f * night : 0.18f + 0.40f * night);
             const float size = water ? 0.75f : 0.5f;
             const Vector3 toCamera = Vector3Subtract(view.camera.position, position);
@@ -96,32 +96,32 @@ namespace gui::render {
                           Fade(color, power));
 
             if (water) {
-                DrawSpray(view, place, Fade({215, 240, 255, 255}, 0.85f - 0.45f * night));
+                drawSpray(view, place, Fade({215, 240, 255, 255}, 0.85f - 0.45f * night));
             }
 
-            DrawSparks(view, place, *ember, night);
+            drawSparks(view, place, *ember, night);
         });
     }
 
-    void CollectHarvestLights(const FrameView &view, const float night, std::vector<PointLight> &lights) {
+    void collectHarvestLights(const FrameView &view, const float night, std::vector<PointLight> &lights) {
         if (night < 0.05f) {
             return;
         }
 
-        constexpr std::size_t Lamps = 24;
+        constexpr std::size_t maxLamps = 24;
         std::vector<std::pair<float, PointLight>> lamps;
-        ForEachHarvestPlace(view, [&](const HarvestPlace &place) {
-            if (const auto ember = GlowOf(place, view.elapsed)) {
+        forEachHarvestPlace(view, [&](const HarvestPlace &place) {
+            if (const auto ember = glowOf(place, view.elapsed)) {
                 lamps.emplace_back(Vector3Distance(ember->position, view.camera.position), PointLight{
                     .position = Vector3Add(ember->position, {0.0f, 0.12f, 0.0f}),
-                    .color = ColorVector(ember->color, 1.3f * night * ember->strength),
+                    .color = colorVector(ember->color, 1.3f * night * ember->strength),
                     .radius = 1.3f
                 });
             }
         });
         std::ranges::sort(lamps, {}, &std::pair<float, PointLight>::first);
-        const float limit = lamps.size() > Lamps ? lamps[Lamps].first : std::numeric_limits<float>::max();
-        for (auto &[distance, lamp]: lamps | std::views::take(Lamps)) {
+        const float limit = lamps.size() > maxLamps ? lamps[maxLamps].first : std::numeric_limits<float>::max();
+        for (auto &[distance, lamp]: lamps | std::views::take(maxLamps)) {
             lamp.color = Vector3Scale(lamp.color, std::clamp((limit - distance) / 0.8f, 0.0f, 1.0f));
             lights.push_back(lamp);
         }

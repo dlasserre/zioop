@@ -11,20 +11,20 @@
 import std;
 
 namespace gui::render {
-    void DrawMysteryBoxes(const FrameView &view) {
+    void drawMysteryBoxes(const FrameView &view) {
         for (const auto &box: view.scene.boxes()) {
-            const auto &[color, pale, rays, sparks, force] = StyleOf(box);
-            const Matrix world = BoxTransform(view, box);
-            SetBoxPose(view, box);
-            const float flash = FadingFlash(SinceBurst(box), 4.0f);
-            const float shake = box.clip == BoxClip::Open ? Wave(box.age, 0.1f, 0.7f, 0.8f, 1.0f) : 0.0f;
-            const float ember = 0.55f + 0.15f * std::sin(view.elapsed * 2.4f + box.cell.x) + 0.8f * Opened(box) + 1.2f * flash + 0.9f * shake;
+            const auto &[color, pale, rays, sparks, force] = styleOf(box);
+            const Matrix world = boxTransform(view, box);
+            setBoxPose(view, box);
+            const float flash = fadingFlash(sinceBurst(box), 4.0f);
+            const float shake = box.clip == BoxClip::Open ? wave(box.age, 0.1f, 0.7f, 0.8f, 1.0f) : 0.0f;
+            const float ember = 0.55f + 0.15f * std::sin(view.elapsed * 2.4f + box.cell.x) + 0.8f * opened(box) + 1.2f * flash + 0.9f * shake;
             view.creatures.draw(view.lighting, view.assets.mysteryBox(box.rarity).body.get(), world,
-                                ColorVector(color, (0.9f * flash + 0.35f * shake) * force), ember);
+                                colorVector(color, (0.9f * flash + 0.35f * shake) * force), ember);
 
             for (std::size_t i = 0; i < box.gifts.size(); ++i) {
                 const float age = box.giftAge(i);
-                const float size = GiftSize(age);
+                const float size = giftSize(age);
                 const auto *item = view.assets.resource(box.gifts[i]);
                 if (size <= 0.0f || !item) {
                     continue;
@@ -32,7 +32,7 @@ namespace gui::render {
                 const float scale = 0.16f / std::max(item->height, 0.01f) * size;
                 const Matrix centered = MatrixTranslate(0.0f, -item->minY - item->height * 0.5f, 0.0f);
                 view.lighting.drawModel(item->resource.get().model,
-                                        MatrixMultiply(centered, PlacementTransform(GiftPlace(view, box, world, i, age),
+                                        MatrixMultiply(centered, placementTransform(giftPlace(view, box, world, i, age),
                                                                                     age * 260.0f, scale)), WHITE);
             }
         }

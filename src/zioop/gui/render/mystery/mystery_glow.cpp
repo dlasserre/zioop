@@ -13,76 +13,76 @@
 import std;
 
 namespace gui::render {
-    void DrawMysteryGlow(const FrameView &view, const float night) {
+    void drawMysteryGlow(const FrameView &view, const float night) {
         if (view.scene.boxes().empty()) {
             return;
         }
         const AdditiveScope additive;
         rlDisableBackfaceCulling();
         for (const auto &box: view.scene.boxes()) {
-            const auto &[color, pale, rays, sparks, force] = StyleOf(box);
-            const Matrix world = BoxTransform(view, box);
-            const Vector3 ground = GroundOf(world);
-            SetBoxPose(view, box);
-            const Vector3 core = CoreOf(view, box, world);
+            const auto &[color, pale, rays, sparks, force] = styleOf(box);
+            const Matrix world = boxTransform(view, box);
+            const Vector3 ground = groundOf(world);
+            setBoxPose(view, box);
+            const Vector3 core = coreOf(view, box, world);
             const float eye = 0.72f + 0.28f * night;
 
             if (box.clip == BoxClip::Spawn) {
-                DrawSpawnLight(view, box, ground, core);
+                drawSpawnLight(view, box, ground, core);
             }
-            const float calm = box.clip == BoxClip::Spawn ? Ramp(box.age, 1.8f, 2.5f) : box.clip == BoxClip::Despawn ? 1.0f - Ramp(box.age, 0.0f, 0.5f) : 1.0f;
+            const float calm = box.clip == BoxClip::Spawn ? ramp(box.age, 1.8f, 2.5f) : box.clip == BoxClip::Despawn ? 1.0f - ramp(box.age, 0.0f, 0.5f) : 1.0f;
             if (calm > 0.0f) {
-                DrawIdleLight(view, box, ground, core, calm * eye);
+                drawIdleLight(view, box, ground, core, calm * eye);
             }
             if (box.clip == BoxClip::Open) {
-                DrawLeakingLight(view, box, core);
+                drawLeakingLight(view, box, core);
             }
-            if (const float opened = Opened(box); opened > 0.0f) {
-                DrawOpenLight(view, box, core, opened * eye);
+            if (const float opening = opened(box); opening > 0.0f) {
+                drawOpenLight(view, box, core, opening * eye);
             }
             if (box.clip == BoxClip::Despawn) {
-                DrawClosingLight(view, box, ground, core);
+                drawClosingLight(view, box, ground, core);
             }
-            DrawGiftLight(view, box, world, ground);
+            drawGiftLight(view, box, world, ground);
 
-            const float since = SinceBurst(box);
-            const float flash = FadingFlash(since, 6.0f) * force * eye;
+            const float since = sinceBurst(box);
+            const float flash = fadingFlash(since, 6.0f) * force * eye;
             if (flash > 0.01f) {
-                DrawGlow(view, core, 1.5f + since, color, 0.75f * flash);
-                DrawGlow(view, core, 0.7f, pale, 0.8f * flash);
+                drawGlow(view, core, 1.5f + since, color, 0.75f * flash);
+                drawGlow(view, core, 0.7f, pale, 0.8f * flash);
             }
-            DrawShockRing(view, ground, 0.55f + 0.45f * force, since, 0.8f, color, force);
-            DrawSparkBurst(view, core, sparks, 0.45f + 0.30f * force, 0.55f + 0.25f * force, since, 1.0f, 41, color, pale);
+            drawShockRing(view, ground, 0.55f + 0.45f * force, since, 0.8f, color, force);
+            drawSparkBurst(view, core, sparks, 0.45f + 0.30f * force, 0.55f + 0.25f * force, since, 1.0f, 41, color, pale);
         }
         rlDrawRenderBatchActive();
         rlEnableBackfaceCulling();
     }
 
-    void CollectMysteryLights(const FrameView &view, const float night, std::vector<PointLight> &lights) {
+    void collectMysteryLights(const FrameView &view, const float night, std::vector<PointLight> &lights) {
         for (const auto &box: view.scene.boxes()) {
-            const auto &[color, pale, rays, sparks, force] = StyleOf(box);
-            const Matrix world = BoxTransform(view, box);
-            SetBoxPose(view, box);
-            const Vector3 core = CoreOf(view, box, world);
+            const auto &[color, pale, rays, sparks, force] = styleOf(box);
+            const Matrix world = boxTransform(view, box);
+            setBoxPose(view, box);
+            const Vector3 core = coreOf(view, box, world);
             const float day = 0.35f + 0.65f * night;
-            const float flash = FadingFlash(SinceBurst(box), 4.0f) * force;
-            const float building = box.clip == BoxClip::Spawn ? Wave(box.age, 0.1f, 0.7f, 1.6f, 2.2f) : 0.0f;
-            const float power = day * (Awake(box) * (0.8f + 0.7f * Opened(box)) + 0.6f * building) + 2.2f * flash;
+            const float flash = fadingFlash(sinceBurst(box), 4.0f) * force;
+            const float building = box.clip == BoxClip::Spawn ? wave(box.age, 0.1f, 0.7f, 1.6f, 2.2f) : 0.0f;
+            const float power = day * (awake(box) * (0.8f + 0.7f * opened(box)) + 0.6f * building) + 2.2f * flash;
             lights.push_back({
-                .position = {core.x, std::max(core.y, GroundOf(world).y + 0.25f), core.z},
-                .color = ColorVector(color, power),
-                .radius = 2.0f + 0.5f * Opened(box) + 1.2f * std::min(flash, 1.0f),
+                .position = {core.x, std::max(core.y, groundOf(world).y + 0.25f), core.z},
+                .color = colorVector(color, power),
+                .radius = 2.0f + 0.5f * opened(box) + 1.2f * std::min(flash, 1.0f),
                 .priority = true
             });
 
             int flying = 0;
             for (std::size_t i = 0; i < box.gifts.size() && flying < 3; ++i) {
                 const float age = box.giftAge(i);
-                const float shine = std::max(0.8f * GiftSize(age), 1.6f * FadingFlash(age - CAUGHT_AT, 4.0f));
+                const float shine = std::max(0.8f * giftSize(age), 1.6f * fadingFlash(age - CaughtAt, 4.0f));
                 if (age > 0.12f && shine > 0.03f) {
                     lights.push_back({
-                        .position = GiftPlace(view, box, world, i, std::min(age, CAUGHT_AT)),
-                        .color = ColorVector(GiftColor(box.gifts[i]), day * shine),
+                        .position = giftPlace(view, box, world, i, std::min(age, CaughtAt)),
+                        .color = colorVector(giftColor(box.gifts[i]), day * shine),
                         .radius = 1.1f,
                         .priority = true
                     });

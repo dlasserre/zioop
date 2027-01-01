@@ -7,7 +7,7 @@ namespace game {
     void History::addEntry(Entry entry) {
         entry.id = m_nextId++;
         m_entries.push_back(std::move(entry));
-        if (m_entries.size() > MAX_ENTRIES) {
+        if (m_entries.size() > MaxEntries) {
             m_entries.pop_front();
         }
     }

@@ -13,13 +13,13 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr int ROCK_LEVEL = 3;
-        constexpr int ARCH_LEVEL = 4;
-        constexpr int BLAZE_LEVEL = 4;
+        constexpr int RockLevel = 3;
+        constexpr int ArchLevel = 4;
+        constexpr int BlazeLevel = 4;
 
-        constexpr Color EMBER{255, 165, 60, 255};
-        constexpr Color MAGIC_BLUE{40, 215, 255, 255};
-        constexpr Color MAGIC_VIOLET{175, 85, 255, 255};
+        constexpr Color Ember{255, 165, 60, 255};
+        constexpr Color MagicBlue{40, 215, 255, 255};
+        constexpr Color MagicViolet{175, 85, 255, 255};
 
         void drawFire(const std::span<const TrailStep> steps, const render::FrameView &view, const float night) {
             view.terrain.flames().begin(view.elapsed);
@@ -30,16 +30,16 @@ namespace gui::world {
                 for (int k = 0; k < (step.level + 1) / 2 + 1; ++k) {
                     const int seed = step.seed * 4 + k;
                     const auto roll = [&](const int number) { return hash01(seed, number, 1319); };
-                    const float left = render::Wave(step.age, 0.05f * static_cast<float>(k), 0.25f, 0.4f + 0.8f * roll(0), 1.2f + 1.3f * roll(1));
+                    const float left = render::wave(step.age, 0.05f * static_cast<float>(k), 0.25f, 0.4f + 0.8f * roll(0), 1.2f + 1.3f * roll(1));
                     if (left <= 0.02f) {
                         continue;
                     }
-                    const Vector3 offset = render::Around(roll(2) * 2.0f * PI, step.size * step.grow(0.10f, 0.30f) * roll(3), 0.0f);
+                    const Vector3 offset = render::around(roll(2) * 2.0f * PI, step.size * step.grow(0.10f, 0.30f) * roll(3), 0.0f);
                     Vector3 foot = Vector3Add(step.place, offset);
                     foot.y -= 0.015f;
-                    const bool blaze = step.level >= BLAZE_LEVEL && k == 0 && step.seed % (7 - step.level) == 0;
+                    const bool blaze = step.level >= BlazeLevel && k == 0 && step.seed % (7 - step.level) == 0;
                     const float tall = step.size * step.grow(0.7f, blaze ? 3.0f : 1.6f) * (0.12f + 0.16f * roll(4)) * (0.45f + 0.55f * left);
-                    render::DrawFlame(view, view.terrain.flames().torchFire(), foot, {0.0f, tall, 0.0f}, tall * (blaze ? 0.6f : 0.85f), seed, left);
+                    render::drawFlame(view, view.terrain.flames().torchFire(), foot, {0.0f, tall, 0.0f}, tall * (blaze ? 0.6f : 0.85f), seed, left);
                 }
             }
             view.terrain.flames().end();
@@ -56,7 +56,7 @@ namespace gui::world {
                     const Vector3 ember = Vector3Add(step.place, {
                         step.grow(0.16f, 0.6f) * (roll(3) - 0.5f) + 0.04f * std::sin(turn), 0.03f + step.grow(0.35f, 1.1f) * life * step.size, step.grow(0.16f, 0.6f) * (roll(4) - 0.5f) + 0.04f * std::cos(turn * 0.8f)
                     });
-                    render::DrawGlow(view, ember, 0.022f * (1.2f - 0.6f * life), EMBER, (1.0f - life) * (0.8f + 0.4f * night));
+                    render::drawGlow(view, ember, 0.022f * (1.2f - 0.6f * life), Ember, (1.0f - life) * (0.8f + 0.4f * night));
                 }
             }
         }
@@ -80,7 +80,7 @@ namespace gui::world {
                         0.40f * (roll(2) - 0.5f) * (0.5f + life), 0.05f + (fire ? 0.55f : 0.16f) * life, 0.40f * (roll(3) - 0.5f) * (0.5f + life)
                     });
                     const Color color = ColorBrightness(fire ? Color{92, 88, 88, 255} : Color{176, 142, 104, 255}, -0.75f * night);
-                    render::DrawGlow(view, cloud, step.size * step.grow(0.6f, 1.6f) * (fire ? 0.12f + 0.24f * life : 0.16f + 0.34f * life), color,
+                    render::drawGlow(view, cloud, step.size * step.grow(0.6f, 1.6f) * (fire ? 0.12f + 0.24f * life : 0.16f + 0.34f * life), color,
                                      (fire ? 0.16f : 0.30f) * (1.0f - life) * std::min(life * 6.0f, 1.0f));
                 }
             }
@@ -99,10 +99,10 @@ namespace gui::world {
                 if (step.trace != TrailTrace::Storm) {
                     continue;
                 }
-                const float left = 1.0f - render::Ramp(step.age, 0.3f, 2.8f);
+                const float left = 1.0f - render::ramp(step.age, 0.3f, 2.8f);
                 const auto roll = [&](const int number) { return hash01(step.seed + beat * 31, number, 1361); };
                 const auto near = [&](const int number, const float reach, const float up) {
-                    const Vector3 offset = render::Around(roll(number) * 2.0f * PI, step.size * step.grow(0.7f, 1.9f) * reach * (0.4f + 0.6f * roll(number + 1)), 0.0f);
+                    const Vector3 offset = render::around(roll(number) * 2.0f * PI, step.size * step.grow(0.7f, 1.9f) * reach * (0.4f + 0.6f * roll(number + 1)), 0.0f);
                     return onGround(Vector3Add(step.place, offset), up);
                 };
                 const float width = step.size * step.grow(0.011f, 0.024f);
@@ -112,9 +112,9 @@ namespace gui::world {
                 if (roll(1) < step.grow(0.12f, 0.50f) * left) {
                     lightning.arc(near(2, 0.10f, 0.02f), near(4, 0.30f, 0.03f + step.grow(0.08f, 0.30f) * roll(6)), width * 0.8f, step.grow(0.5f, 0.25f), step.seed + 17, 0.4f + 0.6f * left);
                 }
-                if (step.level >= ARCH_LEVEL && roll(11) < step.grow(-0.14f, 0.13f) * left) {
+                if (step.level >= ArchLevel && roll(11) < step.grow(-0.14f, 0.13f) * left) {
                     constexpr int parts = 5;
-                    const Vector3 across = render::Around(roll(12) * 2.0f * PI, step.size * (0.25f + 0.20f * roll(13)), 0.0f);
+                    const Vector3 across = render::around(roll(12) * 2.0f * PI, step.size * (0.25f + 0.20f * roll(13)), 0.0f);
                     const float tall = step.size * (0.30f + 0.45f * roll(14));
                     Vector3 last = onGround(Vector3Subtract(step.place, across), 0.0f);
                     for (int i = 1; i <= parts; ++i) {
@@ -144,12 +144,12 @@ namespace gui::world {
                     const Vector3 place = Vector3Add(step.place, {
                         wide * (roll(2) - 0.5f) + 0.05f * std::sin(turn), 0.03f + step.age * step.grow(0.6f, 2.0f) * (0.10f + 0.14f * roll(3)), wide * (roll(4) - 0.5f) + 0.05f * std::cos(turn)
                     });
-                    const Color color = roll(5) < 0.25f ? MAGIC_VIOLET : MAGIC_BLUE;
+                    const Color color = roll(5) < 0.25f ? MagicViolet : MagicBlue;
                     const float light = (1.0f - life) * std::min(step.age * 5.0f, 1.0f);
                     const float size = std::max(0.011f, Vector3Distance(view.camera.position, place) * 0.0036f);
-                    render::DrawGlow(view, place, size * 6.0f, color, 0.40f * light);
-                    render::DrawGlow(view, place, size * 2.2f, color, light);
-                    render::DrawGlow(view, place, size, WHITE, light);
+                    render::drawGlow(view, place, size * 6.0f, color, 0.40f * light);
+                    render::drawGlow(view, place, size * 2.2f, color, light);
+                    render::drawGlow(view, place, size, WHITE, light);
                 }
             }
         }
@@ -157,12 +157,12 @@ namespace gui::world {
 
     void drawTrailRocks(const std::span<const TrailStep> steps, const render::FrameView &view) {
         for (const TrailStep &step: steps) {
-            if (step.trace != TrailTrace::Earth || step.rest || step.level < ROCK_LEVEL || (step.level == ROCK_LEVEL && step.seed % 2 == 0)) {
+            if (step.trace != TrailTrace::Earth || step.rest || step.level < RockLevel || (step.level == RockLevel && step.seed % 2 == 0)) {
                 continue;
             }
             const auto roll = [&](const int number) { return hash01(step.seed, number, 1373); };
-            const float out = render::Ramp(step.age, 0.0f, 0.14f) + 0.18f * render::Wave(step.age, 0.05f, 0.14f, 0.16f, 0.30f)
-                              - render::Ramp(step.age, TrailStep::DURATION - 1.8f + 0.7f * roll(0), TrailStep::DURATION - 0.9f + 0.7f * roll(0));
+            const float out = render::ramp(step.age, 0.0f, 0.14f) + 0.18f * render::wave(step.age, 0.05f, 0.14f, 0.16f, 0.30f)
+                              - render::ramp(step.age, TrailStep::Duration - 1.8f + 0.7f * roll(0), TrailStep::Duration - 0.9f + 0.7f * roll(0));
             if (out <= 0.02f) {
                 continue;
             }

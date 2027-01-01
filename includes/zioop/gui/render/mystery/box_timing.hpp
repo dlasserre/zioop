@@ -9,10 +9,10 @@ import std;
 namespace gui::render {
     using BoxClip = scene::MysteryBox::Clip;
 
-    inline constexpr float BUILT_AT = 1.85f;
-    inline constexpr float OPENED_AT = 0.78f;
-    inline constexpr float CLOSED_AT = 1.10f;
-    inline constexpr float CAUGHT_AT = 1.10f;
+    inline constexpr float BuiltAt = 1.85f;
+    inline constexpr float OpenedAt = 0.78f;
+    inline constexpr float ClosedAt = 1.10f;
+    inline constexpr float CaughtAt = 1.10f;
 
     struct BoxStyle {
         Color color;
@@ -22,17 +22,17 @@ namespace gui::render {
         float force;
     };
 
-    [[nodiscard]] const BoxStyle &StyleOf(const scene::MysteryBox &box);
+    [[nodiscard]] const BoxStyle &styleOf(const scene::MysteryBox &box);
 
-    [[nodiscard]] Color GiftColor(int type);
+    [[nodiscard]] Color giftColor(int type);
 
-    [[nodiscard]] float Awake(const scene::MysteryBox &box);
+    [[nodiscard]] float awake(const scene::MysteryBox &box);
 
-    [[nodiscard]] float Opened(const scene::MysteryBox &box);
+    [[nodiscard]] float opened(const scene::MysteryBox &box);
 
-    [[nodiscard]] float SinceBurst(const scene::MysteryBox &box);
+    [[nodiscard]] float sinceBurst(const scene::MysteryBox &box);
 
-    [[nodiscard]] float FadingFlash(float since, float speed = 5.0f);
+    [[nodiscard]] float fadingFlash(float since, float speed = 5.0f);
 
-    [[nodiscard]] float GiftSize(float age);
+    [[nodiscard]] float giftSize(float age);
 }

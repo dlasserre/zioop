@@ -7,5 +7,5 @@ import std;
 
 
 namespace gui::render {
-    [[nodiscard]] std::generator<PointLight> AgentLights(const FrameView &view, float night);
+    [[nodiscard]] std::generator<PointLight> agentLights(const FrameView &view, float night);
 }

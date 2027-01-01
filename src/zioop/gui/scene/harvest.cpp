@@ -7,8 +7,8 @@ import zioop.core.types;
 namespace gui::scene {
     namespace {
         constexpr std::array<int, HarvestSpot::Types> ByRarity{
-            std::to_underlying(core::Type::MEAT), std::to_underlying(core::Type::MAGIC_WATER),
-            std::to_underlying(core::Type::CAKE), std::to_underlying(core::Type::APPLE)
+            std::to_underlying(core::Type::Meat), std::to_underlying(core::Type::MagicWater),
+            std::to_underlying(core::Type::Cake), std::to_underlying(core::Type::Apple)
         };
 
         int chooseKind(const int current, const std::array<std::size_t, HarvestSpot::Types> &counts) {
@@ -62,8 +62,8 @@ namespace gui::scene {
 
         std::vector<std::array<std::size_t, HarvestSpot::Types>> counts(m_spots.size());
         for (const auto &resource: next.resources) {
-            const auto x = static_cast<std::size_t>(std::max(0l, std::lround(resource.position.x / zioop::CELL_SIZE)));
-            const auto y = static_cast<std::size_t>(std::max(0l, std::lround(resource.position.z / zioop::CELL_SIZE)));
+            const auto x = static_cast<std::size_t>(std::max(0l, std::lround(resource.position.x / zioop::CellSize)));
+            const auto y = static_cast<std::size_t>(std::max(0l, std::lround(resource.position.z / zioop::CellSize)));
             const auto type = static_cast<std::size_t>(resource.type);
             if (x < m_width && y < m_height && type < HarvestSpot::Types) {
                 ++counts[y * m_width + x][type];

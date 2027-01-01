@@ -8,7 +8,7 @@ namespace gui::scene {
         Move, Look, Take, Drop, Attack, Broadcast, Inventory, Ritual, Invocation, Give, Heal, Unknown
     };
 
-    [[nodiscard]] ActionType ParseActionType(std::string_view name);
+    [[nodiscard]] ActionType parseActionType(std::string_view name);
 
     struct ActionView {
         std::size_t id{};

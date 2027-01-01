@@ -6,7 +6,7 @@ import std;
 
 namespace gui::render {
     struct Healing {
-        static constexpr Color WATER{70, 225, 215, 255};
+        static constexpr Color Water{70, 225, 215, 255};
 
         float age{};
         float height{};
@@ -15,9 +15,9 @@ namespace gui::render {
         int seed{};
     };
 
-    [[nodiscard]] std::vector<Healing> FindHealings(const FrameView &view);
+    [[nodiscard]] std::vector<Healing> findHealings(const FrameView &view);
 
-    void DrawHealingRibbons(const FrameView &view, const Healing &healing, bool light);
+    void drawHealingRibbons(const FrameView &view, const Healing &healing, bool light);
 
-    void DrawHealingGlow(const FrameView &view, const Healing &healing, float night);
+    void drawHealingGlow(const FrameView &view, const Healing &healing, float night);
 }

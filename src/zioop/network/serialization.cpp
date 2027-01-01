@@ -12,17 +12,17 @@ namespace network {
         std::string_view toString(const core::GameCommand &command) {
             using enum core::GameCommand;
             switch (command) {
-                case MOVE: return "MOVE";
-                case LOOK: return "LOOK";
-                case TAKE: return "TAKE";
-                case INVENTORY: return "INVENTORY";
-                case RITUAL: return "RITUAL";
-                case ATTACK: return "ATTACK";
-                case INVOCATION: return "INVOCATION";
-                case BROADCAST: return "BROADCAST";
-                case GIVE: return "GIVE";
-                case HEAL: return "HEAL";
-                case DROP: return "DROP";
+                case Move: return "MOVE";
+                case Look: return "LOOK";
+                case Take: return "TAKE";
+                case Inventory: return "INVENTORY";
+                case Ritual: return "RITUAL";
+                case Attack: return "ATTACK";
+                case Invocation: return "INVOCATION";
+                case Broadcast: return "BROADCAST";
+                case Give: return "GIVE";
+                case Heal: return "HEAL";
+                case Drop: return "DROP";
             }
 
             return "UNKNOWN";

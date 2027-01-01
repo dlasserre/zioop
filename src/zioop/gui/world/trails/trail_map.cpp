@@ -10,9 +10,9 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float HEAL_START = 1.6f;
-        constexpr float MARGIN = 1.0f;
-        constexpr int WAVE_LEVEL = 3;
+        constexpr float HealStart = 1.6f;
+        constexpr float Margin = 1.0f;
+        constexpr int WaveLevel = 3;
 
         Texture2D makeBrush(const std::function<float(float, float)> &shape) {
             constexpr int size = 64;
@@ -36,10 +36,10 @@ namespace gui::world {
     }
 
     void TrailMap::load() {
-        m_foot = makeBrush([](const float x, const float y) { return 1.0f - render::Ramp(std::hypot(x, y), 0.25f, 1.0f); });
+        m_foot = makeBrush([](const float x, const float y) { return 1.0f - render::ramp(std::hypot(x, y), 0.25f, 1.0f); });
         m_furrow = makeBrush([](const float x, const float y) {
             const float ridges = 0.72f + 0.28f * std::cos(y * 2.0f * PI / 0.68f);
-            return ridges * (1.0f - render::Ramp(std::abs(y), 0.72f, 1.0f)) * (1.0f - render::Ramp(std::abs(x), 0.55f, 1.0f));
+            return ridges * (1.0f - render::ramp(std::abs(y), 0.72f, 1.0f)) * (1.0f - render::ramp(std::abs(x), 0.55f, 1.0f));
         });
         m_ring = makeBrush([](const float x, const float y) {
             const float away = (std::hypot(x, y) - 0.85f) / 0.08f;
@@ -58,8 +58,8 @@ namespace gui::world {
 
     void TrailMap::settle(const std::size_t width, const std::size_t height) {
         UnloadRenderTexture(m_map);
-        m_corner = {-0.5f - MARGIN, -0.5f - MARGIN};
-        m_size = {static_cast<float>(width) + 2.0f * MARGIN, static_cast<float>(height) + 2.0f * MARGIN};
+        m_corner = {-0.5f - Margin, -0.5f - Margin};
+        m_size = {static_cast<float>(width) + 2.0f * Margin, static_cast<float>(height) + 2.0f * Margin};
         const float detail = std::min(96.0f, 4096.0f / std::max(m_size.x, m_size.y));
         m_map = LoadRenderTexture(static_cast<int>(m_size.x * detail), static_cast<int>(m_size.y * detail));
         SetTextureFilter(m_map.texture, TEXTURE_FILTER_BILINEAR);
@@ -86,14 +86,14 @@ namespace gui::world {
 
     void TrailMap::stampStorm(const TrailStep &step, const float start, const float spread) const {
         const float wide = step.size * spread * step.grow(0.42f, 1.10f);
-        stamp(m_foot, step, {wide, wide}, {0, 0, channel(start * step.grow(0.6f, 1.0f) * (1.0f - step.age / TrailStep::DURATION)), 0});
+        stamp(m_foot, step, {wide, wide}, {0, 0, channel(start * step.grow(0.6f, 1.0f) * (1.0f - step.age / TrailStep::Duration)), 0});
     }
 
     void TrailMap::stampLight(const TrailStep &step, const float spread) const {
         const float wide = step.size * spread * step.grow(0.6f, 1.5f) * (0.35f + 0.45f * (1.0f - std::exp(-step.age * 5.0f)));
         const float wave = 0.3f + step.grow(0.8f, 2.2f) * step.age;
-        stamp(m_foot, step, {wide, wide}, {0, 0, 0, channel(step.grow(0.5f, 1.0f) * std::exp(-step.age * 0.4f) * (1.0f - render::Ramp(step.age, 2.4f, TrailStep::DURATION)))});
-        if (step.level >= WAVE_LEVEL && step.seed % 2 == 0 && !step.rest) {
+        stamp(m_foot, step, {wide, wide}, {0, 0, 0, channel(step.grow(0.5f, 1.0f) * std::exp(-step.age * 0.4f) * (1.0f - render::ramp(step.age, 2.4f, TrailStep::Duration)))});
+        if (step.level >= WaveLevel && step.seed % 2 == 0 && !step.rest) {
             stamp(m_ring, step, {wave, wave}, {0, 0, 0, channel(0.6f * std::exp(-step.age * 2.2f))});
         }
     }
@@ -107,7 +107,7 @@ namespace gui::world {
         rlSetBlendFactorsSeparate(RL_ONE, RL_ONE, RL_ONE, RL_ONE, RL_MAX, RL_MAX);
         BeginBlendMode(BLEND_CUSTOM_SEPARATE);
         for (const TrailStep &step: steps) {
-            const float healed = std::clamp((step.age - HEAL_START) / (TrailStep::DURATION - HEAL_START), 0.0f, 1.0f);
+            const float healed = std::clamp((step.age - HealStart) / (TrailStep::Duration - HealStart), 0.0f, 1.0f);
             const float start = std::min(step.age * (step.rest ? 1.5f : 8.0f), 1.0f);
             const float spread = step.rest ? step.grow(3.6f, 1.6f) : 1.0f;
             switch (step.trace) {

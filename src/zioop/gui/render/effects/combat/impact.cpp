@@ -7,7 +7,7 @@
 import std;
 
 namespace gui::render {
-    WeaponLook LookOf(const scene::Weapon weapon) {
+    WeaponLook lookOf(const scene::Weapon weapon) {
         switch (weapon) {
             case scene::Weapon::Fire: return {{255, 150, 50, 255}, {225, 70, 5, 255}};
             case scene::Weapon::Lightning: return {{80, 225, 255, 255}, {20, 90, 230, 255}};
@@ -18,7 +18,7 @@ namespace gui::render {
         return {{255, 95, 80, 255}, {175, 8, 14, 255}};
     }
 
-    std::vector<Impact> FindImpacts(const FrameView &view) {
+    std::vector<Impact> findImpacts(const FrameView &view) {
         std::vector<Impact> impacts;
         for (const scene::Blow &blow: view.scene.blows()) {
             if (blow.age < 0.0f) {
@@ -39,7 +39,7 @@ namespace gui::render {
             }
             impact.feet.y = view.terrain.heightAt(impact.feet.x, impact.feet.z);
             if (victim != view.scene.motions().end() && victim->second.body->detailed) {
-                impact.points = BonePlaces(view, victim->second, impact.feet);
+                impact.points = bonePlaces(view, victim->second, impact.feet);
             }
             const Vector3 middle = Vector3Add(impact.feet, {0.0f, blow.height * 0.55f, 0.0f});
             const Vector3 toEye = Vector3Normalize(Vector3Subtract(view.camera.position, middle));
@@ -50,7 +50,7 @@ namespace gui::render {
         return impacts;
     }
 
-    std::pair<Vector3, Vector3> ScreenAxes(const FrameView &view) {
+    std::pair<Vector3, Vector3> screenAxes(const FrameView &view) {
         const Vector3 forward = Vector3Normalize(Vector3Subtract(view.camera.target, view.camera.position));
         const Vector3 right = Vector3Normalize(Vector3CrossProduct(forward, view.camera.up));
         return {right, Vector3CrossProduct(right, forward)};

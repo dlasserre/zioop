@@ -29,8 +29,8 @@ namespace gui::render {
     };
 
     struct Dragon {
-        static constexpr float BREATH_START = 0.27f;
-        static constexpr float BREATH_END = 0.54f;
+        static constexpr float BreathStart = 0.27f;
+        static constexpr float BreathEnd = 0.54f;
 
         FirePoints points;
         Fierceness fierceness;

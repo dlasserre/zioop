@@ -57,13 +57,13 @@ namespace gui::ui {
             const Rectangle frame{std::round(bar.head.x - width * 0.5f), std::round(bar.head.y - 38.0f), width, height};
             DrawRectangleRec({frame.x - 2, frame.y - 2, width + 4, height + 4}, Fade(Color{16, 20, 28, 255}, 0.85f * fade));
             const float solid = std::min(shown, bar.after);
-            DrawRectangleRec({frame.x, frame.y, width * solid, height}, Fade(render::HealthColor(bar.after), fade));
+            DrawRectangleRec({frame.x, frame.y, width * solid, height}, Fade(render::healthColor(bar.after), fade));
             const float change = std::max(shown, bar.after) - solid;
             DrawRectangleRec({frame.x + width * solid, frame.y, width * change, height}, Fade(WHITE, (bar.after > bar.before ? 0.35f : 0.95f) * fade));
         }
     }
 
-    void DrawCombatNumbers(const render::FrameView &view, const Typography &typography) {
+    void drawCombatNumbers(const render::FrameView &view, const Typography &typography) {
         std::map<std::size_t, Bar> bars;
         std::map<std::size_t, int> written;
 

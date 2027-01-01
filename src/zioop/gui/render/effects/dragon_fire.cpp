@@ -14,7 +14,7 @@ import std;
 
 namespace gui::render {
     namespace {
-        constexpr std::array<Fierceness, 4> levels{{
+        constexpr std::array<Fierceness, 4> Levels{{
             {.crest = 0.0f, .back = 0.0f, .embers = 0, .halo = 0.0f, .reach = 0.20f, .breath = 0.10f, .puffs = 7},
             {.crest = 0.17f, .back = 0.0f, .embers = 4, .halo = 0.10f, .reach = 0.42f, .breath = 0.17f, .puffs = 16},
             {.crest = 0.27f, .back = 0.13f, .embers = 9, .halo = 0.18f, .reach = 0.62f, .breath = 0.25f, .puffs = 22},
@@ -24,7 +24,7 @@ namespace gui::render {
         FirePoints place(const assets::ModelRender &body, Vector3 position, const float facing, const float growth) {
             position.y += body.baseY * growth;
             const Matrix world = MatrixMultiply(body.model.transform,
-                                                PlacementTransform(position, facing, body.scale * growth));
+                                                placementTransform(position, facing, body.scale * growth));
             const auto at = [&](const int bone) {
                 const Vector3 rest = body.model.bindPose[bone].translation;
                 return Vector3Transform(Vector3Transform(rest, body.model.meshes[0].boneMatrices[bone]), world);
@@ -41,32 +41,32 @@ namespace gui::render {
         }
     }
 
-    int FireLevel(const scene::AgentMotion &motion) {
+    int fireLevel(const scene::AgentMotion &motion) {
         if (!motion.body || motion.body->fire.mouth < 0) {
             return 0;
         }
         const int level = static_cast<int>(motion.level) - (motion.evolution ? 1 : 0);
-        return std::clamp(level, 1, static_cast<int>(levels.size()));
+        return std::clamp(level, 1, static_cast<int>(Levels.size()));
     }
 
-    float FireCharge(const scene::AgentMotion &motion) {
-        const float time = AttackTime(motion);
-        return Ramp(time, 0.04f, Dragon::BREATH_START) * (1.0f - Ramp(time, Dragon::BREATH_END - 0.05f, Dragon::BREATH_END + 0.2f));
+    float fireCharge(const scene::AgentMotion &motion) {
+        const float time = attackTime(motion);
+        return ramp(time, 0.04f, Dragon::BreathStart) * (1.0f - ramp(time, Dragon::BreathEnd - 0.05f, Dragon::BreathEnd + 0.2f));
     }
 
-    float FireBreath(const scene::AgentMotion &motion) {
-        const float time = AttackTime(motion);
-        return Ramp(time, Dragon::BREATH_START, Dragon::BREATH_START + 0.08f) * (1.0f - Ramp(time, Dragon::BREATH_END, Dragon::BREATH_END + 0.16f));
+    float fireBreath(const scene::AgentMotion &motion) {
+        const float time = attackTime(motion);
+        return ramp(time, Dragon::BreathStart, Dragon::BreathStart + 0.08f) * (1.0f - ramp(time, Dragon::BreathEnd, Dragon::BreathEnd + 0.16f));
     }
 
-    void DrawDragonFire(const FrameView &view, const float night) {
+    void drawDragonFire(const FrameView &view, const float night) {
         std::vector<Dragon> monsters;
         const auto add = [&](const std::size_t id, const scene::AgentMotion &motion, const Vector3 feet, const float strength) {
-            if (FireLevel(motion) == 0 || strength <= 0.0f) {
+            if (fireLevel(motion) == 0 || strength <= 0.0f) {
                 return;
             }
             view.creatures.setPose(*motion.body, FrameView::agentPose(motion));
-            Fierceness fierceness = levels[static_cast<std::size_t>(FireLevel(motion) - 1)];
+            Fierceness fierceness = Levels[static_cast<std::size_t>(fireLevel(motion) - 1)];
             fierceness.crest *= strength;
             fierceness.back *= strength;
             fierceness.halo *= strength;
@@ -74,8 +74,8 @@ namespace gui::render {
             Dragon monster{
                 .points = place(*motion.body, feet, motion.facing, motion.growth),
                 .fierceness = fierceness,
-                .time = AttackTime(motion),
-                .charge = FireCharge(motion),
+                .time = attackTime(motion),
+                .charge = fireCharge(motion),
                 .seed = static_cast<int>(id) * 101
             };
             if (motion.animation == motion.body->walkAnimation) {
@@ -85,12 +85,12 @@ namespace gui::render {
         };
         for (const auto &[id, agent]: view.snapshot.agents) {
             if (const auto it = view.scene.motions().find(id); it != view.scene.motions().end()) {
-                add(id, it->second, view.agentFeet(id, agent), Ramp(scene::Presence(it->second), 0.75f, 1.0f));
+                add(id, it->second, view.agentFeet(id, agent), ramp(scene::presence(it->second), 0.75f, 1.0f));
             }
         }
         for (const auto &corpse: view.scene.corpses()) {
             add(corpse.id, corpse.motion, view.corpseFeet(corpse),
-                corpse.peaceful ? Ramp(scene::Presence(corpse), 0.4f, 1.0f) : 1.0f - Ramp(corpse.age, 0.0f, 0.6f));
+                corpse.peaceful ? ramp(scene::presence(corpse), 0.4f, 1.0f) : 1.0f - ramp(corpse.age, 0.0f, 0.6f));
         }
         if (monsters.empty()) {
             return;
@@ -100,24 +100,24 @@ namespace gui::render {
         rlDisableDepthMask();
         BeginBlendMode(BLEND_ALPHA);
         for (const auto &monster: monsters) {
-            DrawDragonSmoke(view, monster);
+            drawDragonSmoke(view, monster);
         }
         EndBlendMode();
 
         view.terrain.flames().begin(view.elapsed);
         for (const auto &monster: monsters) {
             if (monster.fierceness.crest > 0.0f) {
-                DrawBurningBody(view, monster);
+                drawBurningBody(view, monster);
             }
-            if (monster.time >= Dragon::BREATH_START) {
-                DrawBreath(view, monster);
+            if (monster.time >= Dragon::BreathStart) {
+                drawBreath(view, monster);
             }
         }
         view.terrain.flames().end();
 
         const AdditiveScope additive;
         for (const auto &monster: monsters) {
-            DrawDragonEmbers(view, monster, night);
+            drawDragonEmbers(view, monster, night);
         }
     }
 }

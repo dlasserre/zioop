@@ -141,7 +141,7 @@ namespace gui::app {
             return;
         }
         m_showModels = false;
-        if (m_selection.click(ui::PickAgent(frameView(), mouse), mouse)) {
+        if (m_selection.click(ui::pickAgent(frameView(), mouse), mouse)) {
             m_camera.beginFollow(*followedPoint());
         }
     }
@@ -155,7 +155,7 @@ namespace gui::app {
             m_selection.forgetClick();
             return true;
         }
-        return (m_showModels && CheckCollisionPointRec(mouse, ui::ModelListBounds(m_models))) ||
+        return (m_showModels && CheckCollisionPointRec(mouse, ui::modelListBounds(m_models))) ||
                m_historyBar.contains(mouse) ||
                m_chat.contains(mouse);
     }
@@ -174,18 +174,18 @@ namespace gui::app {
 
     void Renderer::drawScene() {
         const auto path = m_historyBar.hoveredPath();
-        m_world.draw(frameView(), path, path.empty() ? BLANK : ui::ActionColor(path.back().type));
+        m_world.draw(frameView(), path, path.empty() ? BLANK : ui::actionColor(path.back().type));
     }
 
     void Renderer::drawInterface() {
         const render::FrameView view = frameView();
         m_historyBar.draw(view, m_typography, m_models);
         m_cards.draw(view, m_typography, m_models, rightEdge());
-        ui::DrawCombatNumbers(view, m_typography);
+        ui::drawCombatNumbers(view, m_typography);
         if (IsKeyDown(KEY_F1)) {
-            ui::DrawEnvironmentPanel(m_typography, m_world.dayCycle(), m_input.moveKeys());
+            ui::drawEnvironmentPanel(m_typography, m_world.dayCycle(), m_input.moveKeys());
         } else {
-            ui::DrawModelBar(m_typography, m_models, ui::ModelSummary(m_world.dayCycle().clock(), m_models), m_showModels);
+            ui::drawModelBar(m_typography, m_models, ui::modelSummary(m_world.dayCycle().clock(), m_models), m_showModels);
             m_soundControl.draw(m_sound);
         }
         m_chat.draw(m_typography, m_models);
@@ -196,7 +196,7 @@ namespace gui::app {
     }
 
     Rectangle Renderer::modelHeader() {
-        return ui::ModelHeaderBounds(m_typography, ui::ModelSummary(m_world.dayCycle().clock(), m_models));
+        return ui::modelHeaderBounds(m_typography, ui::modelSummary(m_world.dayCycle().clock(), m_models));
     }
 
     render::FrameView Renderer::frameView() const {

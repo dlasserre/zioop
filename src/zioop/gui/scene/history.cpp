@@ -4,9 +4,9 @@ import std;
 
 
 namespace gui::scene {
-    static constexpr std::size_t MAX_ACTIONS = 100;
+    static constexpr std::size_t MaxActions = 100;
 
-    ActionType ParseActionType(const std::string_view name) {
+    ActionType parseActionType(const std::string_view name) {
         static constexpr std::pair<std::string_view, ActionType> types[] = {
             {"MOVE", ActionType::Move}, {"LOOK", ActionType::Look}, {"TAKE", ActionType::Take},
             {"DROP", ActionType::Drop}, {"ATTACK", ActionType::Attack}, {"BROADCAST", ActionType::Broadcast},
@@ -47,9 +47,9 @@ namespace gui::scene {
                 m_actions.push_back(std::move(action));
             }
         }
-        if (m_actions.size() > MAX_ACTIONS) {
+        if (m_actions.size() > MaxActions) {
             m_actions.erase(m_actions.begin(),
-                            m_actions.begin() + static_cast<std::ptrdiff_t>(m_actions.size() - MAX_ACTIONS));
+                            m_actions.begin() + static_cast<std::ptrdiff_t>(m_actions.size() - MaxActions));
         }
         m_serverNow = batch.now;
         m_receivedAt = std::chrono::steady_clock::now();

@@ -10,7 +10,7 @@ namespace gui::world {
             Vector2 center, half, uneven;
             float depth, speed;
         };
-        constexpr std::array<Loop, 3> LOOPS{{
+        constexpr std::array<Loop, 3> Loops{{
             {{-0.16f, 2.10f}, {2.03f, 0.97f}, {-0.16f, 0.11f}, 0.12f, 0.15f},
             {{-0.95f, 2.55f}, {0.69f, 0.51f}, {-0.01f, 0.01f}, 0.23f, -0.36f},
             {{1.24f, 2.10f}, {0.72f, 0.84f}, {-0.11f, 0.03f}, 0.23f, -0.31f}
@@ -21,7 +21,7 @@ namespace gui::world {
         std::array<PondFish, 6> fish{};
         for (std::size_t i = 0; i < fish.size(); ++i) {
             const float n = static_cast<float>(i);
-            const Loop &loop = LOOPS[i / 2];
+            const Loop &loop = Loops[i / 2];
             const auto along = [&](const float t) {
                 const float a = loop.speed * t + 0.2f * std::sin(t * 0.23f) + PI * static_cast<float>(i % 2);
                 return basin.toWorld(loop.center.x + loop.half.x * std::cos(a) + loop.uneven.x * std::sin(a * 2.0f),

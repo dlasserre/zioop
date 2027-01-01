@@ -16,8 +16,8 @@ namespace gui::render {
     };
 
     struct Golem {
-        static constexpr float STRIKE_START = 0.27f;
-        static constexpr float STRIKE_END = 0.54f;
+        static constexpr float StrikeStart = 0.27f;
+        static constexpr float StrikeEnd = 0.54f;
 
         std::array<Vector3, 2> steam{};
         Vector3 heart{};

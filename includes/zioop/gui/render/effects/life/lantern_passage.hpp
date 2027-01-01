@@ -5,5 +5,5 @@
 import std;
 
 namespace gui::render {
-    void DrawSkyLanterns(const FrameView &view, const Passage &passage, float night, bool light);
+    void drawSkyLanterns(const FrameView &view, const Passage &passage, float night, bool light);
 }

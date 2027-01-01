@@ -31,32 +31,32 @@ namespace gui::render {
         }
     }
 
-    void DrawLightBeam(const FrameView &view, const Passage &passage, const float night) {
-        const float beam = passage.birth ? Wave(passage.age, 0.0f, 0.35f, 0.8f, 1.5f)
-                                         : Wave(passage.age, 0.0f, 0.4f, 1.0f, 1.8f);
+    void drawLightBeam(const FrameView &view, const Passage &passage, const float night) {
+        const float beam = passage.birth ? wave(passage.age, 0.0f, 0.35f, 0.8f, 1.5f)
+                                         : wave(passage.age, 0.0f, 0.4f, 1.0f, 1.8f);
         const float shine = 0.45f + 0.25f * night;
         const float tall = 0.9f + 0.35f * static_cast<float>(passage.level);
         drawBeam(view, passage.feet, tall, 0.42f * (0.4f + 0.6f * beam), passage.color, shine * beam);
         drawBeam(view, passage.feet, tall * 0.8f, 0.14f, ColorBrightness(passage.color, 0.6f), 1.2f * shine * beam);
-        DrawGlow(view, Vector3Add(passage.feet, {0.0f, 0.05f, 0.0f}), 0.7f, passage.color, shine * beam);
+        drawGlow(view, Vector3Add(passage.feet, {0.0f, 0.05f, 0.0f}), 0.7f, passage.color, shine * beam);
         for (int k = 0; k < 10 + 8 * passage.level; ++k) {
-            const Particle mote = FromBody(passage, k, 0.0f, 1.0f, 0.75f);
+            const Particle mote = fromBody(passage, k, 0.0f, 1.0f, 0.75f);
             if (mote.alive()) {
-                const Vector3 position = Vector3Add(passage.feet, Around(mote.turn + 3.0f * mote.life, 0.08f + 0.10f * mote.random, tall * mote.life));
-                DrawGlow(view, position, 0.032f, passage.color, 1.8f * mote.fade());
+                const Vector3 position = Vector3Add(passage.feet, around(mote.turn + 3.0f * mote.life, 0.08f + 0.10f * mote.random, tall * mote.life));
+                drawGlow(view, position, 0.032f, passage.color, 1.8f * mote.fade());
             }
         }
     }
 
-    void DrawPeace(const FrameView &view, const Passage &passage, const float night) {
+    void drawPeace(const FrameView &view, const Passage &passage, const float night) {
         const Vector3 heart = Vector3Add(passage.feet, {0.0f, passage.height * 0.5f, 0.0f});
-        DrawGlow(view, heart, passage.height * 2.0f, passage.color, (0.12f + 0.20f * night) * Wave(passage.age, 0.0f, 0.6f, 1.1f, 2.0f));
+        drawGlow(view, heart, passage.height * 2.0f, passage.color, (0.12f + 0.20f * night) * wave(passage.age, 0.0f, 0.6f, 1.1f, 2.0f));
         for (int k = 0; k < 14 + 10 * passage.level; ++k) {
-            const Particle mote = FromBody(passage, k, 0.15f, 1.3f, 0.95f);
+            const Particle mote = fromBody(passage, k, 0.15f, 1.3f, 0.95f);
             if (mote.alive()) {
-                const Vector3 position = Vector3Add(mote.origin, Around(mote.turn + 2.0f * mote.life, 0.08f * mote.life,
+                const Vector3 position = Vector3Add(mote.origin, around(mote.turn + 2.0f * mote.life, 0.08f * mote.life,
                                                                         passage.height * (0.4f + 0.5f * mote.random) * mote.life));
-                DrawGlow(view, position, 0.026f, passage.color, 1.5f * mote.fade());
+                drawGlow(view, position, 0.026f, passage.color, 1.5f * mote.fade());
             }
         }
     }

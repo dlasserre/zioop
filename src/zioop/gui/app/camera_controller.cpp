@@ -116,10 +116,10 @@ namespace gui::app {
     }
 
     void CameraController::centerOn(const scene::MatrixSnapshot &matrix) {
-        const float span = static_cast<float>(std::max(matrix.width, matrix.height)) * zioop::CELL_SIZE;
+        const float span = static_cast<float>(std::max(matrix.width, matrix.height)) * zioop::CellSize;
         m_camera.target = {
-            static_cast<float>(matrix.width - 1) * zioop::CELL_SIZE / 2.0f, 0.0f,
-            static_cast<float>(matrix.height - 1) * zioop::CELL_SIZE / 2.0f
+            static_cast<float>(matrix.width - 1) * zioop::CellSize / 2.0f, 0.0f,
+            static_cast<float>(matrix.height - 1) * zioop::CellSize / 2.0f
         };
         const float distance = std::max(span, 4.0f);
         m_camera.position = {

@@ -11,7 +11,7 @@ namespace gui::scene {
     static constexpr std::array<float, static_cast<std::size_t>(Clip::Count)> Durations{2.6f, 0.0f, 1.6f, 0.5f, 1.4f, 1.5f};
     static constexpr float TurnTime = 0.6f;
 
-    static void Play(MysteryBox &box, const Clip clip) {
+    static void play(MysteryBox &box, const Clip clip) {
         box.previous = box.clip;
         box.previousAge = box.age;
         box.clip = clip;
@@ -41,7 +41,7 @@ namespace gui::scene {
                 }
                 m_boxes.push_back({
                     .id = seen.id,
-                    .cell = {static_cast<float>(seen.x) * zioop::CELL_SIZE, static_cast<float>(seen.y) * zioop::CELL_SIZE},
+                    .cell = {static_cast<float>(seen.x) * zioop::CellSize, static_cast<float>(seen.y) * zioop::CellSize},
                     .rarity = std::min<std::size_t>(seen.rarity, 2),
                     .clip = sameBoard ? Clip::Spawn : Clip::Idle
                 });
@@ -72,31 +72,31 @@ namespace gui::scene {
             const bool ended = box.age >= Durations[static_cast<std::size_t>(box.clip)];
             switch (box.clip) {
                 case Clip::Spawn:
-                    if (ended) Play(box, Clip::Idle);
+                    if (ended) play(box, Clip::Idle);
                     break;
                 case Clip::Idle:
                     if (box.opener) {
                         const float left = std::remainder(box.turning - box.facing, 360.0f);
                         const float step = 360.0f / TurnTime * deltaTime;
                         box.facing += std::clamp(left, -step, step);
-                        if (std::abs(left) <= step) Play(box, Clip::Open);
+                        if (std::abs(left) <= step) play(box, Clip::Open);
                     } else if (box.gone) {
-                        Play(box, Clip::Despawn);
+                        play(box, Clip::Despawn);
                     }
                     break;
                 case Clip::Open:
-                    if (ended) Play(box, Clip::OpenIdle);
+                    if (ended) play(box, Clip::OpenIdle);
                     break;
                 case Clip::OpenIdle:
                     if (ended && box.giving < 0.0f && !box.gifts.empty()) {
                         box.giving = 0.0f;
-                        Play(box, Clip::Give);
+                        play(box, Clip::Give);
                     } else if (ended && (box.gifts.empty() || box.giving >= box.givingTime())) {
-                        Play(box, Clip::Despawn);
+                        play(box, Clip::Despawn);
                     }
                     break;
                 case Clip::Give:
-                    if (ended) Play(box, Clip::OpenIdle);
+                    if (ended) play(box, Clip::OpenIdle);
                     break;
                 default:
                     break;

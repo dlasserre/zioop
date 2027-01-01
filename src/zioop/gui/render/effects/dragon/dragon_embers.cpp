@@ -21,7 +21,7 @@ namespace gui::render {
         }
     }
 
-    void DrawDragonSmoke(const FrameView &view, const Dragon &dragon) {
+    void drawDragonSmoke(const FrameView &view, const Dragon &dragon) {
         const auto &points = dragon.points;
         const float cycle = std::fmod(view.elapsed + static_cast<float>(dragon.seed) * 0.37f, 3.1f);
         for (int k = 0; k < 4; ++k) {
@@ -30,15 +30,15 @@ namespace gui::render {
             for (const Vector3 &nose: points.nose) {
                 drawPuff(view, nose, push, points.height * 0.09f, age, 0.13f);
             }
-            if (dragon.time > Dragon::BREATH_END - 0.12f) {
+            if (dragon.time > Dragon::BreathEnd - 0.12f) {
                 drawPuff(view, points.mouth, Vector3Scale(points.forward, dragon.fierceness.reach * 0.5f),
-                          points.height * 0.20f, (dragon.time - Dragon::BREATH_END + 0.12f - 0.03f * static_cast<float>(k)) / 0.36f,
+                          points.height * 0.20f, (dragon.time - Dragon::BreathEnd + 0.12f - 0.03f * static_cast<float>(k)) / 0.36f,
                           0.30f);
             }
         }
     }
 
-    void DrawDragonEmbers(const FrameView &view, const Dragon &dragon, const float night) {
+    void drawDragonEmbers(const FrameView &view, const Dragon &dragon, const float night) {
         const auto &[points, fierceness, time, charge, seed] = dragon;
         const auto glow = [&](const Vector3 position, const float size, const Color color, const float alpha) {
             DrawBillboard(view.camera, view.assets.glow(), position, size, Fade(color, std::min(alpha, 1.0f)));
@@ -59,15 +59,15 @@ namespace gui::render {
             glow(ember, 0.022f * (1.2f - life * 0.6f), {255, 165, 60, 255}, 1.3f * (1.0f - life));
         }
 
-        if (time < Dragon::BREATH_START) {
+        if (time < Dragon::BreathStart) {
             return;
         }
-        const float light = Ramp(time, Dragon::BREATH_START, Dragon::BREATH_START + 0.05f) * (1.0f - Ramp(time, Dragon::BREATH_END, Dragon::BREATH_END + 0.12f));
+        const float light = ramp(time, Dragon::BreathStart, Dragon::BreathStart + 0.05f) * (1.0f - ramp(time, Dragon::BreathEnd, Dragon::BreathEnd + 0.12f));
         glow(points.mouth, fierceness.breath * 2.2f, {255, 170, 70, 255}, 0.4f * light);
         glow(Vector3Add(points.mouth, Vector3Scale(points.forward, fierceness.reach * 0.55f)),
              fierceness.reach * 1.3f, {255, 105, 30, 255}, light * (0.12f + 0.20f * night));
         for (int k = 0; k < fierceness.puffs; ++k) {
-            const float leave = Dragon::BREATH_START + world::hash01(seed, k, 853) * (Dragon::BREATH_END - Dragon::BREATH_START);
+            const float leave = Dragon::BreathStart + world::hash01(seed, k, 853) * (Dragon::BreathEnd - Dragon::BreathStart);
             const float age = (time - leave) / 0.32f;
             if (age <= 0.0f || age >= 1.0f) {
                 continue;

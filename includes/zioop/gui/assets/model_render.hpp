@@ -34,14 +34,14 @@ namespace gui::assets {
         LampSockets lamp{};
     };
 
-    [[nodiscard]] Vector2 PoseHeightRange(const Model &model);
+    [[nodiscard]] Vector2 poseHeightRange(const Model &model);
 
-    [[nodiscard]] int FindAnimation(const ModelRender &mesh, std::string_view name, std::string_view fallback = {});
+    [[nodiscard]] int findAnimation(const ModelRender &mesh, std::string_view name, std::string_view fallback = {});
 
-    [[nodiscard]] std::expected<ModelRender, AssetError> LoadModelRender(
+    [[nodiscard]] std::expected<ModelRender, AssetError> loadModelRender(
         std::string_view name, float targetSize = 0.45f, bool detailed = false);
 
-    void UnloadModelRender(const ModelRender &model);
+    void unloadModelRender(const ModelRender &model);
 
-    using OwnedModel = Owned<ModelRender, &UnloadModelRender>;
+    using OwnedModel = Owned<ModelRender, &unloadModelRender>;
 }

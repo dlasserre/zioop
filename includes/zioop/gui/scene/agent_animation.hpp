@@ -76,27 +76,27 @@ namespace gui::scene {
         float radius{0.0f};
     };
 
-    [[nodiscard]] Vector3 LookVector(int direction);
+    [[nodiscard]] Vector3 lookVector(int direction);
 
-    [[nodiscard]] int ActionAnimation(const assets::ModelRender &mesh, const std::string &action);
+    [[nodiscard]] int actionAnimation(const assets::ModelRender &mesh, const std::string &action);
 
-    void Face(AgentMotion &motion, Vector3 from, Vector3 to);
+    void face(AgentMotion &motion, Vector3 from, Vector3 to);
 
-    void PlayOnce(AgentMotion &motion, int animation);
+    void playOnce(AgentMotion &motion, int animation);
 
-    void TakeBlow(AgentMotion &motion, const Blow &blow);
+    void takeBlow(AgentMotion &motion, const Blow &blow);
 
-    void CloseWounds(AgentMotion &motion);
+    void closeWounds(AgentMotion &motion);
 
-    void AdvanceMotion(AgentMotion &motion, float deltaTime);
+    void advanceMotion(AgentMotion &motion, float deltaTime);
 
-    void WalkAround(AgentMotion &motion, const Obstacle &obstacle);
+    void walkAround(AgentMotion &motion, const Obstacle &obstacle);
 
-    void AdvanceCorpse(Corpse &corpse, float deltaTime);
+    void advanceCorpse(Corpse &corpse, float deltaTime);
 
-    [[nodiscard]] bool IsGone(const Corpse &corpse);
+    [[nodiscard]] bool isGone(const Corpse &corpse);
 
-    [[nodiscard]] float Presence(const AgentMotion &motion);
+    [[nodiscard]] float presence(const AgentMotion &motion);
 
-    [[nodiscard]] float Presence(const Corpse &corpse);
+    [[nodiscard]] float presence(const Corpse &corpse);
 }

@@ -6,5 +6,5 @@
 import std;
 
 namespace gui::render {
-    void DrawGolemFire(const FrameView &view, const Golem &golem, float night, bool light);
+    void drawGolemFire(const FrameView &view, const Golem &golem, float night, bool light);
 }

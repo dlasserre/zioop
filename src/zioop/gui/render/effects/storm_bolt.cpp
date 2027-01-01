@@ -28,7 +28,7 @@ namespace gui::render {
             int branches;
         };
 
-        constexpr std::array<Voltage, 4> levels{{
+        constexpr std::array<Voltage, 4> Levels{{
             {.halo = 0.30f, .arcs = 0.10f, .crystals = 0, .sparks = 2, .reach = 0.55f, .width = 0.016f, .branches = 1},
             {.halo = 0.36f, .arcs = 0.35f, .crystals = 0, .sparks = 5, .reach = 0.70f, .width = 0.021f, .branches = 3},
             {.halo = 0.42f, .arcs = 0.60f, .crystals = 2, .sparks = 9, .reach = 0.85f, .width = 0.027f, .branches = 5},
@@ -46,7 +46,7 @@ namespace gui::render {
         BoltPoints place(const assets::ModelRender &body, Vector3 position, const float facing, const float growth) {
             position.y += body.baseY * growth;
             const Matrix world = MatrixMultiply(body.model.transform,
-                                                PlacementTransform(position, facing, body.scale * growth));
+                                                placementTransform(position, facing, body.scale * growth));
             const auto at = [&](const int bone) {
                 const Vector3 rest = body.model.bindPose[bone].translation;
                 return Vector3Transform(Vector3Transform(rest, body.model.meshes[0].boneMatrices[bone]), world);
@@ -111,7 +111,7 @@ namespace gui::render {
             const Vector3 way = Vector3Subtract(target, points.mouth);
             const Vector3 meeting = Vector3Add(points.mouth, Vector3Scale(way, 0.12f));
             const float width = voltage.width;
-            const float run = Ramp(time, StrikeStart, StrikeStart + 0.05f);
+            const float run = ramp(time, StrikeStart, StrikeStart + 0.05f);
             const Vector3 head = Vector3Lerp(meeting, target, run);
             const float flash = strike * (0.72f + 0.28f * std::cos((time - StrikeStart) * 2.0f * PI / 0.09f));
 
@@ -153,26 +153,26 @@ namespace gui::render {
         }
     }
 
-    int StormLevel(const scene::AgentMotion &motion) {
+    int stormLevel(const scene::AgentMotion &motion) {
         if (!motion.body || motion.body->bolt.mouth < 0) {
             return 0;
         }
         const int level = static_cast<int>(motion.level) - (motion.evolution ? 1 : 0);
-        return std::clamp(level, 1, static_cast<int>(levels.size()));
+        return std::clamp(level, 1, static_cast<int>(Levels.size()));
     }
 
-    float StormCharge(const scene::AgentMotion &motion) {
-        const float time = AttackTime(motion);
-        return Ramp(time, 0.02f, StrikeStart) * (1.0f - Ramp(time, StrikeEnd - 0.05f, StrikeEnd + 0.18f));
+    float stormCharge(const scene::AgentMotion &motion) {
+        const float time = attackTime(motion);
+        return ramp(time, 0.02f, StrikeStart) * (1.0f - ramp(time, StrikeEnd - 0.05f, StrikeEnd + 0.18f));
     }
 
-    float StormStrike(const scene::AgentMotion &motion) {
-        const float time = AttackTime(motion);
-        return Ramp(time, StrikeStart - 0.01f, StrikeStart + 0.02f) * (1.0f - Ramp(time, StrikeEnd - 0.06f, StrikeEnd + 0.04f));
+    float stormStrike(const scene::AgentMotion &motion) {
+        const float time = attackTime(motion);
+        return ramp(time, StrikeStart - 0.01f, StrikeStart + 0.02f) * (1.0f - ramp(time, StrikeEnd - 0.06f, StrikeEnd + 0.04f));
     }
 
-    Vector3 StormTarget(const FrameView &view, const scene::AgentMotion &motion) {
-        const auto &voltage = levels[static_cast<std::size_t>(std::max(StormLevel(motion), 1) - 1)];
+    Vector3 stormTarget(const FrameView &view, const scene::AgentMotion &motion) {
+        const auto &voltage = Levels[static_cast<std::size_t>(std::max(stormLevel(motion), 1) - 1)];
         const float facing = motion.facing * DEG2RAD;
         const Vector3 ahead{std::sin(facing) * voltage.reach, 0.0f, std::cos(facing) * voltage.reach};
         Vector3 target = motion.aim.value_or(Vector3Add(motion.current, ahead));
@@ -180,35 +180,35 @@ namespace gui::render {
         return target;
     }
 
-    void DrawStorm(const FrameView &view, const float night) {
+    void drawStorm(const FrameView &view, const float night) {
         std::vector<Charged> monsters;
         const auto add = [&](const std::size_t id, const scene::AgentMotion &motion, const Vector3 feet, const float strength) {
-            if (StormLevel(motion) == 0 || strength <= 0.0f) {
+            if (stormLevel(motion) == 0 || strength <= 0.0f) {
                 return;
             }
             view.creatures.setPose(*motion.body, FrameView::agentPose(motion));
-            Voltage voltage = levels[static_cast<std::size_t>(StormLevel(motion) - 1)];
+            Voltage voltage = Levels[static_cast<std::size_t>(stormLevel(motion) - 1)];
             voltage.halo *= strength;
             voltage.arcs *= strength;
             voltage.sparks = static_cast<int>(static_cast<float>(voltage.sparks) * strength);
             monsters.push_back({
                 .points = place(*motion.body, feet, motion.facing, motion.growth),
                 .voltage = voltage,
-                .target = StormTarget(view, motion),
-                .time = AttackTime(motion),
-                .charge = StormCharge(motion),
-                .strike = StormStrike(motion),
+                .target = stormTarget(view, motion),
+                .time = attackTime(motion),
+                .charge = stormCharge(motion),
+                .strike = stormStrike(motion),
                 .seed = static_cast<int>(id) * 101
             });
         };
         for (const auto &[id, agent]: view.snapshot.agents) {
             if (const auto it = view.scene.motions().find(id); it != view.scene.motions().end()) {
-                add(id, it->second, view.agentFeet(id, agent), Ramp(scene::Presence(it->second), 0.7f, 1.0f));
+                add(id, it->second, view.agentFeet(id, agent), ramp(scene::presence(it->second), 0.7f, 1.0f));
             }
         }
         for (const auto &corpse: view.scene.corpses()) {
             add(corpse.id, corpse.motion, view.corpseFeet(corpse),
-                corpse.peaceful ? Ramp(scene::Presence(corpse), 0.4f, 1.0f) : 1.0f - Ramp(corpse.age, 0.0f, 0.6f));
+                corpse.peaceful ? ramp(scene::presence(corpse), 0.4f, 1.0f) : 1.0f - ramp(corpse.age, 0.0f, 0.6f));
         }
         if (monsters.empty()) {
             return;

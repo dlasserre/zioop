@@ -45,8 +45,8 @@ namespace gui::world {
     }
 
     Mesh buildGroundChunk(const Ground &ground, const int cx0, const int cz0, const int cellsX, const int cellsZ) {
-        const int quadsX = cellsX * Ground::RESOLUTION;
-        const int quadsZ = cellsZ * Ground::RESOLUTION;
+        const int quadsX = cellsX * Ground::Resolution;
+        const int quadsZ = cellsZ * Ground::Resolution;
         const int vx = quadsX + 1;
         const int vz = quadsZ + 1;
 
@@ -54,7 +54,7 @@ namespace gui::world {
 
         const float originX = static_cast<float>(cx0) - 0.5f;
         const float originZ = static_cast<float>(cz0) - 0.5f;
-        constexpr float step = 1.0f / Ground::RESOLUTION;
+        constexpr float step = 1.0f / Ground::Resolution;
 
         for (int j = 0; j < vz; ++j) {
             for (int i = 0; i < vx; ++i) {

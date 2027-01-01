@@ -5,11 +5,11 @@
 import std;
 
 namespace gui::render {
-    [[nodiscard]] Shader LoadLitShader();
+    [[nodiscard]] Shader loadLitShader();
 
-    [[nodiscard]] Shader LoadShaderFiles(const char *vertex, const char *fragment);
+    [[nodiscard]] Shader loadShaderFiles(const char *vertex, const char *fragment);
 
-    void SetVector(Shader shader, int location, Vector3 value);
+    void setVector(Shader shader, int location, Vector3 value);
 
-    void SetFloat(Shader shader, int location, float value);
+    void setFloat(Shader shader, int location, float value);
 }

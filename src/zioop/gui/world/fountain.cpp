@@ -10,10 +10,10 @@ import std;
 
 namespace gui::world {
     namespace {
-        constexpr float MODEL_SCALE = 0.1f;
-        constexpr float SIZE = 1.0f;
-        constexpr float ANGLE = 45.0f * DEG2RAD;
-        constexpr float TOP = 0.825f;
+        constexpr float ModelScale = 0.1f;
+        constexpr float Size = 1.0f;
+        constexpr float Angle = 45.0f * DEG2RAD;
+        constexpr float Top = 0.825f;
 
         struct Landing {
             int count;
@@ -21,10 +21,10 @@ namespace gui::world {
             float level;
             float strength;
         };
-        constexpr std::array<Landing, 3> LANDINGS{{{8, 0.257f, 0.162f, 0.9f}, {4, 0.194f, 0.162f, 1.0f}, {8, 0.143f, 0.522f, 0.55f}}};
+        constexpr std::array<Landing, 3> Landings{{{8, 0.257f, 0.162f, 0.9f}, {4, 0.194f, 0.162f, 1.0f}, {8, 0.143f, 0.522f, 0.55f}}};
     }
 
-    const std::array<Fountain::Basin, 3> Fountain::BASINS{{
+    const std::array<Fountain::Basin, 3> Fountain::Basins{{
         {0.162f, 0.300f, 0.130f, 0.104f, 0.0f},
         {0.522f, 0.190f, 0.030f, 0.060f, 0.035f},
         {0.720f, 0.101f, 0.020f, 0.036f, 0.035f}
@@ -75,7 +75,7 @@ namespace gui::world {
         SetTextureFilter(m_mosaic, TEXTURE_FILTER_ANISOTROPIC_16X);
         SetTextureWrap(m_mosaic, TEXTURE_WRAP_CLAMP);
         loaded();
-        std::ranges::transform(BASINS, m_discs.begin(), makeDisc);
+        std::ranges::transform(Basins, m_discs.begin(), makeDisc);
         m_puff = loadPuff();
         m_material = LoadMaterialDefault();
 
@@ -105,7 +105,7 @@ namespace gui::world {
 
     void Fountain::place(const Vector3 position) {
         m_position = position;
-        m_transform = MatrixMultiply(MatrixMultiply(MatrixScale(SIZE, SIZE, SIZE), MatrixRotateY(ANGLE)),
+        m_transform = MatrixMultiply(MatrixMultiply(MatrixScale(Size, Size, Size), MatrixRotateY(Angle)),
                                      MatrixTranslate(position.x, position.y, position.z));
         m_placed = true;
     }
@@ -122,7 +122,7 @@ namespace gui::world {
         constexpr float noShadow = 0.0f;
         SetShaderValue(m_streamShader, m_streamShadowLoc, &noShadow, SHADER_UNIFORM_FLOAT);
 
-        const Matrix model = MatrixMultiply(MatrixScale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE), m_transform);
+        const Matrix model = MatrixMultiply(MatrixScale(ModelScale, ModelScale, ModelScale), m_transform);
         if (!lighting.sees(m_stone.bounds, model)) {
             return;
         }
@@ -131,15 +131,15 @@ namespace gui::world {
 
         lighting.shareWith(m_basinShader);
         SetShaderValue(m_basinShader, m_basinTimeLoc, &time, SHADER_UNIFORM_FLOAT);
-        const Vector2 turn{std::sin(ANGLE), std::cos(ANGLE)};
+        const Vector2 turn{std::sin(Angle), std::cos(Angle)};
         SetShaderValue(m_basinShader, m_basinTurnLoc, &turn, SHADER_UNIFORM_VEC2);
         Material material = m_material;
         std::array<MaterialMap, 12> maps{};
         maps[MATERIAL_MAP_DIFFUSE] = {m_mosaic, WHITE, 0.0f};
         material.maps = maps.data();
         material.shader = m_basinShader;
-        for (int i = 0; i < static_cast<int>(BASINS.size()); ++i) {
-            const auto &basin = BASINS[static_cast<std::size_t>(i)];
+        for (int i = 0; i < static_cast<int>(Basins.size()); ++i) {
+            const auto &basin = Basins[static_cast<std::size_t>(i)];
             const Vector4 shape{basin.radius, basin.depth, basin.pillar, basin.lobes};
             SetShaderValue(m_basinShader, m_basinLoc, &shape, SHADER_UNIFORM_VEC4);
             SetShaderValue(m_basinShader, m_basinNumberLoc, &i, SHADER_UNIFORM_INT);
@@ -149,7 +149,7 @@ namespace gui::world {
 
     void Fountain::drawShadowCasters(const render::Lighting &lighting) const {
         if (m_placed) {
-            const Matrix model = MatrixMultiply(MatrixScale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE), m_transform);
+            const Matrix model = MatrixMultiply(MatrixScale(ModelScale, ModelScale, ModelScale), m_transform);
             lighting.drawModel(m_stone.at(std::numeric_limits<float>::max()), model);
         }
     }
@@ -161,7 +161,7 @@ namespace gui::world {
         rlDrawRenderBatchActive();
         rlDisableDepthMask();
         SetShaderValue(m_streamShader, m_streamTimeLoc, &time, SHADER_UNIFORM_FLOAT);
-        const Matrix model = MatrixMultiply(MatrixScale(MODEL_SCALE, MODEL_SCALE, MODEL_SCALE), m_transform);
+        const Matrix model = MatrixMultiply(MatrixScale(ModelScale, ModelScale, ModelScale), m_transform);
         for (int i = 0; i < m_streams.meshCount; ++i) {
             Material material = m_streams.materials[m_streams.meshMaterial[i]];
             material.shader = m_streamShader;
@@ -170,7 +170,7 @@ namespace gui::world {
 
         BeginBlendMode(BLEND_ALPHA);
         int seed = 0;
-        for (const auto &[count, radius, level, strength]: LANDINGS) {
+        for (const auto &[count, radius, level, strength]: Landings) {
             for (int i = 0; i < count; ++i) {
                 const float angle = static_cast<float>(i) / static_cast<float>(count) * 2.0f * PI;
                 for (int k = 0; k < 11; ++k, ++seed) {
@@ -195,7 +195,7 @@ namespace gui::world {
             const float life = clock - std::floor(clock);
             const int turn = static_cast<int>(clock);
             const float rise = 0.030f + 0.055f * hash01(seed, turn, 89);
-            const float drop = TOP + rise * 4.0f * life * (1.0f - life) - 0.05f * life * life;
+            const float drop = Top + rise * 4.0f * life * (1.0f - life) - 0.05f * life * life;
             DrawBillboard(camera, m_puff, toWorld((0.004f + 0.050f * hash01(seed, turn, 83)) * life, hash01(seed, turn, 79) * 2.0f * PI, drop),
                           0.007f + 0.008f * hash01(seed, turn, 101), mistColor(night, 0.9f * (1.0f - 0.6f * life)));
         }

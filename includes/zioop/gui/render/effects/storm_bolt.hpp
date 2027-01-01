@@ -4,13 +4,13 @@
 
 
 namespace gui::render {
-    [[nodiscard]] float StormCharge(const scene::AgentMotion &motion);
+    [[nodiscard]] float stormCharge(const scene::AgentMotion &motion);
 
-    [[nodiscard]] float StormStrike(const scene::AgentMotion &motion);
+    [[nodiscard]] float stormStrike(const scene::AgentMotion &motion);
 
-    [[nodiscard]] int StormLevel(const scene::AgentMotion &motion);
+    [[nodiscard]] int stormLevel(const scene::AgentMotion &motion);
 
-    [[nodiscard]] Vector3 StormTarget(const FrameView &view, const scene::AgentMotion &motion);
+    [[nodiscard]] Vector3 stormTarget(const FrameView &view, const scene::AgentMotion &motion);
 
-    void DrawStorm(const FrameView &view, float night);
+    void drawStorm(const FrameView &view, float night);
 }

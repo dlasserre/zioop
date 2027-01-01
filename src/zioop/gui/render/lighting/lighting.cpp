@@ -13,14 +13,14 @@ namespace gui::render {
 
         void shareEnvironment(const Shader shader, const world::DayCycle::Environment &environment, const Vector3 eye) {
             const auto at = [&](const char *name) { return GetShaderLocation(shader, name); };
-            SetVector(shader, at("viewPos"), eye);
-            SetVector(shader, at("keyDirection"), environment.keyDirection);
-            SetVector(shader, at("keyColor"), environment.keyColor);
-            SetVector(shader, at("skyAmbient"), environment.skyAmbient);
-            SetVector(shader, at("groundAmbient"), environment.groundAmbient);
-            SetVector(shader, at("fogColor"), environment.horizonColor);
-            SetFloat(shader, at("fogDensity"), environment.fogDensity);
-            SetFloat(shader, at("shadowStrength"), environment.shadowStrength);
+            setVector(shader, at("viewPos"), eye);
+            setVector(shader, at("keyDirection"), environment.keyDirection);
+            setVector(shader, at("keyColor"), environment.keyColor);
+            setVector(shader, at("skyAmbient"), environment.skyAmbient);
+            setVector(shader, at("groundAmbient"), environment.groundAmbient);
+            setVector(shader, at("fogColor"), environment.horizonColor);
+            setFloat(shader, at("fogDensity"), environment.fogDensity);
+            setFloat(shader, at("shadowStrength"), environment.shadowStrength);
         }
 
         void shareShadows(const Shader shader, const Matrix &viewProjection) {
@@ -42,9 +42,9 @@ namespace gui::render {
     }
 
     Lighting::Lighting()
-        : m_lit(LoadLitShader()),
-          m_depth(LoadShaderFiles("lit.vs", "depth.fs")),
-          m_outline(LoadShaderFiles("outline.vs", "outline.fs")) {
+        : m_lit(loadLitShader()),
+          m_depth(loadShaderFiles("lit.vs", "depth.fs")),
+          m_outline(loadShaderFiles("outline.vs", "outline.fs")) {
         m_lit.locs[SHADER_LOC_VECTOR_VIEW] = GetShaderLocation(m_lit, "viewPos");
         m_outlinePixelLoc = GetShaderLocation(m_outline, "pixelSize");
         m_emissiveLoc = GetShaderLocation(m_lit, "emissive");
@@ -144,12 +144,12 @@ namespace gui::render {
     }
 
     void Lighting::setMatte(const float amount) const {
-        SetFloat(m_lit, m_matteLoc, amount);
+        setFloat(m_lit, m_matteLoc, amount);
     }
 
     void Lighting::setSway(const float amount, const float time) const {
-        SetFloat(m_lit, m_swayLoc, amount);
-        SetFloat(m_lit, m_timeLoc, time);
+        setFloat(m_lit, m_swayLoc, amount);
+        setFloat(m_lit, m_timeLoc, time);
     }
 
     void Lighting::setSwim(const Vector3 stroke) const {
@@ -164,7 +164,7 @@ namespace gui::render {
 
     void Lighting::setEmissive(const float value) const {
         if (m_pass == Pass::Color) {
-            SetFloat(m_lit, m_emissiveLoc, value);
+            setFloat(m_lit, m_emissiveLoc, value);
         }
     }
 
@@ -173,7 +173,7 @@ namespace gui::render {
     }
 
     void Lighting::setGlow(const Vector3 color) const {
-        SetVector(m_lit, m_glowLoc, color);
+        setVector(m_lit, m_glowLoc, color);
     }
 
     Shader Lighting::passShader() const {

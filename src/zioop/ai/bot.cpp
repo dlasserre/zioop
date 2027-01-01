@@ -38,7 +38,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::INVENTORY,
+            network::Protocol::MessageType::Inventory,
             std::move(payload)
         );
     }
@@ -53,7 +53,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::TAKE,
+            network::Protocol::MessageType::Take,
             std::move(takePayload)
         );
     }
@@ -61,7 +61,7 @@ namespace ai {
     void Bot::ritual(const std::size_t agentId) {
         sendDecision(
             agentId,
-            network::Protocol::MessageType::RITUAL,
+            network::Protocol::MessageType::Ritual,
             {{"agentID", agentId}}
         );
     }
@@ -71,7 +71,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::INVOCATION,
+            network::Protocol::MessageType::Invocation,
             {{"agentID", agentId}}
         );
     }
@@ -81,7 +81,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::ATTACK,
+            network::Protocol::MessageType::Attack,
             {{"agentID", agentId}, {"targetId", targetId}}
         );
     }
@@ -91,7 +91,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::GIVE,
+            network::Protocol::MessageType::Give,
             {{"agentID", agentId}, {"target", targetId}, {"type", type}}
         );
     }
@@ -101,7 +101,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::HEAL,
+            network::Protocol::MessageType::Heal,
             {{"agentID", agentId}}
         );
     }
@@ -116,7 +116,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::BROADCAST,
+            network::Protocol::MessageType::Broadcast,
             {{"agentID", agentId}, {"message", message}}
         );
     }
@@ -142,7 +142,7 @@ namespace ai {
             enqueue({
                 agentId,
                 {
-                    {network::Protocol::ResponseType::OK, static_cast<std::uint32_t>(payload.size())},
+                    {network::Protocol::ResponseType::Ok, static_cast<std::uint32_t>(payload.size())},
                     payload
                 }
             });
@@ -199,7 +199,7 @@ namespace ai {
             const auto pending = std::ranges::find(m_pending, agentId);
             const bool waiting = m_waiting.erase(agentId) > 0;
             const bool unanswered = history != m_history.end() && !history->second.empty() &&
-                                    history->second.back().command == network::Protocol::MessageType::RITUAL &&
+                                    history->second.back().command == network::Protocol::MessageType::Ritual &&
                                     pending != m_pending.end();
 
             if (unanswered) {
@@ -213,7 +213,7 @@ namespace ai {
         enqueue({
             agentId,
             {
-                {network::Protocol::ResponseType::OK, static_cast<std::uint32_t>(payload.size())},
+                {network::Protocol::ResponseType::Ok, static_cast<std::uint32_t>(payload.size())},
                 payload
             }
         });
@@ -285,10 +285,10 @@ namespace ai {
         if (const auto direction = event.find("direction");
             direction != event.end() && direction->is_number_unsigned()) {
             const auto value = direction->get<std::uint16_t>();
-            if (const auto found = std::ranges::find(directions, value, [](const auto candidate) {
+            if (const auto found = std::ranges::find(m_directions, value, [](const auto candidate) {
                     return std::to_underlying(candidate);
                 });
-                found != std::ranges::end(directions)) {
+                found != std::ranges::end(m_directions)) {
                 heard.direction = *found;
             }
         }
@@ -320,7 +320,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::LOOK,
+            network::Protocol::MessageType::Look,
             std::move(payload)
         );
     }
@@ -335,7 +335,7 @@ namespace ai {
 
         sendDecision(
             agentId,
-            network::Protocol::MessageType::MOVE,
+            network::Protocol::MessageType::Move,
             std::move(payload)
         );
     }
@@ -492,8 +492,8 @@ namespace ai {
 
             if (
                 spawnedAgent &&
-                response.header.type == network::Protocol::ResponseType::OK &&
-                lastCommand(agentId) == MessageType::INVOCATION &&
+                response.header.type == network::Protocol::ResponseType::Ok &&
+                lastCommand(agentId) == MessageType::Invocation &&
                 !m_history.contains(*spawnedAgent)
             ) {
                 m_history.try_emplace(*spawnedAgent);
@@ -511,7 +511,7 @@ namespace ai {
     network::Protocol::Response Bot::receiveResponse() const {
         using Protocol = network::Protocol;
 
-        constexpr std::uint32_t MaxPayloadSize = 1024 * 1024;
+        constexpr std::uint32_t maxPayloadSize = 1024 * 1024;
 
         while (true) {
             std::uint16_t networkType{};
@@ -529,16 +529,16 @@ namespace ai {
             const auto type = static_cast<Protocol::ResponseType>(network::toHost(networkType));
             const auto length = network::toHost(networkLength);
 
-            if (length > MaxPayloadSize) {
+            if (length > maxPayloadSize) {
                 throw std::runtime_error("Response payload too large");
             }
 
             std::string payload(length, '\0');
             receiveExactly(payload.data(), static_cast<int>(payload.size()));
 
-            if (type != Protocol::ResponseType::EVENT &&
-                type != Protocol::ResponseType::OK &&
-                type != Protocol::ResponseType::KO) {
+            if (type != Protocol::ResponseType::Event &&
+                type != Protocol::ResponseType::Ok &&
+                type != Protocol::ResponseType::Ko) {
                 throw std::runtime_error("Unexpected response type");
             }
 
@@ -582,16 +582,16 @@ namespace ai {
         try {
             this->connect();
             sendCommand(
-                network::Protocol::MessageType::HELLO,
+                network::Protocol::MessageType::Hello,
                 nlohmann::json::object().dump()
             );
 
             network::Protocol::Response response = receiveResponse();
-            while (response.header.type == network::Protocol::ResponseType::EVENT) {
+            while (response.header.type == network::Protocol::ResponseType::Event) {
                 listen(response.payload);
                 response = receiveResponse();
             }
-            if (response.header.type != network::Protocol::ResponseType::OK) {
+            if (response.header.type != network::Protocol::ResponseType::Ok) {
                 throw std::runtime_error(response.payload);
             }
             const auto data = nlohmann::json::parse(response.payload);
@@ -616,7 +616,7 @@ namespace ai {
                 }
 
                 auto incoming = receiveResponse();
-                if (incoming.header.type == network::Protocol::ResponseType::EVENT) {
+                if (incoming.header.type == network::Protocol::ResponseType::Event) {
                     listen(incoming.payload);
                     continue;
                 }
@@ -671,7 +671,7 @@ namespace ai {
 
         try {
             sendCommand(
-                network::Protocol::MessageType::DISCONNECT,
+                network::Protocol::MessageType::Disconnect,
                 nlohmann::json{{"reason", "Bye"}}.dump()
             );
         } catch (...) {

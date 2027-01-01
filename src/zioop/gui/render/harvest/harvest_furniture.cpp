@@ -8,12 +8,12 @@ import std;
 
 namespace gui::render {
     namespace {
-        std::vector<world::Splash> SplashesOf(const FrameView &view, const HarvestPlace &place) {
+        std::vector<world::Splash> splashesOf(const FrameView &view, const HarvestPlace &place) {
             std::vector<world::Splash> splashes;
-            const auto &flasks = place.spot.items[MAGIC_WATER];
+            const auto &flasks = place.spot.items[MagicWater];
             for (std::size_t slot = 0; slot < std::min(flasks.size(), world::Water::MaxSplashes); ++slot) {
                 const auto &flask = flasks[slot];
-                const auto anchor = AnchorOnSpot(place, slot, view.elapsed);
+                const auto anchor = anchorOnSpot(place, slot, view.elapsed);
                 if (!flask.visible() || !anchor) {
                     continue;
                 }
@@ -22,7 +22,7 @@ namespace gui::render {
                 const float strength = leaving ? 1.0f - std::min(flask.leaving / scene::HarvestItem::LeaveTime, 1.0f) : 1.0f;
                 if (age < 4.0f && strength > 0.0f) {
                     splashes.push_back({
-                        .position = {anchor->position.x / PROP_SCALE, anchor->position.z / PROP_SCALE},
+                        .position = {anchor->position.x / PropScale, anchor->position.z / PropScale},
                         .age = age,
                         .strength = strength
                     });
@@ -31,13 +31,13 @@ namespace gui::render {
             return splashes;
         }
 
-        void DrawSpring(const FrameView &view, const HarvestPlace &place, const Model &model, const Matrix &transform,
+        void drawSpring(const FrameView &view, const HarvestPlace &place, const Model &model, const Matrix &transform,
                         const std::span<const float> emissive, const float glow) {
             for (int i = 0; i < model.meshCount; ++i) {
                 const int index = model.meshMaterial[i];
                 if (static_cast<std::size_t>(index) < emissive.size() && emissive[index] > 0.0f) {
                     view.water.draw(model.meshes[i], model.materials[index], MatrixMultiply(model.transform, transform),
-                                    place.angle, glow, SplashesOf(view, place));
+                                    place.angle, glow, splashesOf(view, place));
                 } else {
                     Model part = model;
                     part.meshCount = 1;
@@ -49,19 +49,19 @@ namespace gui::render {
         }
     }
 
-    void DrawHarvestFurniture(const FrameView &view, const HarvestPlace &place, const float night) {
+    void drawHarvestFurniture(const FrameView &view, const HarvestPlace &place, const float night) {
         assets::HarvestProp prop = assets::HarvestProp::Table;
         float emissive = 0.0f;
         const float full = place.spot.count(place.spot.kind) > 0 ? 1.0f : 0.35f;
         switch (place.spot.kind) {
-            case APPLE:
+            case Apple:
                 prop = static_cast<assets::HarvestProp>(std::to_underlying(assets::HarvestProp::AppleTree1) + place.tree);
                 break;
-            case MAGIC_WATER:
+            case MagicWater:
                 prop = assets::HarvestProp::Spring;
                 emissive = (0.03f + 0.27f * night) * full;
                 break;
-            case MEAT:
+            case Meat:
                 prop = assets::HarvestProp::Spit;
                 emissive = 0.45f + 0.15f * std::sin(view.elapsed * 3.1f + place.angle) + 0.2f * night;
                 break;
@@ -72,9 +72,9 @@ namespace gui::render {
         const float distance = shadows
                                    ? std::numeric_limits<float>::max()
                                    : Vector3Distance(place.base, view.camera.position);
-        const Matrix transform = PlacementTransform(place.base, place.angle * RAD2DEG, PROP_SCALE * Pop(place.spot.growth));
-        if (place.spot.kind == MAGIC_WATER && !shadows) {
-            DrawSpring(view, place, model.at(distance), transform, model.emissive, emissive);
+        const Matrix transform = placementTransform(place.base, place.angle * RAD2DEG, PropScale * pop(place.spot.growth));
+        if (place.spot.kind == MagicWater && !shadows) {
+            drawSpring(view, place, model.at(distance), transform, model.emissive, emissive);
             return;
         }
         view.lighting.drawModel(model.at(distance), transform, WHITE, model.emissive, emissive);

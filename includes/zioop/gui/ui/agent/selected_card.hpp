@@ -19,8 +19,8 @@ namespace gui::ui {
         AgentMarker mark;
     };
 
-    [[nodiscard]] std::optional<CardPlace> PlaceCard(const AgentMarker &mark, float rightEdge);
+    [[nodiscard]] std::optional<CardPlace> placeCard(const AgentMarker &mark, float rightEdge);
 
-    void DrawSelectedCard(const render::FrameView &view, const Typography &typography, const SelectedAgent &selected,
+    void drawSelectedCard(const render::FrameView &view, const Typography &typography, const SelectedAgent &selected,
                           const CardPlace &card, const Speech &speech);
 }

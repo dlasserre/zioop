@@ -14,7 +14,7 @@ namespace gui::audio {
             float gain{1.0f};
         };
 
-        constexpr std::array<std::array<CueSound, 5>, 10> CUES{{
+        constexpr std::array<std::array<CueSound, 5>, 10> Cues{{
             {{{"claw_strike"}, {"fire_breath"}, {"lightning_charge"}, {"forge_strike"}, {"glow_strike"}}},
             {{{"claw_impact"}, {"fire_impact"}, {"lightning_impact"}, {"forge_impact"}, {"glow_impact"}}},
             {{{"death_light", 1.25f}, {"death_fire"}, {"death_storm"}, {"death_forge"}, {"death_light", 1.25f}}},
@@ -27,7 +27,7 @@ namespace gui::audio {
             {{{"step", 0.4f}}}
         }};
 
-        constexpr float CUE_GAIN = 0.68f;
+        constexpr float CueGain = 0.68f;
 
         bool passes(const float age, const float moment, const float deltaTime) {
             constexpr float tiny = 0.0001f;
@@ -37,8 +37,8 @@ namespace gui::audio {
 
     void CuePlayer::load() {
         for (std::size_t cue = 0; cue < m_cues.size(); ++cue) {
-            for (std::size_t weapon = 0; weapon < WEAPONS; ++weapon) {
-                for (const auto &path: SoundFiles(CUES[cue][weapon].name)) {
+            for (std::size_t weapon = 0; weapon < Weapons; ++weapon) {
+                for (const auto &path: soundFiles(Cues[cue][weapon].name)) {
                     const Sound sound = LoadSound(path.c_str());
                     if (!IsSoundValid(sound)) {
                         continue;
@@ -83,7 +83,7 @@ namespace gui::audio {
         }
         for (const scene::Corpse &corpse: scene.corpses()) {
             if (passes(corpse.age, 0.0f, deltaTime)) {
-                play(Cue::Death, corpse.motion.current, WeaponOf(corpse.motion), corpse.peaceful ? 0.6f : 1.0f);
+                play(Cue::Death, corpse.motion.current, weaponOf(corpse.motion), corpse.peaceful ? 0.6f : 1.0f);
             }
         }
     }
@@ -91,7 +91,7 @@ namespace gui::audio {
     void CuePlayer::playLives(const scene::SceneState &scene, const float deltaTime) {
         for (const scene::AgentMotion &motion: scene.motions() | std::views::values) {
             if (passes(motion.age, 0.0f, deltaTime)) {
-                play(Cue::Birth, motion.current, WeaponOf(motion));
+                play(Cue::Birth, motion.current, weaponOf(motion));
             }
             if (motion.burst > 0.0f && passes(scene::BurstDuration - motion.burst, 0.0f, deltaTime)) {
                 play(Cue::LevelUp, motion.current);
@@ -145,10 +145,10 @@ namespace gui::audio {
         Recording &recording = sound.recordings[sound.next++ % sound.recordings.size()];
         const Sound &voice = recording.voices[recording.next++ % recording.voices.size()];
 
-        const auto [distance, pan] = Hear(m_ears, place);
+        const auto [distance, pan] = hear(m_ears, place);
         const float away = std::max(distance - 2.5f, 0.0f) / 14.0f;
-        SetSoundVolume(voice, CUE_GAIN * CUES[row][column].gain * gain / (1.0f + away * away) / CENTER_LEVEL);
-        SetSoundPan(voice, RaylibPan(pan));
+        SetSoundVolume(voice, CueGain * Cues[row][column].gain * gain / (1.0f + away * away) / CenterLevel);
+        SetSoundPan(voice, raylibPan(pan));
         PlaySound(voice);
     }
 }
