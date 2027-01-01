@@ -51,15 +51,6 @@ namespace gui::render {
         };
     }
 
-    static void DrawTeamRing(const Vector3 feet, const Color color, const float size) {
-        if (size <= 0.01f) {
-            return;
-        }
-        const Vector3 ring{feet.x, feet.y + 0.004f, feet.z};
-        DrawCylinder(ring, 0.19f * size, 0.19f * size, 0.008f, 24, color);
-        DrawCylinderWires(ring, 0.21f * size, 0.21f * size, 0.009f, 24, ColorBrightness(color, 0.4f));
-    }
-
     static Vector3 BodyGlow(const scene::AgentMotion &motion, const std::size_t id, const float time) {
         Vector3 glow{};
         if (const float intensity = LevelIntensity(motion.level); intensity > 0.0f) {
@@ -129,9 +120,6 @@ namespace gui::render {
             const float presence = scene::Presence(motion);
             const Vector3 feet = view.agentFeet(id, agent);
             const Color color = TeamColor(agent.teamId);
-            if (colorPass) {
-                DrawTeamRing(feet, color, presence);
-            }
 
             const auto &model = *motion.body;
             if (!model.modelReady) {
@@ -174,9 +162,6 @@ namespace gui::render {
             const Color color = TeamColor(corpse.teamId);
             // The life of the monster goes out while it vanishes.
             const float life = corpse.peaceful ? presence : std::clamp(1.0f - corpse.age / 0.6f, 0.0f, 1.0f);
-            if (colorPass) {
-                DrawTeamRing(feet, color, life);
-            }
             const Vector3 glow = Vector3Scale(BodyGlow(motion, corpse.id, view.elapsed), life);
 
             if (model.detailed) {
