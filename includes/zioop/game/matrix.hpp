@@ -4,7 +4,7 @@
 #include "zioop/game/agent.hpp"
 
 import std;
-
+import zioop.core.types;
 
 namespace game {
     enum ANGLE {
@@ -95,6 +95,14 @@ namespace game {
 
         void repop(Clock::time_point now);
 
+        std::optional<core::Position> updateMysteryBoxes(Clock::time_point now);
+
+        [[nodiscard]] Cell& getRandomCell();
+
+        [[nodiscard]] std::size_t countMysteryBox() const;
+
+        std::optional<core::Position> spawnMysteryBox(core::BoxId id, core::BoxType type, Clock::time_point now);
+
         [[nodiscard]] auto getCells() const {
             return m_cells
                 | std::views::join
@@ -103,10 +111,17 @@ namespace game {
         }
 
     private:
+        static constexpr int MAX_MYSTERY_BOX{5};
+        static constexpr std::chrono::seconds BOX_DRAW_INTERVAL{10};
+        static constexpr double BOX_CHANCE{0.10f};
+
+        std::uint64_t m_newBoxId{1};
+
         std::size_t m_sizeX;
         std::size_t m_sizeY;
         std::vector<std::vector<Cell>> m_cells;
         std::mt19937 m_engine;
+        Clock::time_point m_nextBoxDraw{};
     };
 }
 

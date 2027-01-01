@@ -140,7 +140,24 @@ namespace game {
         return false;
     }
 
+    std::optional<core::Position> Cell::setMysteryBox(MysteryBox box) {
+        if (m_mystery) {
+            return std::nullopt;
+        }
+        m_mystery = std::move(box);
+        return m_pos;
+    }
+
+    std::optional<MysteryBox> Cell::takeMysteryBox() {
+        return std::exchange(m_mystery, std::nullopt);
+    }
+
     void Cell::repop(const Clock::time_point now, std::mt19937 &engine) {
+
+        if (m_mystery && m_mystery->expired()) {
+            m_mystery.reset();
+        }
+
         if (now >= m_nextRepop && countResources() < SUBCELL_COUNT) {
             pushResource(getRandomResource(engine));
             m_nextRepop = now + REPOP_TIME;

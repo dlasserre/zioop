@@ -232,6 +232,52 @@ namespace game {
         }
     }
 
+    std::size_t Matrix::countMysteryBox() const {
+        return static_cast<std::size_t>(
+            std::ranges::count_if(m_cells | std::views::join, [](const auto& cell) {
+                return cell.getMysteryBox().has_value();
+            })
+        );
+    }
+
+    std::optional<core::Position> Matrix::spawnMysteryBox(
+        const core::BoxId id,
+        const core::BoxType type,
+        const Clock::time_point now
+    ) {
+        auto &cell = getRandomCell();
+        return cell.setMysteryBox(MysteryBox{
+            id,
+            type,
+            {
+                {.type = core::Type::APPLE, .quantity = 10},
+                {.type = core::Type::CAKE, .quantity = 10},
+            },
+            now
+        });
+    }
+
+    std::optional<core::Position> Matrix::updateMysteryBoxes(const Clock::time_point now) {
+        if (now < m_nextBoxDraw) {
+            return std::nullopt;
+        }
+        m_nextBoxDraw = now + BOX_DRAW_INTERVAL;
+
+        if (countMysteryBox() >= MAX_MYSTERY_BOX ||
+            !std::bernoulli_distribution{BOX_CHANCE}(m_engine)) {
+            return std::nullopt;
+        }
+
+        return spawnMysteryBox(core::BoxId{m_newBoxId++}, core::BoxType::COMMON, now);
+    }
+
+    Cell& Matrix::getRandomCell() {
+        const auto index =
+            std::uniform_int_distribution<std::size_t>{0, m_sizeX * m_sizeY - 1}(m_engine);
+        return m_cells[index / m_sizeY][index % m_sizeY];
+    }
+
+
     void Matrix::removeAgent(const Agent &agent) {
         const auto &cell = getCell(agent);
         if (!cell) {

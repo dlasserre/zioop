@@ -7,6 +7,7 @@ set(ZIOOP_GAME_SOURCES
         history.cpp
         utils.cpp
         agent_registry.cpp
+        mystery_box.cpp
 )
 
 file(GLOB_RECURSE ZIOOP_GAME_HEADERS CONFIGURE_DEPENDS

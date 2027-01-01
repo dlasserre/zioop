@@ -154,6 +154,7 @@ namespace network {
         nlohmann::json toJson(const core::MatrixSnapshot &snapshot) {
             nlohmann::json resources = nlohmann::json::array();
             nlohmann::json agents = nlohmann::json::array();
+            nlohmann::json boxes = nlohmann::json::array();
 
             for (const auto &resource: snapshot.resources) {
                 nlohmann::json resourceJson{
@@ -162,6 +163,15 @@ namespace network {
                 resourceJson["type"] = resource.type;
                 resourceJson["subCell"] = resource.subCell;
                 resources.push_back(std::move(resourceJson));
+            }
+
+            for (const auto &[id, position, type]: snapshot.boxes) {
+                nlohmann::json boxJson{
+                    {"id", id},
+                    {"position", {{"x", position.x}, {"y", position.y}}},
+                    {"rarity", type}
+                };
+                boxes.push_back(std::move(boxJson));
             }
 
             for (const auto &agent: snapshot.agents) {
@@ -227,6 +237,7 @@ namespace network {
                             "data", {
                                 {"resources", std::move(resources)},
                                 {"agents", std::move(agents)},
+                                {"boxes", std::move(boxes)}
                             }
                         }
                     }
@@ -280,6 +291,17 @@ namespace network {
         nlohmann::json toJson(const core::Event::Victory &) {
             return {
                 {"type", "Victory"}
+            };
+        }
+
+        nlohmann::json toJson(const core::Event::MysteryBoxSpawned &box) {
+            return {
+                {"type", "MysteryBoxSpawned"},
+                {"position", {
+                    {"x", box.position.x},
+                    {"y", box.position.y},
+                    }
+                }
             };
         }
 

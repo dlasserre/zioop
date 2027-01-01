@@ -12,6 +12,10 @@ namespace core {
             std::string message{};
         };
 
+        struct MysteryBoxSpawned {
+            Position position{};
+        };
+
         struct Died {};
 
         struct Disconnected{};
@@ -41,7 +45,8 @@ namespace core {
             DeletedRottenResources,
             Disconnected,
             Damage,
-            Victory
+            Victory,
+            MysteryBoxSpawned
         > data{};
 
         template<typename T>

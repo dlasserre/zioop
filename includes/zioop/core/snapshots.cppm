@@ -20,6 +20,12 @@ namespace core {
         game::Clock::time_point expiresAt{};
     };
 
+    export struct BoxSnapshot {
+        BoxId id{};
+        Position position{};
+        BoxType type{};
+    };
+
     export struct AgentSnapshot {
         AgentId agentId{};
         ClientId teamId{0};
@@ -45,6 +51,7 @@ namespace core {
         std::size_t sizeY{};
         std::vector<ResourceSnapshot> resources{};
         std::vector<AgentSnapshot> agents{};
+        std::vector<BoxSnapshot> boxes{};
         std::unordered_map<ClientId, std::string> models{};
     };
 

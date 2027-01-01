@@ -125,6 +125,7 @@ namespace game {
 
         m_matrix.repop(now);
         checkVictoryUnlocked();
+        const auto position = m_matrix.updateMysteryBoxes(now);
 
         for (auto &agent: m_agentRegistry.getAgents()) {
             if (agent.completeRitual(now)) {
@@ -144,6 +145,16 @@ namespace game {
                     .clientId = agent.getClientId(),
                     .data = core::Event::DeletedRottenResources{
                         .resources = rottedResources
+                    }
+                });
+            }
+
+            if (position) {
+                emitUnlocked({
+                    .agentId = agent.getId(),
+                    .clientId = agent.getClientId(),
+                    .data = core::Event::MysteryBoxSpawned{
+                        .position = *position
                     }
                 });
             }
@@ -683,6 +694,13 @@ namespace game {
                     .subCell = index,
                     .type = resource.type,
                     .expiresAt = resource.expiresAt
+                });
+            }
+            if (const auto &box = cell.getMysteryBox()) {
+                result.boxes.push_back({
+                    .id = box->getId(),
+                    .position = cell.getPosition(),
+                    .type = box->getType()
                 });
             }
         }

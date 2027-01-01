@@ -5,6 +5,10 @@ import std;
 export namespace core {
     enum class Type : std::uint8_t { APPLE, CAKE, MEAT, MAGIC_WATER, COUNT};
 
+    enum class BoxId : std::uint64_t {};
+
+    enum class BoxType : std::uint8_t {COMMON, RARE, LEGENDARY};
+
     enum class GameCommand {
         MOVE, LOOK, TAKE, INVENTORY, RITUAL, ATTACK, INVOCATION, BROADCAST, GIVE, HEAL, DROP
     };
