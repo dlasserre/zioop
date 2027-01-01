@@ -101,6 +101,7 @@ namespace gui::scene {
             m_calls.clear();
         }
         m_harvest.apply(previous, next);
+        m_boxes.apply(previous, next);
         for (const auto &[id, agent]: next.agents) {
             auto [it, inserted] = m_motions.try_emplace(id);
             auto &motion = it->second;
@@ -247,6 +248,7 @@ namespace gui::scene {
 
     void SceneState::update(const float deltaTime, const std::optional<Obstacle> &obstacle) {
         m_harvest.update(deltaTime);
+        m_boxes.update(deltaTime);
         for (auto &motion: m_motions | std::views::values) {
             AdvanceMotion(motion, deltaTime);
             if (obstacle) {

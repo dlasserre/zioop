@@ -1,6 +1,7 @@
 #include "zioop/gui/renderer.hpp"
 
 #include "zioop/gui/render/agent_renderer.hpp"
+#include "zioop/gui/render/mystery_box_renderer.hpp"
 #include "zioop/gui/render/resource_renderer.hpp"
 #include "zioop/gui/render/effects/agent_lights.hpp"
 #include "zioop/gui/render/effects/level_aura.hpp"
@@ -209,6 +210,7 @@ namespace gui {
         std::ranges::copy(render::AgentLights(view, environment.night), std::back_inserter(lights));
         std::ranges::copy(render::LifeLights(view, environment.night), std::back_inserter(lights));
         std::ranges::copy(render::CombatLights(view, environment.night), std::back_inserter(lights));
+        render::CollectMysteryLights(view, environment.night, lights);
         m_lighting->setEnvironment(environment, camera, std::move(lights));
         m_lighting->setMarks(render::GroundMarks(view));
 
@@ -227,6 +229,7 @@ namespace gui {
             m_ambience.draw(*m_lighting, camera);
             m_trails.drawRocks(view);
             render::DrawAgents(view);
+            render::DrawMysteryBoxes(view);
             render::DrawResources(view, environment.night);
             m_lighting->endShadowPass();
         }
@@ -242,6 +245,7 @@ namespace gui {
         m_trails.drawEarth(view);
         m_trails.drawRocks(view);
         render::DrawAgents(view);
+        render::DrawMysteryBoxes(view);
         render::DrawResources(view, environment.night);
         render::DrawBells(view);
         m_lighting->endColorPass();
@@ -249,6 +253,7 @@ namespace gui {
         m_ambience.drawGlow(camera, m_assets.glow());
         m_trails.drawEffects(view, environment.night);
         render::DrawHarvestGlow(view, environment.night);
+        render::DrawMysteryGlow(view, environment.night);
         render::DrawLevelAuras(view);
         render::DrawDragonFire(view, environment.night);
         render::DrawStorm(view, environment.night);

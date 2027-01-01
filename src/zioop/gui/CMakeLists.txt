@@ -33,9 +33,11 @@ if(ZIOOP_BUILD_GUI)
             scene/agent_animation.cpp
             scene/scene_state.cpp
             scene/harvest.cpp
+            scene/mystery_boxes.cpp
             net/snapshot_feed.cpp
             render/placement.cpp
             render/agent_renderer.cpp
+            render/mystery_box_renderer.cpp
             render/resource_renderer.cpp
             render/effects/look.cpp
             render/effects/effect_tools.cpp

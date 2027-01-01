@@ -81,6 +81,14 @@ namespace gui::assets {
         float height{};
     };
 
+    // A box that floats above a cell. Drawn at its own size: one unit for one cell, the ground at 0.
+    struct MysteryBoxModel {
+        OwnedModel body;
+        std::array<int, 6> clips{}; // Spawn, Idle, Open, Open_Idle, Give, Despawn.
+        int core{-1};               // Bone in the crystal.
+        int gift{-1};               // Bone that carries the gift to the monster.
+    };
+
     // The spots that carry the resources, ten model units for one cell.
     enum class HarvestProp : std::size_t { AppleTree1, AppleTree2, AppleTree3, Spring, Spit, Table, Log, Stone, Count };
 
@@ -118,6 +126,10 @@ namespace gui::assets {
             return m_harvest[static_cast<std::size_t>(prop)].get();
         }
 
+        [[nodiscard]] const MysteryBoxModel &mysteryBox(const std::size_t rarity) const {
+            return m_mysteryBoxes.at(rarity);
+        }
+
         [[nodiscard]] Texture2D inventoryIcon(int type) const;
 
         [[nodiscard]] Texture2D ground() const {
@@ -143,6 +155,7 @@ namespace gui::assets {
         OwnedTexture m_ground;
         OwnedModel m_agent;
         std::vector<Creature> m_creatures;
+        std::vector<MysteryBoxModel> m_mysteryBoxes;
         std::unordered_map<int, OwnedTexture> m_inventoryIcons;
     };
 }

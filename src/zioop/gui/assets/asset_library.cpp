@@ -67,21 +67,29 @@ namespace gui::assets {
 
     static int FindAnimation(
         const ModelRender &mesh,
-        const std::string_view name
+        const std::string_view name,
+        const std::string_view fallback = {}
     ) {
         if (mesh.animationCount == 0) {
             return -1;
         }
 
-        for (int i = 0; i < mesh.animationCount; ++i) {
-            const ModelAnimation &animation = mesh.animations[i];
+        // The fallback is only tried when no valid clip has the wanted name.
+        for (const std::string_view wanted: {name, fallback}) {
+            if (wanted.empty()) {
+                continue;
+            }
 
-            if (
-                std::string_view(animation.name) == name &&
-                animation.frameCount > 0 &&
-                IsModelAnimationValid(mesh.model, animation)
-            ) {
-                return i;
+            for (int i = 0; i < mesh.animationCount; ++i) {
+                const ModelAnimation &animation = mesh.animations[i];
+
+                if (
+                    std::string_view(animation.name) == wanted &&
+                    animation.frameCount > 0 &&
+                    IsModelAnimationValid(mesh.model, animation)
+                ) {
+                    return i;
+                }
             }
         }
 
@@ -212,7 +220,7 @@ namespace gui::assets {
         mesh.attackAnimation = FindAnimation(mesh, "Bite_Front");
         mesh.hitAnimation = FindAnimation(mesh, "HitRecieve");
         mesh.takeAnimation = FindAnimation(mesh, "Bite_InPlace");
-        mesh.ritualAnimation = FindAnimation(mesh, "Ritual");
+        mesh.ritualAnimation = FindAnimation(mesh, "Ritual", "Dance");
         mesh.levelUpAnimation = FindAnimation(mesh, "Jump");
 
         GroundMesh(mesh, targetSize);
@@ -341,6 +349,30 @@ namespace gui::assets {
                 return std::unexpected(std::move(body).error());
             }
             library.m_creatures.push_back({aiModel, level, OwnedModel{*body}});
+            loaded();
+        }
+
+        for (const std::string_view rarity: {"Commune", "Rare", "Legendaire"}) {
+            auto body = LoadModelRender(std::format("mystery/MysteryBox_{}.glb", rarity), 1.0f, true);
+            if (!body) {
+                return std::unexpected(std::move(body).error());
+            }
+            body->height /= body->scale; // The model is already at the size of the cell.
+            body->scale = 1.0f;
+            body->baseY = 0.0f;
+
+            MysteryBoxModel box;
+            constexpr std::array<std::string_view, 6> clips{"Spawn", "Idle", "Open", "Open_Idle", "Give", "Despawn"};
+            for (std::size_t i = 0; i < clips.size(); ++i) {
+                box.clips[i] = FindAnimation(*body, clips[i]);
+            }
+            box.core = FindBone(body->model, "box_core");
+            box.gift = FindBone(body->model, "box_gift");
+            box.body = OwnedModel{*body};
+            if (box.core < 0 || box.gift < 0 || std::ranges::contains(box.clips, -1)) {
+                return std::unexpected(AssetError{std::format("Incomplete mystery box: {}", rarity)});
+            }
+            library.m_mysteryBoxes.push_back(std::move(box));
             loaded();
         }
 

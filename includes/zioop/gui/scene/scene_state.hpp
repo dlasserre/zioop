@@ -4,6 +4,7 @@
 #include "zioop/gui/assets/asset_library.hpp"
 #include "zioop/gui/scene/agent_animation.hpp"
 #include "zioop/gui/scene/harvest.hpp"
+#include "zioop/gui/scene/mystery_boxes.hpp"
 
 import std;
 
@@ -46,6 +47,8 @@ namespace gui::scene {
 
         [[nodiscard]] const Harvest &harvest() const { return m_harvest; }
 
+        [[nodiscard]] const std::vector<MysteryBox> &boxes() const { return m_boxes.all(); }
+
     private:
         // Attacker and target of each attack of this turn.
         using Attacks = std::vector<std::pair<std::size_t, std::size_t>>;
@@ -62,5 +65,6 @@ namespace gui::scene {
         std::vector<Care> m_cares;
         std::vector<Call> m_calls;
         Harvest m_harvest;
+        MysteryBoxes m_boxes;
     };
 }
